@@ -66,6 +66,36 @@ test('QA_ENV picks another environment with its own devices', () => {
   expect(settings.devices).toEqual(['desktop-webkit', 'tablet']);
 });
 
+test('the locale projects of an environment, on its devices; a broken locale refuses the config', () => {
+  expect(loadSettings({}, rootWith(config)).locales).toEqual([]);
+  const withLocales = {
+    ...config,
+    app: {
+      ...config.app,
+      environments: {
+        ...config.app.environments,
+        ci: {
+          ...config.app.environments.ci,
+          locales: [
+            { locale: 'es-ES', timezone: 'Europe/Madrid' },
+            { locale: 'ar-SA', timezone: 'Asia/Riyadh', device: 'tablet' },
+          ],
+        },
+      },
+    },
+  };
+  expect(loadSettings({ QA_ENV: 'ci' }, rootWith(withLocales)).locales).toEqual([
+    { locale: 'es-ES', timezone: 'Europe/Madrid', device: 'desktop-webkit', suffix: 'es-es' },
+    { locale: 'ar-SA', timezone: 'Asia/Riyadh', device: 'tablet', suffix: 'ar-sa' },
+  ]);
+  withLocales.app.environments.ci.locales = [
+    { locale: 'es-ES', timezone: 'Europe/Madrid', device: 'mobile-chrome' },
+  ];
+  expect(() => loadSettings({ QA_ENV: 'ci' }, rootWith(withLocales))).toThrow(
+    /qa-config\.json: app\.environments\.ci: locales\[0\]\.device "mobile-chrome" is not one of the environment's projects: desktop-webkit, tablet/,
+  );
+});
+
 test('an unknown environment or device is an error that lists what exists', () => {
   const root = rootWith(config);
   expect(() => loadSettings({ QA_ENV: 'staging' }, root)).toThrow(

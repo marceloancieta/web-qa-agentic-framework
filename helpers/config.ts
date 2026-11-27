@@ -5,6 +5,7 @@
 
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { localeProjects, type LocaleEntry, type LocaleProject } from '../scripts/lib/locales.mjs';
 import { DEFAULT_DEVICES, isDeviceName, type DeviceName } from './devices';
 import type { WebVitalsConfig } from './web-vitals';
 
@@ -53,7 +54,12 @@ interface QaConfigFile {
     default_environment?: string;
     environments?: Record<
       string,
-      { projects?: string[]; pairwise?: boolean; packs?: Record<string, PackEntry> }
+      {
+        projects?: string[];
+        pairwise?: boolean;
+        locales?: LocaleEntry[];
+        packs?: Record<string, PackEntry>;
+      }
     >;
     accessibility?: { tags?: string[] };
   };
@@ -72,6 +78,8 @@ export interface QaSettings {
   devices: DeviceName[];
   /** The environment stands for the whole device catalog (`pairwise: true`, FUT-10). */
   pairwise: boolean;
+  /** The locale projects, each on one of `devices`; only the `@i18n` cases run there (FUT-04). */
+  locales: LocaleProject[];
   accessibilityTags: string[];
   testManagement: string;
   tracker: { keyPattern: string | null; issueUrl: string | null };
@@ -136,6 +144,7 @@ function selectEnvironment(file: QaConfigFile, source: string, env: NodeJS.Proce
     environment,
     devices: listed as DeviceName[],
     pairwise: selected.pairwise === true,
+    locales: localeProjects(selected.locales, listed, `${source}: app.environments.${environment}`),
     packs: selected.packs ?? {},
   };
 }
@@ -143,12 +152,13 @@ function selectEnvironment(file: QaConfigFile, source: string, env: NodeJS.Proce
 /** The settings shared by every pack. QA_ENV picks the environment. */
 export function loadSettings(env: NodeJS.ProcessEnv = process.env, root = REPO_ROOT): QaSettings {
   const { file, source } = readConfigFile(root);
-  const { environment, devices, pairwise } = selectEnvironment(file, source, env);
+  const { environment, devices, pairwise, locales } = selectEnvironment(file, source, env);
   return {
     source,
     environment,
     devices,
     pairwise,
+    locales,
     accessibilityTags: file.app?.accessibility?.tags ?? DEFAULT_A11Y_TAGS,
     testManagement: file.test_management?.provider ?? 'local',
     tracker: {

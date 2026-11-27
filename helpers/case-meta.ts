@@ -26,14 +26,25 @@ export function caseIdentity(app: Pick<AppPack, 'name' | 'version'>, title: stri
   return id ? `${app.name}-${app.version}-${id}` : null;
 }
 
+/**
+ * The device a result is reported under: the project's device, followed by its locale in a locale
+ * project (`desktop-chromium es-ES`), so two locales on one device stay two devices of the case.
+ */
+export function deviceLabel(metadata: Record<string, unknown> | undefined): string | undefined {
+  const device = metadata?.device;
+  if (typeof device !== 'string') return undefined;
+  const locale = metadata?.locale;
+  return typeof locale === 'string' ? `${device} ${locale}` : device;
+}
+
 /** The labels every case of a pack gets; the core's automatic fixture calls it. */
 export async function applyCaseMeta(app: AppPack, testInfo: TestInfo): Promise<void> {
   const run = process.env.QA_RUN_ID;
   if (run) await allure.label('run', run);
   await allure.parentSuite(app.title);
   await allure.suite(app.version);
-  const device = testInfo.project.metadata?.device;
-  if (typeof device === 'string') await allure.label('device', device);
+  const device = deviceLabel(testInfo.project.metadata);
+  if (device) await allure.label('device', device);
   const identity = caseIdentity(app, testInfo.title);
   if (identity) {
     await allure.testCaseId(identity);

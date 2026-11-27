@@ -69,6 +69,7 @@ const test = createTest(provider).extend<object, { fakeApp: FakeApp & { close():
           environment: 'unit',
           devices: ['desktop-chromium'],
           pairwise: false,
+          locales: [],
           accessibilityTags: ['wcag2a', 'wcag2aa'],
           testManagement: 'local',
           tracker: { keyPattern: null, issueUrl: null },

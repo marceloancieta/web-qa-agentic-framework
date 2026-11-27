@@ -18,6 +18,7 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { REPO_ROOT } from './lib/cli.mjs';
 import { defaultProjects, deviceProjects } from './lib/devices.mjs';
+import { localeProblems } from './lib/locales.mjs';
 import { projectGaps } from './lib/run-matrix.mjs';
 
 export const SCHEMA_PATH = join(REPO_ROOT, 'schemas', 'qa-config.schema.json');
@@ -102,6 +103,10 @@ export function semanticErrors(config) {
       for (const gap of projectGaps(projects, catalog()))
         errors.push(`app.environments.${name} is pairwise, but no project covers ${gap}`);
     }
+    // Locale projects run on the environment's devices, with a canonical locale and a real zone.
+    const devices = environment?.projects ?? defaultProjects(REPO_ROOT);
+    for (const problem of localeProblems(environment?.locales, devices))
+      errors.push(`app.environments.${name}.${problem}`);
   }
   const pattern = config.tracker?.key_pattern;
   if (typeof pattern === 'string') {

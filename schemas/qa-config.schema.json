@@ -369,6 +369,32 @@
           "description": "The environment stands for the whole device catalog through pairwise coverage: its projects must realize every browser x form factor pair of the catalog (config:check), and `npm run pairwise` gives each project the roles that cover every pair with each pack's roles.",
           "type": "boolean"
         },
+        "locales": {
+          "description": "Locale projects (FUT-04): each entry adds `<pack>-<device>-<locale>` to every pack, the device with that language and time zone. Only the `@i18n` cases run there, and the other projects leave them out. config:check also checks that each locale is canonical, each time zone exists, each device is one of `projects` and no locale repeats on a device (scripts/lib/locales.mjs).",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["locale", "timezone"],
+            "properties": {
+              "locale": {
+                "description": "A BCP 47 language tag in its canonical form, such as es-ES or ar-SA: the browser's language (navigator.language, Accept-Language).",
+                "type": "string",
+                "minLength": 2
+              },
+              "timezone": {
+                "description": "An IANA time zone, such as Europe/Madrid: the browser's time zone.",
+                "type": "string",
+                "minLength": 1
+              },
+              "device": {
+                "description": "The device project it runs on, one of the environment's projects. Default: the first project.",
+                "$ref": "#/$defs/device"
+              }
+            }
+          }
+        },
         "packs": {
           "type": "object",
           "minProperties": 1,

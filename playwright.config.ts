@@ -8,6 +8,7 @@ import { appPacks, loadAppPack } from './helpers/app-pack';
 import { configuredPacks, loadLocalEnvFile, loadRuntime, loadSettings } from './helpers/config';
 import { DEVICE_PROJECTS, deviceUse, type DeviceName } from './helpers/devices';
 import { jsonReportFile, slowMoMs, testTimeoutMs } from './helpers/run-options';
+import type { LocaleProject } from './scripts/lib/locales.mjs';
 import { runId } from './scripts/lib/log.mjs';
 import { projectTagFilter } from './scripts/lib/tags.mjs';
 
@@ -76,6 +77,9 @@ function traceMode(): 'off' | 'on' | 'retain-on-failure' {
 
 // One preflight project per pack, then one project per device the environment runs, named
 // `<pack>-<device>`: `--project=juice-shop-*` runs one pack, `--project=*-mobile-chrome` one device.
+// Each of the environment's locales adds `<pack>-<device>-<locale>` (`juice-shop-desktop-chromium-
+// es-es`), the device with that language and time zone; it runs only the `@i18n` cases, which the
+// other projects leave out (FUT-04).
 // A pack the environment does not configure still gets its projects, without a base URL: its
 // preflight then fails with the reason, and only when the pack is selected.
 function packProjects(pack: string): PlaywrightTestProject[] {
@@ -87,24 +91,36 @@ function packProjects(pack: string): PlaywrightTestProject[] {
     testMatch: 'preflight.setup.ts',
     metadata: { pack },
   };
-  const deviceProject = (device: DeviceName): PlaywrightTestProject => {
+  const deviceProject = (device: DeviceName, locale?: LocaleProject): PlaywrightTestProject => {
     const { formFactor } = DEVICE_PROJECTS[device];
     return {
-      name: `${pack}-${device}`,
+      name: locale ? `${pack}-${device}-${locale.suffix}` : `${pack}-${device}`,
       testDir: `./apps/${pack}`,
       testMatch: '**/specs/**/*.spec.ts',
       dependencies: [preflight.name as string],
-      metadata: { pack, device, formFactor },
+      metadata: {
+        pack,
+        device,
+        formFactor,
+        ...(locale ? { locale: locale.locale, timezoneId: locale.timezone } : {}),
+      },
       use: {
         ...deviceUse(device),
+        ...(locale ? { locale: locale.locale, timezoneId: locale.timezone } : {}),
         ...(baseURL ? { baseURL } : {}),
         testIdAttribute: app.testIdAttribute ?? 'data-testid',
       },
       ...(app.workers ? { workers: app.workers } : {}),
-      ...projectTagFilter(formFactor, process.env, deviceUse(device).defaultBrowserType),
+      ...projectTagFilter(formFactor, process.env, deviceUse(device).defaultBrowserType, {
+        locale: locale !== undefined,
+      }),
     };
   };
-  return [preflight, ...settings.devices.map(deviceProject)];
+  return [
+    preflight,
+    ...settings.devices.map((device) => deviceProject(device)),
+    ...settings.locales.map((locale) => deviceProject(locale.device as DeviceName, locale)),
+  ];
 }
 
 export default defineConfig({
