@@ -66,6 +66,7 @@ banners and fix the language. Accounts are not removed; the [application notes](
 | `SEARCH` | [product search](docs/features/search.md) | [search cases](registry/search.md) |
 | `CHECKOUT` | [checkout](docs/features/checkout.md) | [checkout cases](registry/checkout.md) |
 | `TWOFACTOR` | [two-factor authentication](docs/features/two-factor.md) | [two-factor cases](registry/two-factor.md) |
+| `I18N` | [languages](docs/features/i18n.md) | designed next |
 | `JOURNEY` | [journeys](docs/features/journeys.md), across the features above | [journey cases](registry/journeys.md), tagged `@e2e` |
 
 ## Facts about the application

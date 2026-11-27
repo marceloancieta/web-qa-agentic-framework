@@ -1,5 +1,5 @@
 {
-  "next": 70,
+  "next": 75,
   "issues": {
     "LOCAL-1": {
       "title": "Basket: a customer can read another customer's basket by its id",
@@ -792,6 +792,66 @@
       "labels": [
         "ui",
         "severity:S4"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-70": {
+      "title": "Languages: html lang stays en whichever language is chosen",
+      "body": "**What happens.** `<html lang>` reads `en` whichever language the shopper chooses. Spanish, Arabic, Hebrew and Persian pages all declare English, so a screen reader reads their text with English pronunciation.\n\n**What should happen.** `lang` follows the chosen language (`es`, `ar`, `he`, `fa`). Source: REQ-I18N-07 of `apps/juice-shop/docs/features/i18n.md`, WCAG 2.1 SC 3.1.1 (level A).\n\n**Steps.**\n1. Set the cookie `language=es_ES` for `<base_url>`.\n2. Open `<base_url>/#/search` and wait for \"Todos los Productos\".\n3. Read `document.documentElement.lang`: it is `en`.\n\nThe same holds with `ar_SA`, `he_IL` and `fa_IR`, and when the language is chosen in \"Language selection menu\".\n\n**Devices.** Desktop Chromium and a 412 px viewport.\n\n**Evidence.** Read-only probes of 2026-11-27 (I18N intake, G1). The same is true on every route, since the attribute belongs to the document.\n",
+      "labels": [
+        "ui",
+        "severity:S2",
+        "i18n"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-71": {
+      "title": "Languages: right-to-left languages keep the left-to-right layout",
+      "body": "**What happens.** Arabic, Hebrew and Persian are translated but laid out left to right:\n- there is no `dir=\"rtl\"`, and the body's computed direction is `ltr`;\n- the side navigation button and the logo stay at the left;\n- the product grid keeps the English order.\n\n**What should happen.** A right-to-left language lays the page out from right to left: the document's direction is `rtl` and the toolbar is mirrored. Source: REQ-I18N-08 of `apps/juice-shop/docs/features/i18n.md`.\n\n**Steps.**\n1. Set the cookie `language=ar_SA` for `<base_url>`.\n2. Open `<base_url>/#/search` and wait for \"جميع المنتجات\".\n3. Read `getComputedStyle(document.body).direction`: it is `ltr`, and the \"Open Sidenav\" button is at the left edge.\n\nThe same holds with `he_IL` and `fa_IR`.\n\n**Devices.** Desktop Chromium and a 412 px viewport.\n\n**Evidence.** Read-only probes of 2026-11-27 (I18N intake, G2), with a screenshot of `ar_SA` on the search page.\n",
+      "labels": [
+        "ui",
+        "severity:S3",
+        "i18n"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-72": {
+      "title": "Languages: the paginator's texts stay English in every language",
+      "body": "**What happens.** The product list's paginator reads \"Items per page:\" and \"1 – 15 of 46\" in every language. Its texts come from none of the shop's messages: served pseudo-localized, every other interface text of the page carries the markers, and these do not.\n\n**What should happen.** Every interface text comes from the messages, so a translation reaches it. Source: REQ-I18N-05 of `apps/juice-shop/docs/features/i18n.md`.\n\n**Steps.**\n1. Set the cookie `language=es_ES` for `<base_url>`.\n2. Open `<base_url>/#/search` and wait for \"Todos los Productos\".\n3. Read the paginator below the list: it shows \"Items per page:\" and \"1 – 15 of 46\".\n\nThe same holds with `he_IL` and `fa_IR`, and with the English messages served pseudo-localized.\n\n**Devices.** Desktop Chromium and a 412 px viewport.\n\n**Evidence.** Read-only probes of 2026-11-27 (I18N intake, G3).\n",
+      "labels": [
+        "ui",
+        "severity:S3",
+        "i18n"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-73": {
+      "title": "Languages: accessible names stay English in every language",
+      "body": "**What happens.** The accessible names stay English whichever language is chosen, so a screen reader announces English names on a translated page:\n- the toolbar: \"Open Sidenav\", \"Back to homepage\", \"Show/hide account menu\", \"Show the shopping cart\", \"Language selection menu\";\n- the side navigation: \"Go to login page\", \"Go to contact us page\".\n\n**What should happen.** The accessible names of the controls are in the language the page shows. Source: REQ-I18N-09 of `apps/juice-shop/docs/features/i18n.md`, WCAG 2.1 SC 3.1.2 and 4.1.2.\n\n**Steps.**\n1. Set the cookie `language=es_ES` for `<base_url>`.\n2. Open `<base_url>/#/search` and wait for \"Todos los Productos\".\n3. Read the toolbar buttons' `aria-label`: \"Open Sidenav\", \"Show the shopping cart\", and so on.\n\nThe same holds with `he_IL` and `fa_IR`.\n\n**Devices.** Desktop Chromium and a 412 px viewport.\n\n**Evidence.** Read-only probes of 2026-11-27 (I18N intake, G4).\n",
+      "labels": [
+        "ui",
+        "severity:S2",
+        "i18n"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-74": {
+      "title": "Languages: prices ignore the chosen language's number format",
+      "body": "**What happens.** Prices read `1.99¤` in every language. Spanish writes the decimal with a comma, so a Spanish page should read `1,99`.\n\n**What should happen.** Prices follow the chosen language's number format. Source: REQ-I18N-10 of `apps/juice-shop/docs/features/i18n.md`.\n\n**Steps.**\n1. Set the cookie `language=es_ES` for `<base_url>`.\n2. Open `<base_url>/#/search` and wait for \"Todos los Productos\".\n3. Read the first product's price: \"Jugo de manzana (1000ml)\" costs `1.99¤`.\n\n**Devices.** Desktop Chromium.\n\n**Evidence.** Read-only probe of 2026-11-27 (I18N intake, G5), with a screenshot of `es_ES` on the search page.\n",
+      "labels": [
+        "ui",
+        "severity:S3",
+        "i18n"
       ],
       "status": "open",
       "category": "open",
