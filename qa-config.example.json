@@ -8,6 +8,10 @@
     "environments": {
       "local": {
         "projects": ["desktop-chromium", "mobile-chrome"],
+        "locales": [
+          { "locale": "es-ES", "timezone": "Europe/Madrid", "device": "desktop-chromium" },
+          { "locale": "ar-SA", "timezone": "Asia/Riyadh", "device": "mobile-chrome" }
+        ],
         "packs": {
           "juice-shop": {
             "base_url": "http://localhost:3000",
@@ -105,6 +109,10 @@
           "mobile-safari"
         ],
         "pairwise": true,
+        "locales": [
+          { "locale": "es-ES", "timezone": "Europe/Madrid", "device": "desktop-chromium" },
+          { "locale": "ar-SA", "timezone": "Asia/Riyadh", "device": "mobile-chrome" }
+        ],
         "packs": {
           "juice-shop": {
             "base_url": "http://localhost:3000",
