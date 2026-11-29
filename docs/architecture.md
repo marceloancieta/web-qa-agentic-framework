@@ -278,7 +278,7 @@ appear in specs or docs. `app.json` `secret_keys` names the fields redaction mas
 dimensions; each registry declares in its header which apply (or `n/a` with a reason), and
 `lint-suite` fails when a declared dimension has no case. One tag per dimension, defined in the
 single tag taxonomy (`scripts/lib/tags.mjs`): `@responsive`, `@perf`, `@security`, `@layout`,
-`@navigation`, `@a11y`, `@content`. `@visual` (the visual lane) and `@i18n` (locale projects, v0.2)
+`@navigation`, `@a11y`, `@content`. `@visual` (the visual lane) and `@i18n` (the locale projects)
 say how a case runs rather than which dimension it covers.
 
 | Dimension | v0.1 | v0.2 |
@@ -289,7 +289,7 @@ say how a case runs rather than which dimension it covers.
 | **Layout and design** | a **page health guard** on every test (opt-out with a reason): broken images, failed same-origin requests, console errors (with the fields of an error object they log), uncaught exceptions; visual regression covers alignment | design-token checks on key components: colour, font, size and radius against the pack's `design-tokens.json`, compared as the browser renders them (`helpers/design-tokens.ts`, [ADR 0015](adr/0015-design-tokens-and-reduced-motion.md)) |
 | **Navigation and interaction** | states through `toBeDisabled` and `toBeFocused`; hover and focus states in visual; Back and Forward, deep links, reload keeps state, a session across tabs | — |
 | **Accessibility** | axe (colour contrast included) with a baseline; a keyboard helper (tab order by accessible name, visible focus, no focus traps); **ARIA snapshots** (`toMatchAriaSnapshot`) as a regression of what a screen reader announces | — |
-| **Content handling** | builders with boundary and very long texts (injected through the API or mocks) plus an overflow check and visual | i18n: projects per `locale` and `timezoneId`, pseudo-localization (+40 % text), right-to-left; Juice Shop has a language switch |
+| **Content handling** | builders with boundary and very long texts (injected through the API or mocks) plus an overflow check and visual | i18n: locale projects, one per entry of an environment's `locales` in qa-config (`<pack>-<device>-<locale>`, the device with that `locale` and `timezoneId`, running only the `@i18n` cases; `scripts/lib/locales.mjs`); pseudo-localization (+40 % text between markers, served over the application's own messages, with what no message produced listed by `helpers/pseudo-locale.ts`); right-to-left read from the rendered page (`helpers/direction.ts`: the document's direction, mirrored rows, the inline-start edge); Juice Shop has a language switch |
 
 **Also in v0.1:** controlled time with `page.clock` (session timeout, countdowns, dates) and file
 upload and download. **Rejected in an ADR:** self-healing locators, because they hide defects.

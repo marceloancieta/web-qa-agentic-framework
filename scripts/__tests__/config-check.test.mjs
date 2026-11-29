@@ -107,6 +107,36 @@ test('cross-field rules: the default environment, the key pattern and the gate b
   assert.match(errors, /visual\.review_above \(3\) is above fail_above \(1\)/);
 });
 
+test('locale projects: canonical locale, real time zone, a device of the environment, no repeat', () => {
+  const config = example();
+  config.app.environments.local.locales = [
+    { locale: 'es-ES', timezone: 'Europe/Madrid' },
+    { locale: 'ar-SA', timezone: 'Asia/Riyadh', device: 'mobile-chrome' },
+  ];
+  assert.deepEqual(configErrors(config), []);
+  config.app.environments.local.locales = [
+    { locale: 'es_es', timezone: 'Europe/Madrid' },
+    { locale: 'es-es', timezone: 'Europe/Madrid' },
+    { locale: 'de-DE', timezone: 'Mars/Olympus' },
+    { locale: 'fr-FR', timezone: 'Europe/Paris', device: 'desktop-webkit' },
+    { locale: 'de-DE', timezone: 'Europe/Berlin', device: 'desktop-chromium' },
+  ];
+  const errors = configErrors(config).join('\n');
+  assert.match(errors, /locales\[0\]\.locale "es_es" is not a BCP 47 language tag/);
+  assert.match(errors, /locales\[1\]\.locale "es-es" is not in its canonical form "es-ES"/);
+  assert.match(errors, /locales\[2\]\.timezone "Mars\/Olympus" is not an IANA time zone/);
+  assert.match(
+    errors,
+    /locales\[3\]\.device "desktop-webkit" is not one of the environment's projects: desktop-chromium, mobile-chrome/,
+  );
+  assert.match(errors, /locales\[4\] repeats de-DE on desktop-chromium/);
+  config.app.environments.local.locales = [{ locale: 'es-ES' }];
+  assert.match(
+    configErrors(config).join('\n'),
+    /locales\/0 must have required property 'timezone'/,
+  );
+});
+
 test('a key rule without a key pattern is refused', () => {
   const config = example();
   config.tracker.key_pattern = null;

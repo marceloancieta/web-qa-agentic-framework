@@ -99,6 +99,41 @@ export class SearchPage {
     return this.page.getByText(/^(All Products|Search Results - .+)$/);
   }
 
+  /** The list's title as it reads in another language ("Todos los Productos"). */
+  titleReading(text: string): Locator {
+    return this.page.getByText(text, { exact: true });
+  }
+
+  /** The paginator: its page size label and select, its range and its buttons. */
+  paginator(): Locator {
+    return this.page.getByRole('group').filter({ has: this.range() });
+  }
+
+  /** The search page's main content: the list, its title and its paginator. */
+  main(): Locator {
+    return this.page.getByRole('main');
+  }
+
+  /** The whole page a person reads, the toolbar included. */
+  wholePage(): Locator {
+    // The toolbar sits in no landmark, so only the body holds both it and the main content.
+    return this.page.locator('body');
+  }
+
+  /** The price of every card, in the page's order: "<amount>¤" as the language writes it. */
+  prices(): Locator {
+    return this.products().getByText(/¤\s*$/);
+  }
+
+  /**
+   * Load the shop's root document, which opens on the home route and shows the same list. A hash
+   * change from `#/search` would keep the document, so the page would read neither its cookie nor
+   * its messages again.
+   */
+  async openHome(): Promise<void> {
+    await this.page.goto('/');
+  }
+
   /** The same title as a heading, for the case about it (LOCAL-5). */
   titleHeading(): Locator {
     return this.page.getByRole('heading', { name: /^(All Products|Search Results - .+)$/ });

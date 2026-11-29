@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { caseIdentity, caseIdFromTitle, issueUrl } from '../case-meta';
+import { caseIdentity, caseIdFromTitle, deviceLabel, issueUrl } from '../case-meta';
+
+test('a result is reported under its device, and in a locale project under device and locale', () => {
+  expect(deviceLabel({ pack: 'shop', device: 'mobile-chrome' })).toBe('mobile-chrome');
+  expect(deviceLabel({ device: 'desktop-chromium', locale: 'es-ES' })).toBe(
+    'desktop-chromium es-ES',
+  );
+  expect(deviceLabel({ pack: 'shop' })).toBeUndefined();
+  expect(deviceLabel(undefined)).toBeUndefined();
+});
 
 const app = { name: 'juice-shop', version: '20.3.0' };
 

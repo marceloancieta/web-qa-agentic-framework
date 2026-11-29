@@ -43,7 +43,19 @@ export class Toolbar {
 
   /** Open the side navigation: a read-only interaction on every page and device. */
   async openSideNav(): Promise<void> {
-    await this.page.getByRole('button', { name: 'Open Sidenav' }).click();
+    await this.sideNavButton().click();
+  }
+
+  /** The buttons the toolbar shows on this device, for the case about their names. */
+  buttons(): Locator {
+    // The toolbar is neither a landmark nor a role (app map: complementary and main only), so its
+    // element is the one handle on what it holds.
+    return this.page.locator('mat-toolbar').getByRole('button').filter({ visible: true });
+  }
+
+  /** The button that opens the side navigation, at the start of the toolbar. */
+  sideNavButton(): Locator {
+    return this.page.getByRole('button', { name: 'Open Sidenav' });
   }
 
   async openSearch(): Promise<void> {

@@ -84,6 +84,31 @@ test('the web vitals lane selects only the vitals measurements, not the @perf ca
   assert.equal(runs(filter, 'a11y sweep @a11y-sweep'), false);
 });
 
+test('a locale project runs only the @i18n cases, and every other project leaves them out', () => {
+  const locale = projectTagFilter('desktop', {}, 'chromium', { locale: true });
+  assert.equal(runs(locale, 'TC-I18N-01 the date reads 27/11/2026 @regression @i18n'), true);
+  assert.equal(runs(locale, 'TC-LOGIN-01 signs in @smoke'), false);
+  assert.equal(runs(locale, 'a date @i18n @mobile-only'), false);
+  assert.equal(runs(locale, 'a date @i18n @quarantine'), false);
+  assert.equal(runs(locale, 'a date @i18n-ish'), false, 'a longer word is not the tag');
+  for (const form of ['desktop', 'tablet', 'mobile']) {
+    const plain = projectTagFilter(form, {});
+    assert.equal(runs(plain, 'TC-I18N-01 the date @regression @i18n'), false);
+    assert.equal(runs(plain, 'TC-LOGIN-01 signs in @smoke'), true);
+  }
+});
+
+test('in a lane, a locale project runs the @i18n cases of that lane only', () => {
+  const visual = projectTagFilter('desktop', { QA_VISUAL: '1' }, 'chromium', { locale: true });
+  assert.equal(runs(visual, 'TC-I18N-05 right to left @regression @i18n @visual'), true);
+  assert.equal(runs(visual, 'TC-I18N-05 right to left @visual @regression @i18n'), true);
+  assert.equal(runs(visual, 'TC-I18N-01 the date @regression @i18n'), false);
+  assert.equal(runs(visual, 'product card @visual'), false);
+  const plainVisual = projectTagFilter('desktop', { QA_VISUAL: '1' });
+  assert.equal(runs(plainVisual, 'TC-I18N-05 right to left @i18n @visual'), false);
+  assert.equal(runs(plainVisual, 'product card @visual'), true);
+});
+
 test('the flake lane keeps quarantined cases', () => {
   const filter = projectTagFilter('desktop', { QA_INCLUDE_QUARANTINE: '1' });
   assert.equal(runs(filter, 'search @quarantine'), true);

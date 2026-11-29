@@ -147,6 +147,60 @@ test('horizontal overflow and clipped text are measured, an ellipsis is accepted
   expect(await horizontalOverflow(page)).toBe(250);
 });
 
+// A box as tall as the line its text is laid out on trims only the room the font's ascent and
+// descent take beyond that line (Firefox gives an icon font's 23 px line a 28 px rectangle); a
+// shorter box cuts the line.
+test("clipped text is measured by its lines: trimming the font's room beyond the line is not a clip, cutting the line is", async ({
+  page,
+}) => {
+  const box = (height: number) =>
+    page.setContent(`<!doctype html><html lang="en"><head><title>Lines</title><style>
+      body { margin: 0; }
+      #icon { overflow: hidden; height: ${height}px; width: 300px; font-size: 40px; line-height: 40px; white-space: nowrap; }
+      #icon i { display: inline-block; vertical-align: top; width: 0; height: 43px; }
+    </style></head><body><main><div id="icon">shopping<i></i></div></main></body></html>`);
+
+  await box(40);
+  const rect = await page.locator('#icon').evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element.firstChild as Node);
+    return range.getBoundingClientRect().height;
+  });
+  expect(rect, 'the font takes room beyond its line').toBeGreaterThan(42);
+  expect(await clippedText(page.locator('main')), 'only the extra room is trimmed').toEqual([]);
+
+  await box(30);
+  const cut = await clippedText(page.locator('main'));
+  expect(
+    cut.map((c) => c.text),
+    'ten pixels of the line cut',
+  ).toEqual(['shopping']);
+});
+
+// Look-alikes of clipped text that are clipped on purpose, as a component library draws them.
+test('clipped text is text cut off: screen-reader text, a closed box, a cropped image and a touch target are not', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 400, height: 600 });
+  await page.setContent(`<!doctype html><html lang="en"><head><title>Look-alikes</title><style>
+    body { margin: 0; } .clip { overflow: hidden; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+    #closed { width: 0; height: 48px; white-space: nowrap; }
+    #photo { width: 100px; height: 60px; } #photo div { width: 160px; height: 90px; background: teal; }
+    #button { position: relative; height: 40px; width: 200px; }
+    #button .target { position: absolute; top: -4px; height: 48px; width: 100%; }
+    #cut { width: 120px; height: 20px; white-space: nowrap; }
+  </style></head><body><main>
+    <span class="sr-only">Open side menu, choose language</span>
+    <div id="closed" class="clip">search close</div>
+    <div id="photo" class="clip"><div></div></div>
+    <button id="button" class="clip"><span class="target"></span>Add to Basket</button>
+    <div id="cut" class="clip">An extremely long product name that cannot fit</div>
+  </main></body></html>`);
+  const clipped = await clippedText(page.locator('main'));
+  expect(clipped.map((c) => c.text)).toEqual(['An extremely long product name that cannot fit']);
+});
+
 test('sideways scroll inside a container counts, and what cannot scroll does not', async ({
   page,
 }) => {

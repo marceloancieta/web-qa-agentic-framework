@@ -94,17 +94,56 @@ export interface ClippedText {
 }
 
 /**
- * Elements under `scope` whose content is larger than their box and is cut off rather than
- * scrolled or wrapped. An ellipsis (`text-overflow: ellipsis`) counts as handled and is not listed.
+ * Elements under `scope` whose text is larger than their box and is cut off rather than scrolled
+ * or wrapped. An ellipsis (`text-overflow: ellipsis`) counts as handled and is not listed. What is
+ * measured is the text itself, so a child that is not text (an image cropped on purpose, a touch
+ * target larger than its button) does not count, and neither does a box collapsed to a pixel or
+ * less on purpose: text kept for screen readers only, a closed search box.
  */
 export async function clippedText(scope: Locator): Promise<ClippedText[]> {
   return scope.evaluate((root) => {
     const found: ClippedText[] = [];
+    // How far the element's own text reaches past its padding box, in CSS pixels.
+    const textOverflow = (element: HTMLElement) => {
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      const inner = {
+        left: box.left + parseFloat(style.borderLeftWidth),
+        right: box.right - parseFloat(style.borderRightWidth),
+        top: box.top + parseFloat(style.borderTopWidth),
+        bottom: box.bottom - parseFloat(style.borderBottomWidth),
+      };
+      let past = 0;
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        // A text rectangle spans the font's ascent and descent, which can reach past the line the
+        // text is laid out on: an icon font's 23 px line has a 28 px rectangle in Firefox, all of
+        // its extra room below the line. Vertically, the rectangle may run past the box by that
+        // room, since the line itself fits; with `line-height: normal` there is none.
+        const lineHeight = parseFloat(getComputedStyle(node.parentElement ?? element).lineHeight);
+        for (const rect of Array.from(range.getClientRects())) {
+          if (rect.width === 0 || rect.height === 0) continue;
+          const room = Number.isNaN(lineHeight) ? 0 : Math.max(0, rect.height - lineHeight);
+          past = Math.max(
+            past,
+            inner.left - rect.left,
+            rect.right - inner.right,
+            inner.top - rect.top - room,
+            rect.bottom - inner.bottom - room,
+          );
+        }
+      }
+      return past;
+    };
     for (const element of [root, ...Array.from(root.querySelectorAll('*'))] as HTMLElement[]) {
       const style = getComputedStyle(element);
       const wider = element.scrollWidth > element.clientWidth + 1;
       const taller = element.scrollHeight > element.clientHeight + 1;
       if (!wider && !taller) continue;
+      if (element.clientWidth <= 1 || element.clientHeight <= 1) continue;
       const scrolls = [style.overflowX, style.overflowY].some(
         (value) => value === 'auto' || value === 'scroll',
       );
@@ -112,6 +151,7 @@ export async function clippedText(scope: Locator): Promise<ClippedText[]> {
         (value) => value === 'hidden' || value === 'clip',
       );
       if (scrolls || !clips || (wider && style.textOverflow === 'ellipsis')) continue;
+      if (textOverflow(element) <= 1) continue;
       found.push({
         text: (element.textContent ?? '').trim().slice(0, 80),
         scrollWidth: element.scrollWidth,

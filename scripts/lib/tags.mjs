@@ -54,6 +54,8 @@ export const MOBILE_ONLY_TAG = '@mobile-only';
 export const NOT_WEBKIT_TAG = '@not-webkit';
 /** A journey's case: it crosses features end to end, and only a journey registry holds it. */
 export const E2E_TAG = '@e2e';
+/** A case that needs a locale project (qa-config `locales`); only those projects run it. */
+export const I18N_TAG = '@i18n';
 
 /** Set to `1` by the destructive lane only: the run selects the `@destructive` cases. */
 export const DESTRUCTIVE_LANE_ENV = 'QA_DESTRUCTIVE';
@@ -72,6 +74,9 @@ export const WEB_VITALS_LANE_ENV = 'QA_WEB_VITALS';
 
 // A tag in Playwright's grep text (title path plus tags), not the start of a longer word.
 const anyTag = (tags) => new RegExp(`(?:${tags.join('|')})(?![\\w-])`);
+// Every one of the tags, in any order: one lookahead per tag.
+const allTags = (tags) =>
+  new RegExp(`^${tags.map((tag) => `(?=[\\s\\S]*${tag}(?![\\w-]))`).join('')}`);
 
 /**
  * The `grep` and `grepInvert` of a pack's device project. `formFactor` is the project's
@@ -86,8 +91,17 @@ const anyTag = (tags) => new RegExp(`(?:${tags.join('|')})(?![\\w-])`);
  * - `@a11y-sweep` tests, one per route of the app maps; the a11y lane selects only them;
  * - `@web-vitals` tests, several timed visits each; the web vitals lane selects only them.
  * A lane selects one kind at a time. A command-line `--grep` narrows this further, never widens it.
+ *
+ * `locale` is true for a locale project (qa-config `locales`, scripts/lib/locales.mjs): it selects
+ * only the `@i18n` cases, which need its language and time zone, and in a lane only the `@i18n`
+ * cases of that lane. Every other project leaves `@i18n` out.
  */
-export function projectTagFilter(formFactor, env = process.env, engine = undefined) {
+export function projectTagFilter(
+  formFactor,
+  env = process.env,
+  engine = undefined,
+  { locale = false } = {},
+) {
   const lane = [
     [DESTRUCTIVE_LANE_ENV, DESTRUCTIVE_TAG],
     [VISUAL_LANE_ENV, VISUAL_TAG],
@@ -102,6 +116,11 @@ export function projectTagFilter(formFactor, env = process.env, engine = undefin
       (tag) => tag !== lane?.[1],
     ),
     ...(keepQuarantine ? [] : [QUARANTINE_TAG]),
+    ...(locale ? [] : [I18N_TAG]),
   ];
-  return { ...(lane ? { grep: anyTag([lane[1]]) } : {}), grepInvert: anyTag(leftOut) };
+  const selected = [...(lane ? [lane[1]] : []), ...(locale ? [I18N_TAG] : [])];
+  return {
+    ...(selected.length > 0 ? { grep: allTags(selected) } : {}),
+    grepInvert: anyTag(leftOut),
+  };
 }

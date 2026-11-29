@@ -25,9 +25,16 @@ Projects are named `<pack>-<device>`; the devices are defined in
 own. A `unit` project runs the core's own tests. `npm run pairwise -- --env ci` prints which roles
 each project needs so that every pair of browser, form factor and role is covered once.
 
+An environment's `locales` in qa-config add a locale project per pack and entry,
+`<pack>-<device>-<locale>` (`juice-shop-desktop-chromium-es-es`): the device with that language and
+time zone. Only the `@i18n` cases run there, and the other projects leave them out
+([tagging](../../.claude/rules/tagging.md)). A result there is reported under its device and locale,
+`desktop-chromium es-ES`.
+
 ```sh
 npx playwright test --project='juice-shop-*'                       # one pack, every device
 npx playwright test --project=juice-shop-mobile-chrome             # one pack, one device
+npx playwright test --project='juice-shop-*-es-es'                 # one pack, one locale
 npx playwright test --project='juice-shop-*' --grep @smoke         # by tag
 npx playwright test --project='juice-shop-*' --grep TC-LOGIN-03    # one case by its id
 npx playwright test apps/juice-shop/specs/basket/                  # one feature's specs

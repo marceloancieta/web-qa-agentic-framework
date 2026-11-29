@@ -41,6 +41,7 @@ Each fact has one owner. Other files link to it or name it; they never restate i
 | Quality gate thresholds | qa-config `quality_gate` |
 | Performance budgets: web vitals per device project, Lighthouse minimum scores and routes | qa-config `app.environments.<env>.packs.<pack>.performance`; why and how in ADR 0012 |
 | The device projects and the default set | `helpers/device-projects.json` (typed by `helpers/devices.ts`, read by `scripts/lib/devices.mjs`); each environment's `projects` in qa-config |
+| The locale projects: what an entry needs and how a project is named | `scripts/lib/locales.mjs`; each environment's `locales` in qa-config |
 | What is built and what is next | `docs/backlog.md` |
 
 A disagreement between two files about a fact this table does not list means the table needs a row.
