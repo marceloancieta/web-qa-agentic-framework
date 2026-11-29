@@ -92,6 +92,9 @@ test('TC-I18N-01 a browser in <LOCALE> without a language cookie gets the shop i
 test('TC-I18N-02 "Language selection menu" lists the languages of the shop, each a radio named after the language with an image "<n>% translated" as the shop\'s list gives them @sanity', async ({
   actor,
 }) => {
+  // Two checks for each of the shop's languages: with six devices running, Firefox and the tablet
+  // take close to the default 30 s.
+  test.setTimeout(90_000);
   const { page, api } = await actor('anonymous');
   const languages = await new LanguageApi(api).languages();
   expect(languages.length, 'the shop serves languages').toBeGreaterThan(1);
