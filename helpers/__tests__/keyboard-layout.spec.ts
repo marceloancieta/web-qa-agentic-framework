@@ -147,6 +147,36 @@ test('horizontal overflow and clipped text are measured, an ellipsis is accepted
   expect(await horizontalOverflow(page)).toBe(250);
 });
 
+// A box as tall as the line its text is laid out on trims only the room the font's ascent and
+// descent take beyond that line (Firefox gives an icon font's 23 px line a 28 px rectangle); a
+// shorter box cuts the line.
+test("clipped text is measured by its lines: trimming the font's room beyond the line is not a clip, cutting the line is", async ({
+  page,
+}) => {
+  const box = (height: number) =>
+    page.setContent(`<!doctype html><html lang="en"><head><title>Lines</title><style>
+      body { margin: 0; }
+      #icon { overflow: hidden; height: ${height}px; width: 300px; font-size: 40px; line-height: 40px; white-space: nowrap; }
+      #icon i { display: inline-block; vertical-align: top; width: 0; height: 43px; }
+    </style></head><body><main><div id="icon">shopping<i></i></div></main></body></html>`);
+
+  await box(40);
+  const rect = await page.locator('#icon').evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element.firstChild as Node);
+    return range.getBoundingClientRect().height;
+  });
+  expect(rect, 'the font takes room beyond its line').toBeGreaterThan(42);
+  expect(await clippedText(page.locator('main')), 'only the extra room is trimmed').toEqual([]);
+
+  await box(30);
+  const cut = await clippedText(page.locator('main'));
+  expect(
+    cut.map((c) => c.text),
+    'ten pixels of the line cut',
+  ).toEqual(['shopping']);
+});
+
 // Look-alikes of clipped text that are clipped on purpose, as a component library draws them.
 test('clipped text is text cut off: screen-reader text, a closed box, a cropped image and a touch target are not', async ({
   page,

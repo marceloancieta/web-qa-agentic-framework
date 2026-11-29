@@ -119,14 +119,20 @@ export async function clippedText(scope: Locator): Promise<ClippedText[]> {
         if (!node.textContent?.trim()) continue;
         const range = document.createRange();
         range.selectNodeContents(node);
+        // A text rectangle spans the font's ascent and descent, which can reach past the line the
+        // text is laid out on: an icon font's 23 px line has a 28 px rectangle in Firefox, all of
+        // its extra room below the line. Vertically, the rectangle may run past the box by that
+        // room, since the line itself fits; with `line-height: normal` there is none.
+        const lineHeight = parseFloat(getComputedStyle(node.parentElement ?? element).lineHeight);
         for (const rect of Array.from(range.getClientRects())) {
           if (rect.width === 0 || rect.height === 0) continue;
+          const room = Number.isNaN(lineHeight) ? 0 : Math.max(0, rect.height - lineHeight);
           past = Math.max(
             past,
             inner.left - rect.left,
             rect.right - inner.right,
-            inner.top - rect.top,
-            rect.bottom - inner.bottom,
+            inner.top - rect.top - room,
+            rect.bottom - inner.bottom - room,
           );
         }
       }
