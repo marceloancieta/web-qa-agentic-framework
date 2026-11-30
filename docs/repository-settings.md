@@ -112,8 +112,9 @@ once:
   `npm publish` of that version is refused with `403`), and the version staged beside it waits for
   the owner's approval on npm. Set the package's publishing access to require two-factor
   authentication and disallow tokens.
-- npm's documentation does not say whether the provenance statement survives the approval of a
-  staged version; the first release staged this way checks the package page for it.
+- A staged version keeps its provenance statement after the approval: `create-web-qa@0.3.0`, the
+  first release staged this way, carries it, naming this repository, `publish.yml`, the tag and the
+  run.
 - The job installs a pinned npm (staged publishing needs 11.15.0 or later; Node 22 bundles 10).
   Dependabot does not read that pin: update it by hand to a release at least two weeks old, with the
   command the test in `scripts/__tests__/create-publish.test.mjs` expects.
