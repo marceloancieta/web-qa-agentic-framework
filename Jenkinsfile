@@ -21,7 +21,7 @@ def shell(Map options = [:], String command) {
 
 /**
  * A build the weekly timer started, or one asked for with FLAKE_LANE, runs only the weekly work:
- * the cited keys, the flake lane, then the performance lanes.
+ * the cited keys, the flake lane, then the Lighthouse lane.
  */
 def flakeBuild() {
   return params.FLAKE_LANE ||
@@ -90,14 +90,14 @@ pipeline {
     string(name: 'SHARDS', defaultValue: '4', description: 'How many shards the suite is split into; they run one after another.')
     string(name: 'WORKERS', defaultValue: '', description: 'Playwright workers of each run; empty means the Playwright default. Fewer suit an agent whose browsers are slow.')
     booleanParam(name: 'BROWSER_DEPS', defaultValue: false, description: 'Also install the system packages the browsers need. It needs administrator rights on the agent; once per agent is enough.')
-    booleanParam(name: 'FLAKE_LANE', defaultValue: false, description: 'Run only the weekly work: the cited keys, the flake lane, then the performance lanes.')
+    booleanParam(name: 'FLAKE_LANE', defaultValue: false, description: 'Run only the weekly work: the cited keys, the flake lane, then the Lighthouse lane.')
     string(name: 'ALLURE_TOKEN_CREDENTIALS_ID', defaultValue: '', description: 'Secret-text credential with an Allure TestOps API token. Set: the run is reported to TestOps instead of the tool in qa-config.')
     string(name: 'ALLURE_ENDPOINT', defaultValue: '', description: 'Allure TestOps instance URL, with ALLURE_TOKEN_CREDENTIALS_ID.')
     string(name: 'ALLURE_PROJECT_ID', defaultValue: '', description: 'Allure TestOps project id, with ALLURE_TOKEN_CREDENTIALS_ID.')
   }
 
   triggers {
-    cron('H 6 * * 1') // weekly: the cited keys, the flake and performance lanes (see flakeBuild)
+    cron('H 6 * * 1') // weekly: the cited keys, the flake and Lighthouse lanes (see flakeBuild)
   }
 
   options {
@@ -205,7 +205,7 @@ pipeline {
     stage('Lanes') {
       when { expression { !flakeBuild() } }
       steps {
-        // One Juice Shop for the three lanes, so the destructive one, which restarts it, goes last.
+        // One Juice Shop for the lanes, so the destructive one, which restarts it, goes last.
         // A failing lane marks the build failed; the next lanes and the report still run.
         withEnv([junitOf('a11y')]) {
           catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
@@ -249,6 +249,13 @@ pipeline {
         catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
           shell 'npm run lanes:zap -- --pack spree'
         }
+        // Web vitals against the ci budgets (ADR 0012, GATE-15), on one worker and before the
+        // destructive lane restarts Juice Shop.
+        withEnv([junitOf('web-vitals')]) {
+          catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+            shell "npm run lanes:web-vitals -- ${playwrightOptions(false)}"
+          }
+        }
         withEnv([junitOf('destructive')]) {
           catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
             shell "npm run lanes:destructive -- ${playwrightOptions(false)}"
@@ -261,7 +268,7 @@ pipeline {
       when { expression { !flakeBuild() } }
       steps {
         shell 'npm run ci:merge'
-        shell 'npm run quality:gate -- --report reports/playwright.json --report reports/lanes/a11y.json --report reports/lanes/a11y-spree.json --report reports/lanes/visual.json --report reports/lanes/visual-spree.json --report reports/lanes/destructive.json'
+        shell 'npm run quality:gate -- --report reports/playwright.json --report reports/lanes/a11y.json --report reports/lanes/a11y-spree.json --report reports/lanes/visual.json --report reports/lanes/visual-spree.json --report reports/lanes/destructive.json --report reports/lanes/web-vitals.json'
       }
       post {
         always {
@@ -313,16 +320,11 @@ pipeline {
       }
     }
 
-    // The performance lanes (ADR 0012) in the same weekly build: web vitals on one worker, then
-    // Lighthouse, each failing the build without stopping the other.
-    stage('Performance lanes') {
+    // The Lighthouse lane (ADR 0012) in the same weekly build; the web vitals lane runs in the
+    // Lanes stage of every other build (GATE-15).
+    stage('Lighthouse lane') {
       when { expression { flakeBuild() } }
       steps {
-        withEnv([junitOf('web-vitals')]) {
-          catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-            shell "npm run lanes:web-vitals -- ${playwrightOptions(false)}"
-          }
-        }
         catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
           shell 'npm run lanes:lighthouse -- --pack juice-shop'
         }

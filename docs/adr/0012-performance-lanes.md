@@ -60,10 +60,13 @@ is a public demo run by a third party: its entry in the `local` example audits o
 desktop and times three visits of its login page, a handful of page loads a person would make; the
 `ci` environment does not configure it, so CI never loads it.
 
-**Weekly in CI, not on every change.** Both lanes run in the weekly and on-demand `performance` job
-of the workflow and in the weekly Jenkins build, outside the required check. A budget is calibrated
-on what that job reports on the runner before it gates a change; moving the web vitals lane into the
-lane matrix is then one line.
+**Calibrated weekly, then gating each change.** Both lanes first ran only in the weekly and
+on-demand `performance` job of the workflow and in the weekly Jenkins build, outside the required
+check: a budget is calibrated on what that job reports on the runner before it gates a change. Once
+calibrated (see Calibration), the web vitals lane became an entry of the CI lane matrix and of the
+Jenkins Lanes stage, so the quality gate reads its report and a page that slows past its budget
+fails the required check (GATE-15). Lighthouse stays in the weekly job and the weekly Jenkins build:
+its scores move with the runner's hardware.
 
 ## Calibration
 
@@ -73,8 +76,14 @@ twice the slowest median measured on the device project, rounded up; a Lighthous
 ten points below the lowest score of one run. CLS keeps the "good" threshold, since `/#/search`
 shifts by the same amount on every visit, and best practices keep theirs, since a new Chromium can
 add a deprecation finding without the page changing. The old budgets were three to four times the
-slowest median and would not have noticed a page twice as slow. The lane stays weekly; GATE-15 moves
-it into the lane matrix once it has passed three more weekly runs on these budgets.
+slowest median and would not have noticed a page twice as slow. The lane was to stay weekly until
+it passed three more weekly runs on these budgets.
+
+Amended for GATE-15: three weeks of waiting bought nothing three days could not, since what varies is
+the runner a run lands on, not the week. The condition became three runs on different days, none of
+them retried: the on-demand runs of 2026-11-27, 2026-11-28 and 2026-11-29 each passed the six
+Chromium measurements (the eight Firefox and WebKit ones skipped, naming the missing entry types),
+in 38 to 45 seconds. The lane then moved into the lane matrix.
 
 ## Consequences
 

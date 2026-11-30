@@ -12,11 +12,11 @@ machine ([running tests](running-tests.md)).
 | Gates | `npm run gates` |
 | Suite | Juice Shop, then the suite in `SHARDS` shards, one after another, each adding its blob report |
 | Spree | `npm run ci:spree`: Spree started empty in the build's compose project, its admin the placeholder `admin@example.test` with a password generated for the build when the agent names none, then the Spree pack's specs, adding their blob report; `npm run spree:down` removes it when the build ends |
-| Lanes | the accessibility, visual, ZAP and destructive lanes, the destructive one last, since it restarts Juice Shop; the accessibility and visual lanes of the Spree pack too, `npm run ci:spree -- --lane a11y` and `--lane visual` on the Spree of the Spree stage |
+| Lanes | the accessibility, visual, ZAP, web vitals ([ADR 0012](../adr/0012-performance-lanes.md)) and destructive lanes, the destructive one last, since it restarts Juice Shop; the accessibility and visual lanes of the Spree pack too, `npm run ci:spree -- --lane a11y` and `--lane visual` on the Spree of the Spree stage |
 | Report | `npm run ci:merge`, the quality gate over the suite and the lanes, then `npm run tm:report`, to Allure TestOps when the build names its token ([below](#reporting-to-allure-testops)) |
 | Cited keys | instead of the stages above, in a build the weekly timer starts or one with `FLAKE_LANE`: `npm run cited-status -- --online`, which reads a tracker reached over the network and skips, saying so, one kept in the repository. The tracker's variables come from the agent's environment; a failure marks the build failed and the lanes still run |
 | Flake lane | after the cited keys in the same build |
-| Performance lanes | after the flake lane in the same build: the web vitals lane on one worker, then the Lighthouse lane ([ADR 0012](../adr/0012-performance-lanes.md)) |
+| Lighthouse lane | after the flake lane in the same build ([ADR 0012](../adr/0012-performance-lanes.md)) |
 
 A failing shard or lane marks the build failed and the next steps still run, so the report covers
 the whole build; a failure in the gates stops it. One `QA_RUN_ID`, Jenkins' `BUILD_TAG`
@@ -59,7 +59,7 @@ Parameters appear after the first build has read the file; until then each takes
 | `SHARDS` | how many shards the suite is split into, 4 by default as in the GitHub workflow |
 | `WORKERS` | Playwright workers of every run but the destructive lane, which keeps its one worker; empty keeps Playwright's default, half the agent's CPUs. Fewer suit an agent whose browsers are slow: cases that time out under load are the agent's limit, not the product's |
 | `BROWSER_DEPS` | also install the browsers' system packages; needs administrator rights on the agent |
-| `FLAKE_LANE` | run only the weekly work: the cited keys, the flake lane, then the performance lanes |
+| `FLAKE_LANE` | run only the weekly work: the cited keys, the flake lane, then the Lighthouse lane |
 | `ALLURE_TOKEN_CREDENTIALS_ID` | the id of a **Secret text** credential with an Allure TestOps API token; set, the run is reported to Allure TestOps instead of the tool in qa-config |
 | `ALLURE_ENDPOINT`, `ALLURE_PROJECT_ID` | the Allure TestOps instance and project, with `ALLURE_TOKEN_CREDENTIALS_ID` |
 
@@ -83,7 +83,7 @@ When the tool holds none of the run's cases, `tm:report` exits 3 and the build e
 with a message that names where it asked. That happens with another project's id, or with cases
 that were never published there. Any other failure of the step fails the build.
 
-The pipeline declares its weekly timer for the cited keys and the flake and performance lanes (`cron('H 6 * * 1')`), so Jenkins adds it
+The pipeline declares its weekly timer for the cited keys and the flake and Lighthouse lanes (`cron('H 6 * * 1')`), so Jenkins adds it
 to the job after the first build.
 
 ## A Linux agent in WSL
