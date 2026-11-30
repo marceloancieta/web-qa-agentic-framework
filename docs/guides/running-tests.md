@@ -69,7 +69,7 @@ Playwright options (`--project`, a spec file, a narrower `--grep`) and writes it
 | `npm run lanes:destructive` | the `@destructive` cases | one worker, then each selected pack's recovery; refused for a pack without one |
 | `npm run lanes:flake` | the `@quarantine` cases, ten times each, without retries | weekly in CI |
 | `npm run lanes:zap -- --pack <pack>` | OWASP ZAP's baseline scan (a spider that submits no form, then the passive scan) of a disposable copy of one pack's application, in the ZAP image pinned in `docker/compose.yml` | local packs only: it refuses a pack whose base URL is not a loopback address or an application of `docker/compose.yml`, and one without a `<pack>-scan` service. It starts that copy in a compose project of its own, scans it and removes it, also on failure. New alerts of risk Low or above fail, and so does any request but GET, HEAD or OPTIONS; known alerts are in the pack's `zap-known.json` with a tracker key, an expiry and a reason. Reports in `reports/zap/` ([ADR 0011](../adr/0011-security-headers-and-zap-lane.md)) |
-| `npm run lanes:web-vitals` | the `@web-vitals` tests: LCP, CLS and INP of a pack's pages over several visits, on one worker | medians against the environment's budget for the pack; engines without the APIs skip with the reason; weekly in CI ([ADR 0012](../adr/0012-performance-lanes.md)) |
+| `npm run lanes:web-vitals` | the `@web-vitals` tests: LCP, CLS and INP of a pack's pages over several visits, on one worker | medians against the environment's budget for the pack; engines without the APIs skip with the reason; a lane of every CI run, read by the quality gate ([ADR 0012](../adr/0012-performance-lanes.md)) |
 | `npm run lanes:lighthouse` | Lighthouse audits of the routes qa-config lists for each pack, per form factor (`--pack`, `--form-factor` narrow it) | median scores against the environment's minimums; HTML reports and `summary.json` in `reports/lighthouse/`, not a Playwright report; weekly in CI ([ADR 0012](../adr/0012-performance-lanes.md)) |
 
 How each lane is built is described at the top of [`scripts/lanes.mjs`](../../scripts/lanes.mjs),
@@ -153,7 +153,8 @@ that open a browser need the Playwright browsers installed, as for `npm run gate
 QA_BLOB_REPORT=1 npx playwright test --project='juice-shop-*' --shard=1/4
 # ... the other shards, then:
 npm run ci:merge
-npm run quality:gate -- --report reports/playwright.json --report reports/lanes/a11y.json
+npm run quality:gate -- --report reports/playwright.json --report reports/lanes/a11y.json \
+  --report reports/lanes/web-vitals.json
 ```
 
 One `QA_RUN_ID` covers the shards, the lanes, the quality gate and the report; the gate refuses a

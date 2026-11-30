@@ -149,6 +149,35 @@ test('the lanes the workflow runs are scripts, and the quality gate reads each o
   assert.ok(gate.includes('reports/playwright.json'));
 });
 
+// GATE-15: the web vitals lane gates each change once its budgets were calibrated (ADR 0012): it is
+// a lane of the matrix and of the Jenkins Lanes stage, and the quality gate reads its report in
+// both. Lighthouse, whose scores vary with the hardware, stays in the weekly work only.
+test('the web vitals lane gates each change, and Lighthouse stays weekly', () => {
+  assert.ok(workflow.jobs.lane.strategy.matrix.lane.includes('web-vitals'));
+  const performance = workflow.jobs.performance.steps.map((step) => step.run).filter(Boolean);
+  assert.ok(!performance.some((run) => run.includes('lanes:web-vitals')), 'not in the weekly job');
+  assert.ok(performance.some((run) => run.startsWith('npm run lanes:lighthouse')));
+
+  const stage = (name) =>
+    new RegExp(`stage\\('${name}'\\) \\{([\\s\\S]*?)\\n {4}\\}\\n`).exec(jenkinsfile)?.[1] ?? '';
+  const lanes = stage('Lanes');
+  assert.match(lanes, /when \{ expression \{ !flakeBuild\(\) \} \}/);
+  assert.match(lanes, /shell "npm run lanes:web-vitals -- \$\{playwrightOptions\(false\)\}"/);
+  // Before the destructive lane, which restarts Juice Shop.
+  assert.ok(lanes.indexOf('lanes:web-vitals') < lanes.indexOf('lanes:destructive'));
+  const weekly = stage('Lighthouse lane');
+  assert.match(weekly, /when \{ expression \{ flakeBuild\(\) \} \}/);
+  assert.match(weekly, /npm run lanes:lighthouse/);
+  assert.equal(jenkinsCommands().filter((line) => line.includes('lanes:web-vitals')).length, 1);
+
+  const gates = [
+    workflowCommands().find((line) => line.startsWith('npm run quality:gate')),
+    jenkinsCommands().find((line) => line.startsWith('npm run quality:gate')),
+  ];
+  for (const gate of gates) assert.ok(gate.includes('reports/lanes/web-vitals.json'), gate);
+  assert.equal(gates[0], gates[1], 'GitHub and Jenkins judge the same reports');
+});
+
 // CI-06: "Re-run failed jobs" runs a shard again as a new attempt and keeps the lanes' reports of
 // the first one. With the attempt in the id, the quality gate refused the mix as another run's.
 test('one QA_RUN_ID covers a run and its re-runs: the run id, never the attempt', () => {
