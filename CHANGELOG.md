@@ -5,6 +5,78 @@ All notable changes to this project are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and each section is generated from the
 commit history by `scripts/changelog.mjs`.
 
+## [0.3.0] - 2026-11-30
+
+### Features
+
+- **cited-status:** read specs, app notes and known baselines, and a weekly online run (#19) (FUT-17) `2237f64`
+- **core:** app map drift is checked weekly against the tracked maps (#12) (FUT-11) `e5353fd`
+- **core:** locale projects, pseudo-localization, right-to-left and the Juice Shop language cases (#70) (FUT-04) `aba7e89`
+- **explore:** chartered exploratory sessions run in a third mode, held by checks (#63) (FUT-08) `e910870`
+- **hooks:** an agent's browser tools are held to the limits of design (#37) (GATE-12) `7fd629b`
+- **juice-shop:** the ten approved checkout cases are automated, and FUT-17 moves to Done (#21) (JS-08) `dbe9ad1`
+- **juice-shop:** the eight approved login cases are automated, and sideways scroll is measured where it happens (#29) (JS-08) `2283c20`
+- **juice-shop:** the twelve approved sign-up cases are automated (#30) (JS-08) `70533ef`
+- **juice-shop:** the fourteen approved basket cases are automated (#31) (JS-08) `f1a581a`
+- **juice-shop:** the fifteen approved search cases are automated (#32) (JS-08) `1db0f2b`
+- **juice-shop:** two-factor setup and sign-in are tested with TOTP codes the test makes (#57) (FUT-07) `ce1863e`
+- **lanes:** web vitals against per-pack budgets, and a Lighthouse lane (#14) (FUT-03) `981ec81`
+- **lint-docs:** a Done row that cites no closing commit is reported (#27) (GATE-14) `609db36`
+- **security:** security headers swept in every run, and a ZAP baseline lane for local packs (#13) (FUT-06) `c9d3f38`
+- **spree:** the Spree pack starts, signs its admin in and loads sample data with spree:up (#40) (FUT-01) `533cc3d`
+- **spree:** the admin sign-in and the staff roles have their contracts (#41) (FUT-01) `957b34a`
+- **spree:** the sign-in and staff roles are designed, automated, published and run in CI (#42) (FUT-01) `c1ec5c5`
+- **spree:** the visual cases of the sign-in and the staff roles are automated with their baselines (#48) (SP-02) `02ee09b`
+- **spree:** the visual cases of the sign-in and the staff roles are published (#51) (SP-02) `2edb337`
+- **spree:** the ZAP baseline lane scans a disposable Spree (#54) (SP-03) `03dfc3d`
+- **spree:** the password reset is tested through a mail catcher the test runs (#58) (FUT-07) `f2bc69d`
+- **spree:** components are checked against the design tokens, and motion against reduce (#60) (FUT-05) `37ac114`
+- **tracker:** the tracker keys the registries and contracts cite are checked for closed and unknown issues (#11) (FUT-16) `147dd15`
+
+### Fixes
+
+- **core:** the page health guard speaks on a case armed with knownGap (#23) (GATE-13) `6bff4aa`
+- **core:** an accessibility scan waits for the page's animations to end (#61) (CORE-04) `a0ae9e7`
+- **juice-shop:** a basket row is found by its exact name, not by text inside it (#38) (JS-08) `3590365`
+- **spree:** a reset request whose click sends nothing fails at once and says so (#65) (FUT-07) `a2ddbd3`
+- **tm:** a run is never reported to a project that holds none of its cases (#68) (TM-05) `93d2bfa`
+
+### Other
+
+- **build(deps-dev):** Bump the npm-minor-and-patch group with 4 updates; Playwright stays at 1.64.1 (#49) `d54f0ac`
+- **build(deps-dev):** Bump @anthropic-ai/sdk from 0.135.0 to 1.8.0 (#52) `0ff11b9`
+- **chore(deps):** the two known advisories are reviewed and kept until 2026-12-15 (#47) (CI-03) `49e6b40`
+- **ci(browsers):** apt gets short timeouts and retries on a CI runner (#26) (CI-13) `dee8148`
+- **ci(deps):** Bump the actions-minor-and-patch group across 1 directory with 2 updates (#34) `af0ad01`
+- **ci(deps):** TypeScript 7 waits for typescript-eslint (#56) (CI-03) `2dccab5`
+- **ci(github):** every job of the workflow has a time limit, and FUT-16, 11, 06 and 03 move to Done (#15) (CI-10) `377c76e`
+- **ci(github):** the job limits leave room for a slow apt step, and CI-10 moves to Done (#16) (CI-10) `918d05d`
+- **ci(github):** the apt packages of the browser install are cached between jobs (#17) (CI-11) `6b75ace`
+- **ci(performance):** the ci budgets of Juice Shop are calibrated on three runs (#53) (GATE-15) `7defa3c`
+- **ci(performance):** the web vitals lane gates each change, Lighthouse stays weekly (#72) (GATE-15) `f0197eb`
+- **ci(release):** each tag gets a GitHub release with its changelog section (#22) (CI-12) `267f8aa`
+- **ci(release):** create-web-qa is staged, and reaches the registry once the owner approves it on npm (#39) (CI-09) `206c2d1`
+- **ci(spree):** the accessibility sweep of the Spree pack runs in CI against its baseline (#45) (SP-01) `3f88508`
+- **docs(adr):** exploration is a third mode for chartered sessions (#20) (FUT-08) `242d407`
+- **docs(backlog):** publishing create-web-qa from a release tag is done (#9) (FUT-12) `2f8ad1e`
+- **docs(backlog):** open work moves to v0.3.0 now that v0.2.0 is released (#10) (FUT-12) `d0ea808`
+- **docs(backlog):** caching the apt packages of the browser install is done (#18) (CI-11) `89928f9`
+- **docs(backlog):** and SD-02 are done (#25) (CI-12, GATE-13) `1aa932b`
+- **docs(backlog):** and GATE-14 are done (#28) (CI-13) `58d16b9`
+- **docs(backlog):** is done (#33) (JS-08) `ecdec1f`
+- **docs(backlog):** is done, and SP-01 SP-02 SP-03 bring the Spree lanes to CI (#43) (FUT-01) `08099e1`
+- **docs(backlog):** is done, closed by the merge of the Spree accessibility sweep (#46) (SP-01) `4216f1f`
+- **docs(backlog):** is done, closed by the merge of the Spree visual lane (#50) (SP-02) `fcbf18c`
+- **docs(backlog):** is done, closed by the merge of the Spree ZAP lane (#55) (SP-03) `a0dfe7a`
+- **docs(backlog):** is done, closed by the merges of the TOTP and mail catcher work (#59) (FUT-07) `ccf3a7c`
+- **docs(backlog):** is done, closed by the merge of the design tokens and reduced motion work (#62) (FUT-05) `de66433`
+- **docs(backlog):** is done, closed by the merge of the exploratory sessions work (#64) (FUT-08) `0725cd9`
+- **docs(backlog):** a run is never reported to a project that holds none of its cases (#67) (TM-05) `72003d8`
+- **docs(backlog):** is done, proven by Jenkins build 19 (#69) (TM-05) `0af911d`
+- **docs(backlog):** is done, proven by the locale projects of PR #70's CI (#71) (FUT-04) `1a44c78`
+- **test(core):** the mid-fade control holds the fade at its middle frame (#66) (CORE-04) `ca4688f`
+- **test(saucedemo):** the placeholder contrast is filed and known to the a11y sweep (#24) (SD-02) `4286977`
+
 ## [0.2.0] - 2026-11-03
 
 ### Features
