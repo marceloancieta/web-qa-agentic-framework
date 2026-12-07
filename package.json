@@ -83,7 +83,7 @@
     "gates": "npm run lint && npm run format:check && npm run types:check && npm run config:check && npm run test:hooks && npm run test:scripts && npm run lint:qa && npm run coverage:status && npm run traceability && npm run cited-status -- --offline && npm run test:unit && npm run scan:denylist:self-test && npm run scan:denylist && npm run scan:denylist:history && npm run lint:docs:history && npm run scan:secrets"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "^1.8.0",
+    "@anthropic-ai/sdk": "^1.12.0",
     "@axe-core/playwright": "^4.14.0",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.64.1",
@@ -92,15 +92,15 @@
     "@types/node": "^22.20.5",
     "adm-zip": "^0.6.1",
     "allure": "^3.33.0",
-    "allure-js-commons": "^3.14.0",
+    "allure-js-commons": "^3.15.0",
     "allure-playwright": "^3.14.0",
-    "eslint": "^10.12.0",
+    "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.1.8",
     "globals": "^17.14.0",
     "lighthouse": "13.6.0",
-    "prettier": "^3.9.9",
+    "prettier": "^3.10.1",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.72.2"
+    "typescript-eslint": "^8.74.0"
   },
   "dependencies": {
     "ajv": "^8.20.0",
