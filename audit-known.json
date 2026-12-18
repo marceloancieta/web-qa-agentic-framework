@@ -1,14 +1,1 @@
-[
-  {
-    "advisory": "GHSA-g3hv-75wg-m249",
-    "package": "minimatch",
-    "reason": "Fixed only in minimatch 11.0.1. eslint 10.15.0, @eslint/config-array 0.23.6 and typescript-eslint 8.73.0 accept ^11 and come through Dependabot after its cooldown, but @stryker-mutator/core 10.1.1, the latest release, still pins ~10.2.4, so minimatch 10 stays in the tree. Development tooling that matches the repository's own patterns, not input from others. Reviewed 2026-11-23.",
-    "expires": "2026-12-15"
-  },
-  {
-    "advisory": "GHSA-3g3m-2fjr-6pw4",
-    "package": "glob",
-    "reason": "Fixed only in glob 14.0.2, a new major that allure 3.33.0 (^13.0.6) and @stryker-mutator/tap-runner 10.1.1 (~13.0.0), the latest releases, do not accept yet. Report generation and mutation runs over the repository's own files, not input from others. Reviewed 2026-11-23.",
-    "expires": "2026-12-15"
-  }
-]
+[]
