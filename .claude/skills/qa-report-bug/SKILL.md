@@ -17,7 +17,9 @@ are in [test management](../../../docs/test-management.md#trackers).
 
 ## Triage, in this order
 
-1. **Test error or defect?** Check the locator against the live page, the data the case used, the
+1. **Test error or defect?** When the failure comes from a run, start from its entry in
+   `reports/triage.json` (`npm run triage`): the category, the rule that fired and the evidence it
+   names. A `defect-candidate` is a candidate, not a verdict. Check the locator against the live page, the data the case used, the
    expected result against the contract, the device project, and data left by earlier runs. A red
    test is not yet a defect. A locator that stopped matching after a change of the page is a test
    change, through `qa-automate`.

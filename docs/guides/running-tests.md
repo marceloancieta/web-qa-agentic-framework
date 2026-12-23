@@ -119,13 +119,16 @@ touches.
 | Allure results | `allure-results/` | `npm run report:html`, then `reports/allure-report/index.html` |
 | JSON report for the quality gate | `reports/playwright.json` | `npm run quality:gate` |
 | Traces and screenshots of failures | `test-results/` | the HTML report, or `npx playwright show-trace <trace.zip>` |
+| Failure triage | `reports/triage.md`, `reports/triage.json` | `npm run triage`, with the gate's `--report`s |
 
 Every artifact is redacted after the run: the run's secrets are removed from traces, the HTML
 report and the Allure results by the last reporter.
 
 The quality gate gives a run one verdict, PASS, REVIEW or FAIL, from the pass rate, new
 accessibility violations by impact and failed visual cases; its thresholds are qa-config
-`quality_gate`. `npm run tm:report` sends a run's results to the configured test-management tool
+`quality_gate`. `npm run triage` sorts every failed, flaky or unexpectedly passing case of the run
+into a category by fixed rules (the header of `scripts/triage.mjs` lists them), with the rule that
+fired and its evidence; it changes no result and no verdict. `npm run tm:report` sends a run's results to the configured test-management tool
 ([test management](../test-management.md)).
 
 ## Mutation testing
