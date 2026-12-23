@@ -42,6 +42,7 @@ Each fact has one owner. Other files link to it or name it; they never restate i
 | The failure triage: its categories, their order and the rule each one applies | `scripts/triage.mjs` (`npm run triage`) |
 | How well the triage classifies, and the answers it is measured against | `npm run triage:corpus`, over `scripts/__fixtures__/triage/` |
 | What the optional model summary of the triage may send, its variables and its budget | `scripts/lib/summary-provider.mjs` (`npm run triage:summary`); the decision in ADR 0016 |
+| Which cases must fail for a pack's faulty accounts, and which must pass | `apps/<pack>/faults.json`; its format in `scripts/lib/faults.mjs`, what counts as detection in `scripts/fault-lane.mjs`, the decision in ADR 0017 |
 | Performance budgets: web vitals per device project, Lighthouse minimum scores and routes | qa-config `app.environments.<env>.packs.<pack>.performance`; why and how in ADR 0012 |
 | How much worse than an earlier run a web vital may get before a REVIEW | qa-config `quality_gate.web_vitals`, applied by `scripts/lib/web-vitals-comparison.mjs`; the decision and its calibration in ADR 0018 |
 | Which run on `main` the web vitals are compared with | `scripts/ci-previous-vitals.mjs` (`npm run ci:previous-vitals`) |
@@ -82,6 +83,7 @@ A disagreement between two files about a fact this table does not list means the
 | `.claude/rules/modes.md` | every `.claude/skills/qa-*/SKILL.md`, `AGENTS.md` (the process) |
 | `.claude/rules/registry.md`, `scripts/lib/registry.mjs` or `scripts/lib/contract.mjs` | `docs/templates/registry.md`, `docs/templates/feature-contract.md`, `qa-design`, `qa-automate`, `qa-publish`, `lint-suite`, `traceability`, every pack registry |
 | `scripts/lib/decision-table.mjs` | `qa-design`, `.claude/rules/generation.md`, `lint-suite`, every `apps/<pack>/rules/*.yaml` |
+| `scripts/lib/faults.mjs`, or a case an `apps/<pack>/faults.json` names | `lint-suite`, `scripts/fault-lane.mjs`, `.claude/rules/app-packs.md`, every `apps/<pack>/faults.json` |
 | `.claude/rules/tagging.md` or `scripts/lib/tags.mjs` | each other, `qa-automate`, `qa-run`, `playwright.config.ts`, `spec-author`, `ui-spec-reviewer` |
 | `.claude/rules/generation.md` | `qa-automate`, `spec-author`, `ui-spec-reviewer`, `scripts/scaffold-app.mjs`, `apps/juice-shop/` as the worked example |
 | `.claude/rules/reporting.md` | `helpers/case-meta.ts`, the adapters, `docs/test-management.md`, `qa-publish`, `qa-run` |

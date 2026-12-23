@@ -1,5 +1,8 @@
 // Options of one run that come from the environment rather than from qa-config, because they
-// change how a run is watched, not what it tests.
+// change how a run is watched or read, not what qa-config says of the application.
+
+import type { ReporterDescription } from '@playwright/test';
+import { FAULT_LANE_ENV } from '../scripts/lib/tags.mjs';
 
 /** Room the test timeout keeps for slowed actions: a case with more actions than this times out. */
 export const SLOWED_ACTIONS = 100;
@@ -23,6 +26,22 @@ export function slowMoMs(env: NodeJS.ProcessEnv = process.env): number {
  */
 export function jsonReportFile(env: NodeJS.ProcessEnv = process.env): string {
   return env.QA_JSON_REPORT || 'reports/playwright.json';
+}
+
+/**
+ * The reporters whose results test management reads (scripts/tm). A fault run (ADR 0017) fails on
+ * purpose, so it is no run of the product and writes none.
+ */
+export function productResultsReporters(
+  env: NodeJS.ProcessEnv = process.env,
+): ReporterDescription[] {
+  return env[FAULT_LANE_ENV] ? [] : [['allure-playwright', { resultsDir: 'allure-results' }]];
+}
+
+/** What the JSON report of a fault run says it is, so the quality gate refuses it. */
+export function faultRunMetadata(env: NodeJS.ProcessEnv = process.env): { standIns?: string } {
+  const standIns = env[FAULT_LANE_ENV];
+  return standIns ? { standIns } : {};
 }
 
 /** The test timeout for a run: the base, plus the time slowed actions take. */

@@ -7,7 +7,13 @@ import {
 import { appPacks, loadAppPack } from './helpers/app-pack';
 import { configuredPacks, loadLocalEnvFile, loadRuntime, loadSettings } from './helpers/config';
 import { DEVICE_PROJECTS, deviceUse, type DeviceName } from './helpers/devices';
-import { jsonReportFile, slowMoMs, testTimeoutMs } from './helpers/run-options';
+import {
+  faultRunMetadata,
+  jsonReportFile,
+  productResultsReporters,
+  slowMoMs,
+  testTimeoutMs,
+} from './helpers/run-options';
 import type { LocaleProject } from './scripts/lib/locales.mjs';
 import { runId } from './scripts/lib/log.mjs';
 import { projectTagFilter } from './scripts/lib/tags.mjs';
@@ -128,7 +134,7 @@ export default defineConfig({
   // and a failure does not stop the cases after it.
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
-  metadata: { runId: run },
+  metadata: { runId: run, ...faultRunMetadata() },
   retries: retries(),
   timeout: testTimeoutMs(30_000, slowMo),
   expect: { timeout: 5_000 },
@@ -141,7 +147,7 @@ export default defineConfig({
         ['list'],
         ['html', { open: 'never' }],
         // The results every test-management adapter reads (scripts/tm, ADR 0010).
-        ['allure-playwright', { resultsDir: 'allure-results' }],
+        ...productResultsReporters(),
         ...extraReporters,
         // Last: once the others have written, remove the run's secrets from every artifact.
         ['./helpers/redact-reporter.ts'],

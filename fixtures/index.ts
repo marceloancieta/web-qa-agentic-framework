@@ -82,6 +82,8 @@ import { newApiContext } from '../helpers/api-context';
 import { MailCatcher } from '../helpers/mail-catcher';
 import { applyCaseMeta } from '../helpers/case-meta';
 import { rememberSecret } from '../helpers/run-secrets';
+import { standInFor } from '../scripts/lib/faults.mjs';
+import { FAULT_LANE_ENV } from '../scripts/lib/tags.mjs';
 import {
   fitViewportToContent,
   imagesLoaded,
@@ -336,10 +338,13 @@ export function createTest(provider: ActorProvider) {
         if (fresh && role === ANONYMOUS_ACTOR)
           throw new Error('The anonymous actor has no account.');
         if (account && !fresh) throw new Error('A built account needs an actor of its own: fresh.');
+        // In a fault run another account stands in for the role (ADR 0017). The session goes by the
+        // stand-in's own name, so its state on disk is never taken for the role's.
+        const signedInAs = standInFor(role, process.env[FAULT_LANE_ENV]);
         const session =
           role === ANONYMOUS_ACTOR
             ? null
-            : await (fresh ? sessions.fresh(role, account) : sessions.get(role));
+            : await (fresh ? sessions.fresh(signedInAs, account) : sessions.get(signedInAs));
         const context = await browser.newContext({
           ...options,
           baseURL: `${qa.baseUrl}/`,

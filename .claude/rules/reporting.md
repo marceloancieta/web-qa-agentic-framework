@@ -51,6 +51,8 @@ the state the page was in are what make it reviewable.
   file through `QA_JSON_REPORT`), and its id goes into the report's metadata. Add JUnit through
   `QA_JUNIT_REPORT`, and the blob report of a CI shard through `QA_BLOB_REPORT=1`
   (`npm run ci:merge` joins the shards).
+- A fault run (`npm run lanes:faults`, ADR 0017) is not a run of the product: its failures are
+  expected, so it writes no Allure results, and the gate refuses its report.
 - One run, one `QA_RUN_ID`: the shards, the lanes, `tm:report` and the quality gate of a run share
   it, and the gate refuses a report of another run.
 - Every write to the tool or the tracker is read back by the adapter. A publish or report that says

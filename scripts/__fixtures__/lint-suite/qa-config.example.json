@@ -1,0 +1,18 @@
+{
+  "app": {
+    "default_environment": "local",
+    "environments": {
+      "local": {
+        "packs": {
+          "shop": {
+            "actors": {
+              "customer": { "account": "provisioned" },
+              "slow-customer": { "account": "provisioned" }
+            }
+          },
+          "other": { "actors": { "ghost": { "account": "provisioned" } } }
+        }
+      }
+    }
+  }
+}
