@@ -30,7 +30,7 @@ description: >-
 4. **Gate.** Show the dry run and wait for approval. Confirm that no case id changed since the last
    publish: a changed id makes a second definition beside the old one.
 5. **Publish**: `npm run tm:publish -- --pack <pack>`. The adapter reads every write back. A tool
-   other than the configured one, such as the Allure TestOps a CI job reports to, is named by
+   other than the configured one, such as an Allure TestOps project, is named by
    `QA_TM_PROVIDER` in the shell ([test management](../../../docs/test-management.md)); its results
    are reported only for the cases published there. `--case` without `--pack` takes that id from
    every pack. A tool that keeps no definitions (`allure-report`) skips the phase with a notice; its cases appear with
