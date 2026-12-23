@@ -69,7 +69,8 @@ const CODE_FILE = /\.(?:ts|mts|cts|js|mjs|cjs)$/;
 const SPEC_FILE = /^apps\/[^/]+\/specs\/.+\.spec\.ts$/;
 const PAGE_LAYER_FILE = /^apps\/[^/]+\/(?:pages|components|flows)\/.+\.ts$/;
 const FIXTURE_FILE = /^(?:apps\/[^/]+\/fixtures\.ts|fixtures\/.+\.[cm]?[jt]s)$/;
-const FIXTURE_TEST_FILE = /(?:^|\/)__tests__\/|\.(?:spec|setup)\.[cm]?[jt]s$/;
+const TESTS_DIR = /(?:^|\/)__tests__\//;
+const TEST_FILE = /\.(?:spec|setup)\.[cm]?[jt]s$/;
 const BUILDER_FILE = /^apps\/[^/]+\/builders\/.+\.ts$/;
 const MOCK_FILE = /^apps\/[^/]+\/mocks\/.+\.ts$/;
 const ASSERTION_FUNCTION = /^expect[A-Z]/;
@@ -351,7 +352,7 @@ export function lintFile(text, file) {
   const core = CORE_DIRS.includes(file.split('/')[0]);
   const spec = SPEC_FILE.test(file);
   const pageLayer = PAGE_LAYER_FILE.test(file);
-  const fixture = FIXTURE_FILE.test(file) && !FIXTURE_TEST_FILE.test(file);
+  const fixture = FIXTURE_FILE.test(file) && !TESTS_DIR.test(file) && !TEST_FILE.test(file);
   const builder = BUILDER_FILE.test(file);
   const mock = MOCK_FILE.test(file);
   if (!core && !spec && !pageLayer && !fixture && !builder && !mock) return [];
