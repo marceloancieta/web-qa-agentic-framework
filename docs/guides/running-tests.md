@@ -128,7 +128,8 @@ The quality gate gives a run one verdict, PASS, REVIEW or FAIL, from the pass ra
 accessibility violations by impact and failed visual cases; its thresholds are qa-config
 `quality_gate`. `npm run triage` sorts every failed, flaky or unexpectedly passing case of the run
 into a category by fixed rules (the header of `scripts/triage.mjs` lists them), with the rule that
-fired and its evidence; it changes no result and no verdict. `npm run tm:report` sends a run's results to the configured test-management tool
+fired and its evidence; it changes no result and no verdict. `npm run triage:corpus` measures those
+rules on a report with known answers ([the corpus](../../scripts/__fixtures__/triage/README.md)). `npm run tm:report` sends a run's results to the configured test-management tool
 ([test management](../test-management.md)).
 
 ## Mutation testing

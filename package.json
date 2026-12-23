@@ -67,6 +67,7 @@
     "tm:publish": "node scripts/tm/run.mjs publish",
     "tm:report": "node scripts/tm/run.mjs report",
     "triage": "node scripts/triage.mjs",
+    "triage:corpus": "node scripts/triage-corpus.mjs",
     "report:html": "allure generate allure-results --output reports/allure-report",
     "tracker": "node scripts/tracker/cli.mjs",
     "scan:denylist": "node scripts/scan-denylist.mjs --tracked",

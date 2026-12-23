@@ -8,6 +8,8 @@
  *   test-error          the test, not the page: a locator that matched several elements (strict
  *                       mode), an action that never found its locator, a fixture or hook that
  *                       failed or timed out, an expected failure that passed with no known gap.
+ *                       A hook is found in the source: the error's line inside a test.beforeEach,
+ *                       beforeAll, afterEach or afterAll callback of its file, read from the root.
  *   visual              a screenshot comparison failed.
  *   accessibility       an axe scan found violations the pack's baseline does not hold.
  *   known-gap-passes    a case armed with knownGap passed: its issue may be fixed.
@@ -18,7 +20,8 @@
  * A flaky case is classified by its failed attempt. Each entry names the case, its project, its
  * registry row, the rule that fired, the error's first line and place, and the evidence
  * attachments. The triage never changes a result, a registry or the quality gate: `qa-run` uses it
- * to explain a run, `qa-report-bug` to start a triage.
+ * to explain a run, `qa-report-bug` to start a triage. `npm run triage:corpus` measures the rules on
+ * a report with known answers (scripts/__fixtures__/triage/).
  *
  *   node scripts/triage.mjs [--report <playwright.json>]... [--out <dir>] [--root <dir>]
  *
@@ -33,6 +36,7 @@ import { isAbsolute, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs, stripVTControlCharacters } from 'node:util';
 import { REPO_ROOT } from './lib/cli.mjs';
+import { classifyCall, ts } from './lib/corpus.mjs';
 import { loadRegistries } from './lib/registry.mjs';
 
 export const TOOL = 'triage';
@@ -133,6 +137,34 @@ function newAxeViolations(attempt) {
   return ids;
 }
 
+/** The hook (`beforeEach`, `afterAll`...) whose callback holds `line` of `file`, or null. */
+export function hookAt(file, line, root = REPO_ROOT) {
+  const path = isAbsolute(file) ? file : join(root, file);
+  if (!line || !existsSync(path)) return null;
+  const source = ts.createSourceFile(
+    path,
+    readFileSync(path, 'utf8'),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  let found = null;
+  const visit = (node) => {
+    if (found) return;
+    if (ts.isCallExpression(node)) {
+      const { kind, modifier } = classifyCall(node);
+      const callback = kind === 'hook' ? node.arguments.find((a) => ts.isFunctionLike(a)) : null;
+      if (callback) {
+        const from = source.getLineAndCharacterOfPosition(callback.getStart(source)).line + 1;
+        const to = source.getLineAndCharacterOfPosition(callback.getEnd()).line + 1;
+        if (line >= from && line <= to) found = modifier;
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
 const issueKeys = (test) =>
   test.annotations.filter((a) => a.type === 'issue' && a.description).map((a) => a.description);
 
@@ -140,7 +172,7 @@ const issueKeys = (test) =>
  * The category and rule of one test: `{ category, rule, why }`. `why` names what the rule read,
  * so a person can check it.
  */
-export function classify(test) {
+export function classify(test, { root = REPO_ROOT } = {}) {
   const attempt = judgedAttempt(test);
   const errors = errorsOf(attempt);
   const text = errors.map((e) => e.message).join('\n');
@@ -160,6 +192,10 @@ export function classify(test) {
     return hit('test-error', 'fixture-or-hook', first(FIXTURE_TIMEOUT));
   const inFixture = errors.find((e) => e.file && FIXTURE_FILE.test(e.file));
   if (inFixture) return hit('test-error', 'fixture-or-hook', `the error is in ${inFixture.file}`);
+  for (const error of errors.filter((e) => e.file)) {
+    const hook = hookAt(error.file, error.line, root);
+    if (hook) return hit('test-error', 'fixture-or-hook', `the error is in a ${hook} hook`);
+  }
 
   const passed = attempt?.status === 'passed';
   if (passed && test.expectedStatus === 'failed') {
@@ -226,7 +262,7 @@ export function triage(reports, { root = REPO_ROOT, registries = loadRegistries(
       pack,
       project: test.project,
       status: test.status,
-      ...classify(test),
+      ...classify(test, { root }),
       row: id && pack ? registryRow(registries, pack, id) : null,
       error: error
         ? {

@@ -1,0 +1,23 @@
+{
+  "TC-CORPUS-01": "environment/preflight-failed",
+  "TC-CORPUS-02": "environment/connection",
+  "TC-CORPUS-03": "environment/page-never-loaded",
+  "TC-CORPUS-04": "test-error/strict-mode",
+  "TC-CORPUS-05": "test-error/locator-never-found",
+  "TC-CORPUS-06": "test-error/fixture-or-hook",
+  "TC-CORPUS-07": "test-error/fixture-or-hook",
+  "TC-CORPUS-08": "test-error/expected-failure-passed",
+  "TC-CORPUS-09": "test-error/fixture-or-hook",
+  "TC-CORPUS-10": "known-gap-passes/known-gap-passes",
+  "TC-CORPUS-11": "visual/screenshot-differs",
+  "TC-CORPUS-12": "accessibility/new-violations",
+  "TC-CORPUS-13": "defect-candidate/assertion-failed",
+  "TC-CORPUS-14": "defect-candidate/assertion-failed",
+  "TC-CORPUS-15": "defect-candidate/assertion-failed",
+  "TC-CORPUS-16": "defect-candidate/assertion-failed",
+  "TC-CORPUS-17": "undetermined/no-rule",
+  "TC-CORPUS-18": "undetermined/no-rule",
+  "TC-CORPUS-19": "not-listed",
+  "TC-CORPUS-20": "not-listed",
+  "TC-CORPUS-21": "environment/connection"
+}

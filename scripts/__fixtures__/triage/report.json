@@ -1,0 +1,856 @@
+{
+  "config": {
+    "version": "1.64.1"
+  },
+  "suites": [
+    {
+      "title": "preflight.setup.ts",
+      "file": "preflight.setup.ts",
+      "specs": [
+        {
+          "title": "TC-CORPUS-01 the application answers",
+          "file": "preflight.setup.ts",
+          "tags": [],
+          "tests": [
+            {
+              "projectName": "preflight-demo",
+              "status": "unexpected",
+              "expectedStatus": "passed",
+              "annotations": [],
+              "results": [
+                {
+                  "status": "failed",
+                  "retry": 0,
+                  "errors": [
+                    {
+                      "message": "Error: the application answers at its base URL\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32mtrue\u001b[39m\nReceived: \u001b[31mfalse\u001b[39m\n\n   7 |     () => false,\n   8 |   );\n>  9 |   expect(answered, 'the application answers at its base URL').toBe(true);\n     |                                                               ^\n  10 | });\n  11 |\n    at \\preflight.setup.ts:9:63",
+                      "location": {
+                        "file": "preflight.setup.ts",
+                        "line": 9,
+                        "column": 63
+                      }
+                    }
+                  ],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "results/preflight.setup.ts-TC-CORPUS-01-the-application-answers-preflight-demo/error-context.md"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "apps\\demo\\specs\\corpus.spec.ts",
+      "file": "apps/demo/specs/corpus.spec.ts",
+      "suites": [
+        {
+          "title": "environment",
+          "file": "apps/demo/specs/corpus.spec.ts",
+          "specs": [
+            {
+              "title": "TC-CORPUS-02 the API does not answer @regression",
+              "file": "apps/demo/specs/corpus.spec.ts",
+              "tags": [
+                "regression"
+              ],
+              "tests": [
+                {
+                  "projectName": "demo-chromium",
+                  "status": "unexpected",
+                  "expectedStatus": "passed",
+                  "annotations": [],
+                  "results": [
+                    {
+                      "status": "failed",
+                      "retry": 0,
+                      "errors": [
+                        {
+                          "message": "Error: apiRequestContext.get: connect ECONNREFUSED 127.0.0.1:59999\nCall log:\n\u001b[2m  - → GET http://127.0.0.1:59999/\u001b[22m\n\u001b[2m    - user-agent: Playwright/1.64.1 (x64; windows 10.0) node/22.22\u001b[22m\n\u001b[2m    - accept: */*\u001b[22m\n\u001b[2m    - accept-encoding: gzip,deflate,br\u001b[22m\n\n\n  17 | test.describe('environment', () => {\n  18 |   test('TC-CORPUS-02 the API does not answer @regression', async ({ request }) => {\n> 19 |     await request.get(CLOSED);\n     |                   ^\n  20 |   });\n  21 |\n  22 |   test('TC-CORPUS-03 the page never loads @regression', async ({ page }) => {\n    at \\apps\\demo\\specs\\corpus.spec.ts:19:19",
+                          "location": {
+                            "file": "apps/demo/specs/corpus.spec.ts",
+                            "line": 19,
+                            "column": 19
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "results/apps-demo-specs-corpus-env-a107d--does-not-answer-regression-demo-chromium/error-context.md"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "title": "TC-CORPUS-03 the page never loads @regression",
+              "file": "apps/demo/specs/corpus.spec.ts",
+              "tags": [
+                "regression"
+              ],
+              "tests": [
+                {
+                  "projectName": "demo-chromium",
+                  "status": "unexpected",
+                  "expectedStatus": "passed",
+                  "annotations": [],
+                  "results": [
+                    {
+                      "status": "failed",
+                      "retry": 0,
+                      "errors": [
+                        {
+                          "message": "Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:59999/\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:59999/\", waiting until \"load\"\u001b[22m\n\n\n  21 |\n  22 |   test('TC-CORPUS-03 the page never loads @regression', async ({ page }) => {\n> 23 |     await page.goto(CLOSED);\n     |                ^\n  24 |   });\n  25 | });\n  26 |\n    at \\apps\\demo\\specs\\corpus.spec.ts:23:16",
+                          "location": {
+                            "file": "apps/demo/specs/corpus.spec.ts",
+                            "line": 23,
+                            "column": 16
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "results/apps-demo-specs-corpus-env-bb4db-page-never-loads-regression-demo-chromium/error-context.md"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "test error",
+          "file": "apps/demo/specs/corpus.spec.ts",
+          "specs": [
+            {
+              "title": "TC-CORPUS-04 a locator that matches two elements @regression",
+              "file": "apps/demo/specs/corpus.spec.ts",
+              "tags": [
+                "regression"
+              ],
+              "tests": [
+                {
+                  "projectName": "demo-chromium",
+                  "status": "unexpected",
+                  "expectedStatus": "passed",
+                  "annotations": [],
+                  "results": [
+                    {
+                      "status": "failed",
+                      "retry": 0,
+                      "errors": [
+                        {
+                          "message": "Error: locator.click: Error: strict mode violation: getByRole('button', { name: 'Save' }) resolved to 2 elements:\n    1) <button>Save</button> aka getByRole('button', { name: 'Save' }).first()\n    2) <button>Save</button> aka getByRole('button', { name: 'Save' }).nth(1)\n\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Save' })\u001b[22m\n\n\n  28 |   test('TC-CORPUS-04 a locator that matches two elements @regression', async ({ page }) => {\n  29 |     await page.setContent('<button>Save</button><button>Save</button>');\n> 30 |     await page.getByRole('button', { name: 'Save' }).click();\n     |                                                      ^\n  31 |   });\n  32 |\n  33 |   test('TC-CORPUS-05 an action that never finds its locator @regression', async ({ page }) => {\n    at \\apps\\demo\\specs\\corpus.spec.ts:30:54",
+                          "location": {
+                            "file": "apps/demo/specs/corpus.spec.ts",
+                            "line": 30,
+                            "column": 54
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "results/apps-demo-specs-corpus-tes-9c7ff-hes-two-elements-regression-demo-chromium/error-context.md"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "title": "TC-CORPUS-05 an action that never finds its locator @regression",
+              "file": "apps/demo/specs/corpus.spec.ts",
+              "tags": [
+                "regression"
+              ],
+              "tests": [
+                {
+                  "projectName": "demo-chromium",
+                  "status": "unexpected",
+                  "expectedStatus": "passed",
+                  "annotations": [],
+                  "results": [
+                    {
+                      "status": "failed",
+                      "retry": 0,
+                      "errors": [
+                        {
+                          "message": "TimeoutError: locator.click: Timeout 500ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Send' })\u001b[22m\n\n\n  33 |   test('TC-CORPUS-05 an action that never finds its locator @regression', async ({ page }) => {\n  34 |     await page.setContent('<button>Save</button>');\n> 35 |     await page.getByRole('button', { name: 'Send' }).click();\n     |                                                      ^\n  36 |   });\n  37 |\n  38 |   test('TC-CORPUS-06 a fixture that fails @regression', async ({ account }) => {\n    at \\apps\\demo\\specs\\corpus.spec.ts:35:54",
+                          "location": {
+                            "file": "apps/demo/specs/corpus.spec.ts",
+                            "line": 35,
+                            "column": 54
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "results/apps-demo-specs-corpus-tes-5412d-inds-its-locator-regression-demo-chromium/error-context.md"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "title": "TC-CORPUS-06 a fixture that fails @regression",
+              "file": "apps/demo/specs/corpus.spec.ts",
+              "tags": [
+                "regression"
+              ],
+              "tests": [
+                {
+                  "projectName": "demo-chromium",
+                  "status": "unexpected",
+                  "expectedStatus": "passed",
+                  "annotations": [],
+                  "results": [
+                    {
+                      "status": "failed",
+                      "retry": 0,
+                      "errors": [
+                        {
+                          "message": "Error: the API refused to create the account\n\n   at apps\\demo\\fixtures.ts:9\n\n   7 |   account: async ({}, use) => {\n   8 |     const refused = true;\n>  9 |     if (refused) throw new Error('the API refused to create the account');\n     |                        ^\n  10 |     await use('demo-account');\n  11 |   },\n  12 |   // A fixture that never finishes its setup within its own timeout.\n    at Object.account (\\apps\\demo\\fixtures.ts:9:24)",
+                          "location": {
+                            "file": "apps/demo/fixtures.ts",
+                            "line": 9,
+                            "column": 24
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "results/apps-demo-specs-corpus-tes-32666-xture-that-fails-regression-demo-chromium/error-context.md"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "title": "TC-CORPUS-07 a fixture that times out @regression",
+              "file": "apps/demo/specs/corpus.spec.ts",
+              "tags": [
+                "regression"
+              ],
+              "tests": [
+                {
+                  "projectName": "demo-chromium",
+                  "status": "unexpected",
+                  "expectedStatus": "passed",
+                  "annotations": [],
+                  "results": [
+                    {
+                      "status": "timedOut",
+                      "retry": 0,
+                      "errors": [
+                        {
+                          "message": "\u001b[31mFixture \"slowAccount\" timeout of 500ms exceeded during setup.\u001b[39m\n\n   at apps\\demo\\fixtures.ts:5\n\n  3 | export { expect } from '@playwright/test';\n  4 |\n> 5 | export const test = base.extend<{ account: string; slowAccount: string }>({\n    |                          ^\n  6 |   // A fixture whose arrange step fails: the account the case needs is refused.\n  7 |   account: async ({}, use) => {\n  8 |     const refused = true;\n    at \\apps\\demo\\fixtures.ts:5:26",
+                          "location": {
+                            "file": "apps/demo/fixtures.ts",
+                            "line": 5,
+                            "column": 26
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "results/apps-demo-specs-corpus-tes-9a25e-e-that-times-out-regression-demo-chromium/error-context.md"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "title": "TC-CORPUS-08 an expected failure that passes with no known gap @regression",
+              "file": "apps/demo/specs/corpus.spec.ts",
+              "tags": [
+                "regression"
+              ],
+              "tests": [
+                {
+                  "projectName": "demo-chromium",
+                  "status": "unexpected",
+                  "expectedStatus": "failed",
+                  "annotations": [
+                    {
+                      "type": "fail",
+                      "description": "expected to fail"
+                    }
+                  ],
+                  "results": [
+                    {
+                      "status": "passed",
+                      "retry": 0,
+                      "errors": [],
+                      "attachments": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "a hook",
+          "file": "apps/demo/specs/corpus.spec.ts",
+          "specs": [
+            {
+              "title": "TC-CORPUS-09 a beforeEach hook that fails @regression",
+              "file": "apps/demo/specs/corpus.spec.ts",
+              "tags": [
+                "regression"
+              ],
+              "tests": [
+                {
+                  "projectName": "demo-chromium",
+                  "status": "unexpected",
+                  "expectedStatus": "passed",
+                  "annotations": [],
+                  "results": [
+                    {
+                      "status": "failed",
+                      "retry": 0,
+                      "errors": [
+                        {
+                          "message": "Error: the data the case needs could not be prepared\n\n  52 | test.describe('a hook', () => {\n  53 |   test.beforeEach(async () => {\n> 54 |     throw new Error('the data the case needs could not be prepared');\n     |           ^\n  55 |   });\n  56 |\n  57 |   test('TC-CORPUS-09 a beforeEach hook that fails @regression', async ({ page }) => {\n    at \\apps\\demo\\specs\\corpus.spec.ts:54:11",
+                          "location": {
+                            "file": "apps/demo/specs/corpus.spec.ts",
+                            "line": 54,
+                            "column": 11
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "results/apps-demo-specs-corpus-a-h-e1bca--hook-that-fails-regression-demo-chromium/error-context.md"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "defect candidate",
+          "file": "apps/demo/specs/corpus.spec.ts",
+          "specs": [
+            {
+              "title": "TC-CORPUS-13 an element the case expects is not shown @regression",
+              "file": "apps/demo/specs/corpus.spec.ts",
+              "tags": [
+                "regression"
+              ],
+              "tests": [
+                {
+                  "projectName": "demo-chromium",
+                  "status": "unexpected",
+                  "expectedStatus": "passed",
+                  "annotations": [],
+                  "results": [
+                    {
+                      "status": "failed",
+                      "retry": 0,
+                      "errors": [
+                        {
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('alert')\nExpected: visible\nTimeout: 500ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('alert') with timeout 500ms\u001b[22m\n\u001b[2m  - waiting for getByRole('alert')\u001b[22m\n\n\n  84 |   test('TC-CORPUS-13 an element the case expects is not shown @regression', async ({ page }) => {\n  85 |     await page.setContent('<p>Your basket</p>');\n> 86 |     await expect(page.getByRole('alert')).toBeVisible();\n     |                                           ^\n  87 |   });\n  88 |\n  89 |   test('TC-CORPUS-14 a text that is not the expected one @regression', async ({ page }) => {\n    at \\apps\\demo\\specs\\corpus.spec.ts:86:43",
+                          "location": {
+                            "file": "apps/demo/specs/corpus.spec.ts",
+                            "line": 86,
+                            "column": 43
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "results/apps-demo-specs-corpus-def-7be72-cts-is-not-shown-regression-demo-chromium/error-context.md"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "title": "TC-CORPUS-14 a text that is not the expected one @regression",
+              "file": "apps/demo/specs/corpus.spec.ts",
+              "tags": [
+                "regression"
+              ],
+              "tests": [
+                {
+                  "projectName": "demo-chromium",
+                  "status": "unexpected",
+                  "expectedStatus": "passed",
+                  "annotations": [],
+                  "results": [
+                    {
+                      "status": "failed",
+                      "retry": 0,
+                      "errors": [
+                        {
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('total')\nExpected: \u001b[32m\"\u001b[7m4\u001b[27m.00\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7m5\u001b[27m.00\"\u001b[39m\nTimeout:  500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" getByTestId('total') with timeout 500ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('total')\u001b[22m\n\u001b[2m    5 × locator resolved to <p data-testid=\"total\">5.00</p>\u001b[22m\n\u001b[2m      - unexpected value \"5.00\"\u001b[22m\n\n\n  89 |   test('TC-CORPUS-14 a text that is not the expected one @regression', async ({ page }) => {\n  90 |     await page.setContent('<p data-testid=\"total\">5.00</p>');\n> 91 |     await expect(page.getByTestId('total')).toHaveText('4.00');\n     |                                             ^\n  92 |   });\n  93 |\n  94 |   test('TC-CORPUS-15 a page that loaded on another URL @regression', async ({ page }) => {\n    at \\apps\\demo\\specs\\corpus.spec.ts:91:45",
+                          "location": {
+                            "file": "apps/demo/specs/corpus.spec.ts",
+                            "line": 91,
+                            "column": 45
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "results/apps-demo-specs-corpus-def-03f18-the-expected-one-regression-demo-chromium/error-context.md"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "title": "TC-CORPUS-15 a page that loaded on another URL @regression",
+              "file": "apps/demo/specs/corpus.spec.ts",
+              "tags": [
+                "regression"
+              ],
+              "tests": [
+                {
+                  "projectName": "demo-chromium",
+                  "status": "unexpected",
+                  "expectedStatus": "passed",
+                  "annotations": [],
+                  "results": [
+                    {
+                      "status": "failed",
+                      "retry": 0,
+                      "errors": [
+                        {
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveURL\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nExpected pattern: \u001b[32m/basket/\u001b[39m\nReceived string:  \u001b[31m\"data:text/html,<p>login</p>\"\u001b[39m\nTimeout: 500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveURL\" with timeout 500ms\u001b[22m\n\u001b[2m    5 × locator resolved to <html>…</html>\u001b[22m\n\u001b[2m      - unexpected value \"data:text/html,<p>login</p>\"\u001b[22m\n\n\n  94 |   test('TC-CORPUS-15 a page that loaded on another URL @regression', async ({ page }) => {\n  95 |     await page.goto('data:text/html,<p>login</p>');\n> 96 |     await expect(page).toHaveURL(/basket/);\n     |                        ^\n  97 |   });\n  98 |\n  99 |   test('TC-CORPUS-16 a scan with nothing new, then a failed assertion @regression @a11y', async ({\n    at \\apps\\demo\\specs\\corpus.spec.ts:96:24",
+                          "location": {
+                            "file": "apps/demo/specs/corpus.spec.ts",
+                            "line": 96,
+                            "column": 24
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "results/apps-demo-specs-corpus-def-679d8-d-on-another-URL-regression-demo-chromium/error-context.md"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "title": "TC-CORPUS-16 a scan with nothing new, then a failed assertion @regression @a11y",
+              "file": "apps/demo/specs/corpus.spec.ts",
+              "tags": [
+                "regression",
+                "a11y"
+              ],
+              "tests": [
+                {
+                  "projectName": "demo-chromium",
+                  "status": "unexpected",
+                  "expectedStatus": "passed",
+                  "annotations": [],
+                  "results": [
+                    {
+                      "status": "failed",
+                      "retry": 0,
+                      "errors": [
+                        {
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText('Total')\nExpected: visible\nTimeout: 500ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByText('Total') with timeout 500ms\u001b[22m\n\u001b[2m  - waiting for getByText('Total')\u001b[22m\n\n\n  102 |     await page.setContent('<p>Your basket</p>');\n  103 |     await axeScan([]);\n> 104 |     await expect(page.getByText('Total')).toBeVisible();\n      |                                           ^\n  105 |   });\n  106 | });\n  107 |\n    at \\apps\\demo\\specs\\corpus.spec.ts:104:43",
+                          "location": {
+                            "file": "apps/demo/specs/corpus.spec.ts",
+                            "line": 104,
+                            "column": 43
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "axe /#/basket",
+                          "contentType": "application/json",
+                          "body": "eyJjb21wYXJpc29uIjp7Im5ldyI6W10sImtub3duIjpbXX19"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "results/apps-demo-specs-corpus-def-25581-d-assertion-regression-a11y-demo-chromium/error-context.md"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "flaky",
+          "file": "apps/demo/specs/corpus.spec.ts",
+          "specs": [
+            {
+              "title": "TC-CORPUS-21 the API resets the first connection, then answers @regression",
+              "file": "apps/demo/specs/corpus.spec.ts",
+              "tags": [
+                "regression"
+              ],
+              "tests": [
+                {
+                  "projectName": "demo-chromium",
+                  "status": "flaky",
+                  "expectedStatus": "passed",
+                  "annotations": [],
+                  "results": [
+                    {
+                      "status": "failed",
+                      "retry": 0,
+                      "errors": [
+                        {
+                          "message": "Error: apiRequestContext.get: connect ECONNREFUSED 127.0.0.1:59999\nCall log:\n\u001b[2m  - → GET http://127.0.0.1:59999/\u001b[22m\n\u001b[2m    - user-agent: Playwright/1.64.1 (x64; windows 10.0) node/22.22\u001b[22m\n\u001b[2m    - accept: */*\u001b[22m\n\u001b[2m    - accept-encoding: gzip,deflate,br\u001b[22m\n\n\n  135 |     request,\n  136 |   }) => {\n> 137 |     if (test.info().retry === 0) await request.get(CLOSED);\n      |                                                ^\n  138 |   });\n  139 | });\n  140 |\n    at \\apps\\demo\\specs\\corpus.spec.ts:137:48",
+                          "location": {
+                            "file": "apps/demo/specs/corpus.spec.ts",
+                            "line": 137,
+                            "column": 48
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "results/apps-demo-specs-corpus-fla-faa2d-ion-then-answers-regression-demo-chromium/error-context.md"
+                        }
+                      ]
+                    },
+                    {
+                      "status": "passed",
+                      "retry": 1,
+                      "errors": [],
+                      "attachments": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "specs": [
+        {
+          "title": "TC-CORPUS-10 a known gap that now passes @regression @known-gap",
+          "file": "apps/demo/specs/corpus.spec.ts",
+          "tags": [
+            "regression",
+            "known-gap"
+          ],
+          "tests": [
+            {
+              "projectName": "demo-chromium",
+              "status": "unexpected",
+              "expectedStatus": "failed",
+              "annotations": [
+                {
+                  "type": "issue",
+                  "description": "LOCAL-1"
+                },
+                {
+                  "type": "fail",
+                  "description": "LOCAL-1: the total is missing"
+                }
+              ],
+              "results": [
+                {
+                  "status": "passed",
+                  "retry": 0,
+                  "errors": [],
+                  "attachments": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "TC-CORPUS-11 a screenshot that differs from its baseline @regression @visual",
+          "file": "apps/demo/specs/corpus.spec.ts",
+          "tags": [
+            "regression",
+            "visual"
+          ],
+          "tests": [
+            {
+              "projectName": "demo-chromium",
+              "status": "unexpected",
+              "expectedStatus": "passed",
+              "annotations": [],
+              "results": [
+                {
+                  "status": "failed",
+                  "retry": 0,
+                  "errors": [
+                    {
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: locator('div')\n  7200 pixels (ratio 1.00 of all image pixels) are different.\n\n  Snapshot: box.png\n\nCall log:\n\u001b[2m  - Expect \"toHaveScreenshot(box.png)\" locator('div') with timeout 500ms\u001b[22m\n\u001b[2m    - verifying given screenshot expectation\u001b[22m\n\u001b[2m  - waiting for locator('div')\u001b[22m\n\u001b[2m    - locator resolved to <div></div>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - 7200 pixels (ratio 1.00 of all image pixels) are different.\u001b[22m\n\u001b[2m  - waiting 100ms before taking screenshot\u001b[22m\n\u001b[2m  - waiting for locator('div')\u001b[22m\n\u001b[2m    - locator resolved to <div></div>\u001b[22m\n\u001b[2m  - taking element screenshot\u001b[22m\n\u001b[2m    - disabled all CSS animations\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\u001b[2m  - attempting scroll into view action\u001b[22m\n\u001b[2m    - waiting for element to be stable\u001b[22m\n\u001b[2m  - captured a stable screenshot\u001b[22m\n\u001b[2m  - 7200 pixels (ratio 1.00 of all image pixels) are different.\u001b[22m\n\n\n  72 |   const colour = BASELINE ? 'blue' : 'red';\n  73 |   await page.setContent(`<div style=\"width:120px;height:60px;background:${colour}\"></div>`);\n> 74 |   await expect(page.locator('div')).toHaveScreenshot('box.png');\n     |                                     ^\n  75 | });\n  76 |\n  77 | test('TC-CORPUS-12 a new accessibility violation @regression @a11y', async ({ page }) => {\n    at \\apps\\demo\\specs\\corpus.spec.ts:74:37",
+                      "location": {
+                        "file": "apps/demo/specs/corpus.spec.ts",
+                        "line": 74,
+                        "column": 37
+                      }
+                    }
+                  ],
+                  "attachments": [
+                    {
+                      "name": "box-expected.png",
+                      "contentType": "image/png",
+                      "path": "snapshots/box.png"
+                    },
+                    {
+                      "name": "box-actual.png",
+                      "contentType": "image/png",
+                      "path": "results/apps-demo-specs-corpus-TC--e9cae--baseline-regression-visual-demo-chromium/box-actual.png"
+                    },
+                    {
+                      "name": "box-diff.png",
+                      "contentType": "image/png",
+                      "path": "results/apps-demo-specs-corpus-TC--e9cae--baseline-regression-visual-demo-chromium/box-diff.png"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "results/apps-demo-specs-corpus-TC--e9cae--baseline-regression-visual-demo-chromium/error-context.md"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "TC-CORPUS-12 a new accessibility violation @regression @a11y",
+          "file": "apps/demo/specs/corpus.spec.ts",
+          "tags": [
+            "regression",
+            "a11y"
+          ],
+          "tests": [
+            {
+              "projectName": "demo-chromium",
+              "status": "unexpected",
+              "expectedStatus": "passed",
+              "annotations": [],
+              "results": [
+                {
+                  "status": "failed",
+                  "retry": 0,
+                  "errors": [
+                    {
+                      "message": "Error: no new accessibility violations\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // deep equality\u001b[22m\n\n\u001b[32m- Expected  - 1\u001b[39m\n\u001b[31m+ Received  + 5\u001b[39m\n\n\u001b[32m- Array []\u001b[39m\n\u001b[31m+ Array [\u001b[39m\n\u001b[31m+   Object {\u001b[39m\n\u001b[31m+     \"id\": \"color-contrast\",\u001b[39m\n\u001b[31m+   },\u001b[39m\n\u001b[31m+ ]\u001b[39m\n\n  78 |   await page.setContent('<p style=\"color:#999;background:#aaa\">low contrast</p>');\n  79 |   await axeScan([{ id: 'color-contrast', impact: 'serious' }]);\n> 80 |   expect([{ id: 'color-contrast' }], 'no new accessibility violations').toEqual([]);\n     |                                                                         ^\n  81 | });\n  82 |\n  83 | test.describe('defect candidate', () => {\n    at \\apps\\demo\\specs\\corpus.spec.ts:80:73",
+                      "location": {
+                        "file": "apps/demo/specs/corpus.spec.ts",
+                        "line": 80,
+                        "column": 73
+                      }
+                    }
+                  ],
+                  "attachments": [
+                    {
+                      "name": "axe /#/basket",
+                      "contentType": "application/json",
+                      "body": "eyJjb21wYXJpc29uIjp7Im5ldyI6W3siaWQiOiJjb2xvci1jb250cmFzdCIsImltcGFjdCI6InNlcmlvdXMifV0sImtub3duIjpbXX19"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "results/apps-demo-specs-corpus-TC--66c05-y-violation-regression-a11y-demo-chromium/error-context.md"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "TC-CORPUS-17 a test that times out with nothing else @regression",
+          "file": "apps/demo/specs/corpus.spec.ts",
+          "tags": [
+            "regression"
+          ],
+          "tests": [
+            {
+              "projectName": "demo-chromium",
+              "status": "unexpected",
+              "expectedStatus": "passed",
+              "annotations": [],
+              "results": [
+                {
+                  "status": "timedOut",
+                  "retry": 0,
+                  "errors": [
+                    {
+                      "message": "\u001b[31mTest timeout of 500ms exceeded.\u001b[39m"
+                    }
+                  ],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "results/apps-demo-specs-corpus-TC--94099-ith-nothing-else-regression-demo-chromium/error-context.md"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "TC-CORPUS-18 a page object that throws @regression",
+          "file": "apps/demo/specs/corpus.spec.ts",
+          "tags": [
+            "regression"
+          ],
+          "tests": [
+            {
+              "projectName": "demo-chromium",
+              "status": "unexpected",
+              "expectedStatus": "passed",
+              "annotations": [],
+              "results": [
+                {
+                  "status": "failed",
+                  "retry": 0,
+                  "errors": [
+                    {
+                      "message": "Error: the basket shows no total\n\n   at apps\\demo\\pages\\basket-page.ts:9\n\n   7 |   async total(): Promise<string> {\n   8 |     const text = await this.page.getByTestId('total').textContent({ timeout: 200 }).catch(() => null);\n>  9 |     if (text === null) throw new Error('the basket shows no total');\n     |                              ^\n  10 |     return text;\n  11 |   }\n  12 | }\n    at BasketPage.total (\\apps\\demo\\pages\\basket-page.ts:9:30)\n    at \\apps\\demo\\specs\\corpus.spec.ts:115:3",
+                      "location": {
+                        "file": "apps/demo/pages/basket-page.ts",
+                        "line": 9,
+                        "column": 30
+                      }
+                    }
+                  ],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "results/apps-demo-specs-corpus-TC--3f198-ject-that-throws-regression-demo-chromium/error-context.md"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "TC-CORPUS-19 a known gap that still fails as armed @regression @known-gap",
+          "file": "apps/demo/specs/corpus.spec.ts",
+          "tags": [
+            "regression",
+            "known-gap"
+          ],
+          "tests": [
+            {
+              "projectName": "demo-chromium",
+              "status": "expected",
+              "expectedStatus": "failed",
+              "annotations": [
+                {
+                  "type": "issue",
+                  "description": "LOCAL-2"
+                },
+                {
+                  "type": "fail",
+                  "description": "LOCAL-2: the total is missing"
+                }
+              ],
+              "results": [
+                {
+                  "status": "failed",
+                  "retry": 0,
+                  "errors": [
+                    {
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('total')\nExpected: visible\nTimeout: 500ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByTestId('total') with timeout 500ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('total')\u001b[22m\n\n\n  122 |   test.fail(true, 'LOCAL-2: the total is missing');\n  123 |   await page.setContent('<p>no total</p>');\n> 124 |   await expect(page.getByTestId('total')).toBeVisible();\n      |                                           ^\n  125 | });\n  126 |\n  127 | test('TC-CORPUS-20 a case that passes @regression', async ({ page }) => {\n    at \\apps\\demo\\specs\\corpus.spec.ts:124:43",
+                      "location": {
+                        "file": "apps/demo/specs/corpus.spec.ts",
+                        "line": 124,
+                        "column": 43
+                      }
+                    }
+                  ],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "results/apps-demo-specs-corpus-TC--cde73--armed-regression-known-gap-demo-chromium/error-context.md"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "TC-CORPUS-20 a case that passes @regression",
+          "file": "apps/demo/specs/corpus.spec.ts",
+          "tags": [
+            "regression"
+          ],
+          "tests": [
+            {
+              "projectName": "demo-chromium",
+              "status": "expected",
+              "expectedStatus": "passed",
+              "annotations": [],
+              "results": [
+                {
+                  "status": "passed",
+                  "retry": 0,
+                  "errors": [],
+                  "attachments": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
