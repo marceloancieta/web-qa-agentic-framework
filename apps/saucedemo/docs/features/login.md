@@ -143,8 +143,8 @@ The local tracker has no issue about this application yet; each gap was searched
 ## Out of scope
 
 - The other accepted users (`problem_user`, `performance_glitch_user`, `error_user`,
-  `visual_user`): they sign in like `standard_user` and differ on the inventory, the cart and the
-  visual lane, whose contracts and lanes own them.
+  `visual_user`): they sign in like `standard_user` and differ on the inventory, the cart, the
+  visual lane and the fault lane, whose contracts and lanes own them.
 - Session expiry after 10 minutes: it needs the clock (`page.clock`) and the session-timeout cases;
   the pack's actors use a cookie without expiry (`docs/app-notes.md`).
 - The credentials hint below the form: the demo shows its own accounts on purpose.

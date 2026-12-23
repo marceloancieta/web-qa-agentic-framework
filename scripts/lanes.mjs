@@ -13,7 +13,8 @@
  *                                                                one worker
  *
  * The visual lane has a script of its own (`scripts/visual-lane.mjs`): it runs in the pinned image.
- * So has the Lighthouse lane (`scripts/lighthouse-lane.mjs`), which runs no Playwright test.
+ * So has the Lighthouse lane (`scripts/lighthouse-lane.mjs`), which runs no Playwright test, and the
+ * fault lane (`scripts/fault-lane.mjs`), which selects cases by id and expects some of them to fail.
  *
  * A lane lists its selection first: with no case in it, it says so and runs nothing. Playwright
  * options pass through (`--project=juice-shop-*`, a spec file, a `--grep` that narrows the lane's
@@ -44,6 +45,7 @@ import {
   A11Y_SWEEP_TAG,
   DESTRUCTIVE_LANE_ENV,
   DESTRUCTIVE_TAG,
+  FAULT_LANE_ENV,
   FLAKE_LANE_ENV,
   KNOWN_GAP_TAG,
   MOCKED_TAG,
@@ -92,7 +94,7 @@ export const LANES = {
 export const USAGE =
   'usage: node scripts/lanes.mjs <lane> [--repeat <n>] [playwright options]\n' +
   `lanes: ${Object.keys(LANES).join(', ')} (npm run lanes:<lane>); the visual lane is npm run lanes:visual, ` +
-  'the Lighthouse lane npm run lanes:lighthouse';
+  'the Lighthouse lane npm run lanes:lighthouse, the fault lane npm run lanes:faults';
 
 const ALIASES = { '-g': '--grep', '-j': '--workers', '-u': '--update-snapshots' };
 
@@ -172,6 +174,7 @@ export function planLane(name, args = []) {
 
 const LANE_VARIABLES = [
   VISUAL_LANE_ENV,
+  FAULT_LANE_ENV,
   ...new Set(Object.values(LANES).flatMap((lane) => Object.keys(lane.env ?? {}))),
 ];
 

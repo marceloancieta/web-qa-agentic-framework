@@ -1,0 +1,31 @@
+{
+  "runs": [
+    {
+      "name": "problem-user",
+      "why": "For problem_user the sort does nothing, a product's name opens the next product, and Remove on the list does nothing for products with an even id (docs/app-notes.md).",
+      "stand_in": { "standard": "problem" },
+      "fails": {
+        "TC-INVENTORY-04": "\"Sort products\" keeps \"Name (A to Z)\" whatever is chosen",
+        "TC-INVENTORY-05": "sorting by price does not change the sort",
+        "TC-INVENTORY-06": "the Backpack's name on the list opens the page of another product",
+        "TC-INVENTORY-12": "the arrow key does not change the sort",
+        "TC-CART-04": "\"Remove\" on the list leaves the Backpack in the cart",
+        "TC-CART-08": "the Backpack's name in the cart opens the page of another product"
+      },
+      "passes": ["TC-INVENTORY-01", "TC-INVENTORY-03", "TC-CART-01", "TC-CART-03"]
+    },
+    {
+      "name": "error-user",
+      "why": "For error_user the sort shows an error and changes nothing, a product's page fails to show its description, and Remove on the list throws for products with an even id (docs/app-notes.md).",
+      "stand_in": { "standard": "error" },
+      "fails": {
+        "TC-INVENTORY-04": "\"Sort products\" keeps \"Name (A to Z)\" whatever is chosen",
+        "TC-INVENTORY-05": "sorting by price does not change the sort",
+        "TC-INVENTORY-06": "the Backpack's page does not show the description the list shows",
+        "TC-INVENTORY-12": "the arrow key does not change the sort",
+        "TC-CART-04": "\"Remove\" on the list leaves the Backpack in the cart"
+      },
+      "passes": ["TC-INVENTORY-01", "TC-INVENTORY-03", "TC-CART-01", "TC-CART-03"]
+    }
+  ]
+}

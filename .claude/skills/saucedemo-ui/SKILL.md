@@ -9,7 +9,8 @@ The public Swag Labs demo shop at its `base_url` in qa-config. It is read-only i
 (`allow_writes: false`): the shop keeps no state on a server, so its login, cart and products live
 in the browser. The pack demonstrates state injection (a session cookie and the cart in local
 storage instead of an API), the visual lane failing on purpose with `visual_user`, specs that hold
-up under `performance_glitch_user`, and the lockout of `locked_out_user`.
+up under `performance_glitch_user`, the lockout of `locked_out_user`, and the fault lane with
+`problem_user` and `error_user`.
 
 ## Before you start
 
@@ -48,6 +49,8 @@ every other page keeps its elements and order at every width.
   time (`performance_glitch_user` blocks the page for seconds); a case with products in the cart
   writes local storage before the page opens; only the login cases type a password.
 - Run: nothing to recover. Each context starts empty, and the site keeps no state between runs.
+  `npm run lanes:faults` signs in `problem` or `error` where a case asks for `standard`; a change to a
+  case that `apps/saucedemo/faults.json` names is checked with that lane.
 
 ## Known defects
 

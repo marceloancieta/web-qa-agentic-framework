@@ -135,8 +135,8 @@ The local tracker has no issue about this application yet; each gap was searched
 
 - The checkout steps after "Checkout": a later intake; this contract checks only that "Checkout"
   leads to the first step.
-- `problem_user` and `error_user`: they fail to add or remove some products on purpose; no backlog
-  row asks for them in v0.1.
+- `problem_user` and `error_user`: they fail to add or remove some products on purpose. No rule
+  describes them; the fault lane runs these cases as them to prove that they notice (`faults.json`).
 - Quantities above 1: the application has no way to set them.
 
 ## Assumptions to confirm

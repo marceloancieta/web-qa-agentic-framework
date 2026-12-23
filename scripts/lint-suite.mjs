@@ -30,6 +30,9 @@
 //                      or a role its `actors` do not list, or leave a pair of browser, form factor
 //                      and role uncovered (scripts/lib/run-matrix.mjs); or a pairwise case sits in
 //                      a registry without `pairwise` runs.
+//   fault-run          apps/<pack>/faults.json breaks its format (scripts/lib/faults.mjs), names a
+//                      case with no test or one a fault run cannot judge, or an actor that no
+//                      environment of qa-config.example.json gives the pack.
 //
 // Usage:
 //   node scripts/lint-suite.mjs [--root <dir>]   the repository, or another tree
@@ -46,6 +49,7 @@ import { parseContractRules } from './lib/contract.mjs';
 import { parseDecisionTable } from './lib/decision-table.mjs';
 import { deviceProjects } from './lib/devices.mjs';
 import { ANONYMOUS_ROLE, parseRun, runGaps } from './lib/run-matrix.mjs';
+import { FAULTS_FILE, faultRunProblems, parseFaults } from './lib/faults.mjs';
 import { finding, report, selfTest } from './lib/lint.mjs';
 import { applyingDimensions, isJourney, loadRegistries } from './lib/registry.mjs';
 import { DIMENSIONS, E2E_TAG } from './lib/tags.mjs';
@@ -68,6 +72,7 @@ export const RULES = [
   'journey-tag',
   'journey-chain',
   'pairwise-gap',
+  'fault-run',
 ];
 
 const RULE_REF = /\bREQ-[A-Z][A-Z0-9]{1,9}-\d{2,3}\b/g;
@@ -113,6 +118,41 @@ function loadContracts(root) {
           ),
         );
     });
+}
+
+const TRACKED_CONFIG = 'qa-config.example.json';
+
+/** The actors a pack has in any environment of the tracked configuration. */
+function trackedActors(root, pack) {
+  const file = join(root, TRACKED_CONFIG);
+  if (!existsSync(file)) return [];
+  const environments = JSON.parse(readFileSync(file, 'utf8')).app?.environments ?? {};
+  return [
+    ...new Set(
+      Object.values(environments).flatMap((env) => Object.keys(env.packs?.[pack]?.actors ?? {})),
+    ),
+  ];
+}
+
+/** The problems of every pack's fault declaration, against its specs and the tracked actors. */
+function faultFindings(root, tests, add) {
+  const apps = join(root, 'apps');
+  if (!existsSync(apps)) return;
+  for (const pack of readdirSync(apps).sort()) {
+    const path = join(apps, pack, FAULTS_FILE);
+    if (!existsSync(path)) continue;
+    const { file, runs, problems } = parseFaults(
+      readFileSync(path, 'utf8'),
+      `apps/${pack}/${FAULTS_FILE}`,
+    );
+    const known = {
+      tests: tests.filter((test) => test.pack === pack),
+      actors: trackedActors(root, pack),
+      source: TRACKED_CONFIG,
+    };
+    for (const problem of [...problems, ...runs.flatMap((run) => faultRunProblems(run, known))])
+      add('fault-run', file, problem.line, problem.message);
+  }
 }
 
 const sameSet = (a, b) =>
@@ -163,6 +203,8 @@ export function lintSuite(root = REPO_ROOT) {
   // The catalog is the framework's, also when another tree is linted (the fixtures).
   const catalog = deviceProjects(REPO_ROOT);
   const tests = specCases(root);
+
+  faultFindings(root, tests, add);
 
   const casesByPack = new Map();
   const reported = new Set();

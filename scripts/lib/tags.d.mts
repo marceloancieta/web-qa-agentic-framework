@@ -25,6 +25,7 @@ export const FLAKE_LANE_ENV: string;
 export const VISUAL_LANE_ENV: string;
 export const A11Y_SWEEP_LANE_ENV: string;
 export const WEB_VITALS_LANE_ENV: string;
+export const FAULT_LANE_ENV: string;
 export function projectTagFilter(
   formFactor: 'desktop' | 'tablet' | 'mobile',
   env?: Record<string, string | undefined>,

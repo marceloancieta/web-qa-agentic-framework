@@ -117,6 +117,7 @@ web-qa-agentic-framework/
     a11y-known.json          known violations with a tracker key and an expiry
     headers-known.json       known security header gaps, the same way
     zap-known.json           accepted ZAP alerts with a tracker key, an expiry and a reason
+    faults.json              optional: runs against known faults and the cases that must fail there
     fixtures.ts
   helpers/  fixtures/        core
   scripts/  lib/ tm/ tracker/ lint-*.mjs app-map.mjs scaffold-app.mjs ...
@@ -230,7 +231,7 @@ web-qa-agentic-framework/
 ## 5. CI that does not depend on a vendor, and the browser matrix
 
 - **The contract is npm plus Docker:** `npm run gates`, `npm test -- --project=...`, the lanes
-  (`visual`, `a11y`, `known-gap`, `destructive`, `flake`, `zap`, `web-vitals`, `lighthouse`),
+  (`visual`, `a11y`, `known-gap`, `destructive`, `flake`, `zap`, `web-vitals`, `lighthouse`, `faults`),
   `npm run tm:report`. CI files only call
   these scripts: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (primary) and the
   [`Jenkinsfile`](../Jenkinsfile) ([Jenkins](guides/jenkins.md): the same steps on one agent,
@@ -240,7 +241,8 @@ web-qa-agentic-framework/
   flake lane and the Lighthouse lane ([ADR 0012](adr/0012-performance-lanes.md)) run weekly and on demand, outside the pipeline of
   each change, and so do the app map drift check
   ([`app-map-drift.yml`](../.github/workflows/app-map-drift.yml)) and the cited keys of a tracker
-  reached over the network ([`cited-status.yml`](../.github/workflows/cited-status.yml)). `act`
+  reached over the network ([`cited-status.yml`](../.github/workflows/cited-status.yml)). The fault
+  lane ([ADR 0017](adr/0017-fault-lane.md)) runs by hand, in no CI job. `act`
   runs the GitHub jobs on a local machine before a workflow change is pushed
   ([the workflows on your machine](guides/running-tests.md#the-workflows-on-your-machine)).
 - Jobs: gates → local packs in compose (pinned by digest) → project matrix with `--shard=i/n` and the
@@ -270,7 +272,7 @@ web-qa-agentic-framework/
 | Pack | Environment | Login / sign-up | State injection | Demonstrates |
 |---|---|---|---|---|
 | `juice-shop` (v0.1) | local Docker, image pinned by digest, `allow_writes: true`, `recovery` restarts it | yes / yes | REST API | all five phases, actors and roles, accessibility baseline on real data, mocking, destructive lane |
-| `saucedemo` (v0.1) | public, `allow_writes: false` | yes, with variant users / no | cookie and `localStorage` | read-only pack, visual (`visual_user`), anti-flake (`performance_glitch_user`), `locked_out_user` |
+| `saucedemo` (v0.1) | public, `allow_writes: false` | yes, with variant users / no | cookie and `localStorage` | read-only pack, visual (`visual_user`), anti-flake (`performance_glitch_user`), `locked_out_user`, the fault lane (`problem_user`, `error_user`; [ADR 0017](adr/0017-fault-lane.md)) |
 | `toolshop` (v0.2) | local Docker | yes / yes, admin and customer roles | REST API | authorization in the UI by role, `data-test` attributes, a third data model |
 
 Demo credentials, public or not, come from `.env`: each actor in qa-config names its variables

@@ -78,6 +78,16 @@
                 "account": "existing",
                 "username_env": "SAUCEDEMO_VISUAL_USER",
                 "password_env": "SAUCEDEMO_PASSWORD"
+              },
+              "problem": {
+                "account": "existing",
+                "username_env": "SAUCEDEMO_PROBLEM_USER",
+                "password_env": "SAUCEDEMO_PASSWORD"
+              },
+              "error": {
+                "account": "existing",
+                "username_env": "SAUCEDEMO_ERROR_USER",
+                "password_env": "SAUCEDEMO_PASSWORD"
               }
             },
             "default_actor": "standard",
