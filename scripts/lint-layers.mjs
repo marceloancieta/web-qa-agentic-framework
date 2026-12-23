@@ -22,6 +22,21 @@
 //     A page object, component or flow (`apps/<pack>/{pages,components,flows}/**`) that imports
 //     `expect` from `@playwright/test` or calls `expect(...)`. They locate and act; assertions stay
 //     in specs, where they retry.
+//   fixture-asserts
+//     A fixture file (a pack's `apps/<pack>/fixtures.ts`, or the core `fixtures/` outside its
+//     tests: `__tests__/`, `*.spec.ts`, `*.setup.ts`) that calls `expect(...)` outside a function
+//     named `expect<Name>`. Fixtures prepare and clean up; a fixture that offers specs an assertion
+//     (`visual.expectToMatch`) keeps the call in a function so named, which the spec calls on
+//     purpose. Importing and re-exporting `expect` for the specs is not a call.
+//   builder-drives-page
+//     A builder (`apps/<pack>/builders/**`) that imports `Page`, `Locator`, `FrameLocator` or
+//     `BrowserContext` from `@playwright/test`, or calls a locator method of spec-builds-locator or a
+//     page action: `goto`, `click`, `dblclick`, `tap`, `press`, `pressSequentially`, `check`,
+//     `uncheck`, `selectOption`, `setInputFiles`, `hover`, `dragTo`. Builders produce data; `fill`,
+//     `type` and `focus` alone are not reported, since `Array.prototype.fill` is data too.
+//   mock-asserts
+//     A mock (`apps/<pack>/mocks/**`) that imports `expect` from `@playwright/test` or calls
+//     `expect(...)`. Mocks answer requests; what the page did with the answer is the spec's to assert.
 //
 // Usage:
 //   node scripts/lint-layers.mjs [--root <dir>]   the repository, or another tree
@@ -44,12 +59,36 @@ export const RULES = [
   'spec-routes-network',
   'spec-sends-request',
   'page-object-asserts',
+  'fixture-asserts',
+  'builder-drives-page',
+  'mock-asserts',
 ];
 
 const CORE_DIRS = ['helpers', 'fixtures', 'scripts'];
 const CODE_FILE = /\.(?:ts|mts|cts|js|mjs|cjs)$/;
 const SPEC_FILE = /^apps\/[^/]+\/specs\/.+\.spec\.ts$/;
 const PAGE_LAYER_FILE = /^apps\/[^/]+\/(?:pages|components|flows)\/.+\.ts$/;
+const FIXTURE_FILE = /^(?:apps\/[^/]+\/fixtures\.ts|fixtures\/.+\.[cm]?[jt]s)$/;
+const TESTS_DIR = /(?:^|\/)__tests__\//;
+const TEST_FILE = /\.(?:spec|setup)\.[cm]?[jt]s$/;
+const BUILDER_FILE = /^apps\/[^/]+\/builders\/.+\.ts$/;
+const MOCK_FILE = /^apps\/[^/]+\/mocks\/.+\.ts$/;
+const ASSERTION_FUNCTION = /^expect[A-Z]/;
+const PAGE_TYPES = new Set(['Page', 'Locator', 'FrameLocator', 'BrowserContext']);
+const PAGE_ACTIONS = new Set([
+  'goto',
+  'click',
+  'dblclick',
+  'tap',
+  'press',
+  'pressSequentially',
+  'check',
+  'uncheck',
+  'selectOption',
+  'setInputFiles',
+  'hover',
+  'dragTo',
+]);
 const LOCATOR_METHODS = new Set([
   'locator',
   'getByRole',
@@ -216,17 +255,94 @@ function specRules(sourceFile, add) {
   });
 }
 
+/** Whether a call is `expect(...)`, `expect.soft(...)`, `expect(...).not.toX()` and the like. */
+function isExpectCall(node) {
+  if (!ts.isCallExpression(node)) return false;
+  let callee = node.expression;
+  while (ts.isPropertyAccessExpression(callee) || ts.isCallExpression(callee)) {
+    callee = callee.expression;
+  }
+  return ts.isIdentifier(callee) && callee.text === 'expect';
+}
+
+/** The outermost call of a chain: `expect(x).not.toBe(y)` once, not once per link. */
+function chainHead(node) {
+  let head = node;
+  while (
+    (ts.isPropertyAccessExpression(head.parent) && head.parent.expression === head) ||
+    (ts.isCallExpression(head.parent) && head.parent.expression === head)
+  ) {
+    head = head.parent;
+  }
+  return head;
+}
+
+/** The name a function is declared or assigned under, or null for an anonymous one. */
+function functionName(fn) {
+  if (fn.name && ts.isIdentifier(fn.name)) return fn.name.text;
+  const { parent } = fn;
+  const named =
+    ts.isVariableDeclaration(parent) ||
+    ts.isPropertyAssignment(parent) ||
+    ts.isPropertyDeclaration(parent);
+  return named && ts.isIdentifier(parent.name) ? parent.name.text : null;
+}
+
+/** Whether a node sits inside a function named `expect<Name>`. */
+function inAssertionFunction(node) {
+  for (let up = node.parent; up; up = up.parent) {
+    if (ts.isFunctionLike(up) && ASSERTION_FUNCTION.test(functionName(up) ?? '')) return true;
+  }
+  return false;
+}
+
+/** Each `expect` import and `expect(...)` call of a layer that never asserts. */
+function layerAsserts(sourceFile, add, rule, reason, { imports = true, allowed = () => false }) {
+  if (imports) {
+    for (const { node, imported } of playwrightImports(sourceFile)) {
+      if (imported === 'expect') add(rule, node, `imports expect; ${reason}`);
+    }
+  }
+  const reported = new Set();
+  visit(sourceFile, (node) => {
+    if (!isExpectCall(node) || allowed(node)) return;
+    const head = chainHead(node);
+    if (reported.has(head)) return;
+    reported.add(head);
+    add(rule, node, `calls expect(); ${reason}`);
+  });
+}
+
 function pageObjectAsserts(sourceFile, add) {
   const reason = 'page objects, components and flows locate and act; assert in the spec';
+  layerAsserts(sourceFile, add, 'page-object-asserts', reason, {});
+}
+
+function fixtureAsserts(sourceFile, add) {
+  const reason =
+    'fixtures prepare and clean up; an assertion a fixture offers lives in a function named expect<Name>';
+  layerAsserts(sourceFile, add, 'fixture-asserts', reason, {
+    imports: false,
+    allowed: inAssertionFunction,
+  });
+}
+
+function mockAsserts(sourceFile, add) {
+  const reason = 'mocks answer requests; assert what the page did in the spec';
+  layerAsserts(sourceFile, add, 'mock-asserts', reason, {});
+}
+
+function builderDrivesPage(sourceFile, add) {
+  const reason = 'builders produce data; pages and components drive the page';
   for (const { node, imported } of playwrightImports(sourceFile)) {
-    if (imported === 'expect') add('page-object-asserts', node, `imports expect; ${reason}`);
+    if (PAGE_TYPES.has(imported))
+      add('builder-drives-page', node, `imports ${imported}; ${reason}`);
   }
   visit(sourceFile, (node) => {
     if (!ts.isCallExpression(node)) return;
-    let callee = node.expression;
-    while (ts.isPropertyAccessExpression(callee)) callee = callee.expression;
-    if (ts.isIdentifier(callee) && callee.text === 'expect') {
-      add('page-object-asserts', node, `calls expect(); ${reason}`);
+    const method = calledMethod(node);
+    if (method && (LOCATOR_METHODS.has(method) || PAGE_ACTIONS.has(method))) {
+      add('builder-drives-page', node, `calls ${method}(); ${reason}`);
     }
   });
 }
@@ -236,7 +352,10 @@ export function lintFile(text, file) {
   const core = CORE_DIRS.includes(file.split('/')[0]);
   const spec = SPEC_FILE.test(file);
   const pageLayer = PAGE_LAYER_FILE.test(file);
-  if (!core && !spec && !pageLayer) return [];
+  const fixture = FIXTURE_FILE.test(file) && !TESTS_DIR.test(file) && !TEST_FILE.test(file);
+  const builder = BUILDER_FILE.test(file);
+  const mock = MOCK_FILE.test(file);
+  if (!core && !spec && !pageLayer && !fixture && !builder && !mock) return [];
   const kind = /\.[cm]?js$/.test(file) ? ts.ScriptKind.JS : ts.ScriptKind.TS;
   const sourceFile = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
   const seen = new Map();
@@ -248,10 +367,13 @@ export function lintFile(text, file) {
   if (core) coreImportsPack(sourceFile, file, add);
   if (spec) specRules(sourceFile, add);
   if (pageLayer) pageObjectAsserts(sourceFile, add);
+  if (fixture) fixtureAsserts(sourceFile, add);
+  if (builder) builderDrivesPage(sourceFile, add);
+  if (mock) mockAsserts(sourceFile, add);
   return [...seen.values()];
 }
 
-/** Every core file, spec, page object, component and flow under `root`. */
+/** Every core file, spec, page object, component, flow, fixture, builder and mock under `root`. */
 export function lintLayers(root = REPO_ROOT) {
   return [...CORE_DIRS, 'apps']
     .flatMap((dir) => codeFiles(root, dir))

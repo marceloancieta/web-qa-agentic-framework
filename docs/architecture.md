@@ -96,7 +96,8 @@ core         helpers/ and fixtures/: config, actors, evidence, accessibility, vi
 ```
 
 Checked rules (`lint:layers`, `lint:harness`): no `page.locator`, `page.route` or CSS in specs; no
-`expect` in page objects; no import of `apps/` from the core; no `waitForTimeout`; no XPath.
+`expect` in page objects or mocks, nor in fixtures outside a function named `expect<Name>`; no page
+in builders; no import of `apps/` from the core; no `waitForTimeout`; no XPath.
 
 ### 1.3 Repository layout
 
