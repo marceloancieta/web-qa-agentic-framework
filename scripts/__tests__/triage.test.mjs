@@ -298,3 +298,22 @@ test('the CLI writes triage.json and triage.md and exits 0; 1 with no report, 2 
   assert.equal(run('--report', broken, '--out', dir).status, 2);
   assert.equal(run('--no-such-option').status, 2);
 });
+
+test('a backslash in a cell is escaped before the pipe, so the table keeps its columns', () => {
+  const entry = {
+    case: 'TC-CART-09',
+    title: 'TC-CART-09',
+    project: 'p',
+    status: 'unexpected',
+    category: 'undetermined',
+    rule: 'no-rule',
+    why: 'C:\\path\\| end',
+    row: null,
+    evidence: [],
+  };
+  const markdown = triageMarkdown({
+    counts: Object.fromEntries(CATEGORIES.map((c) => [c, c === 'undetermined' ? 1 : 0])),
+    entries: [entry],
+  });
+  assert.match(markdown, /\| C:\\\\path\\\\\\| end \|/);
+});

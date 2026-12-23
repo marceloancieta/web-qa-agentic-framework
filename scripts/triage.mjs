@@ -49,7 +49,11 @@ export const CATEGORIES = [
 
 const CASE_ID = /^(TC-[A-Z0-9]+-\d+)\b/;
 const PACK_FILE = /^apps\/([^/]+)\//;
-const EVIDENCE = /^(?:trace|screenshot|video|error-context)$|-(?:diff|actual|expected)\.png$|^axe /;
+const EVIDENCE_NAMES = new Set(['trace', 'screenshot', 'video', 'error-context']);
+const SCREENSHOT_FILE = /-(?:diff|actual|expected)\.png$/;
+/** Whether an attachment is evidence a person opens: a trace, a screenshot, a diff, an axe scan. */
+const isEvidence = (name) =>
+  EVIDENCE_NAMES.has(name) || SCREENSHOT_FILE.test(name) || name.startsWith('axe ');
 
 const CONNECTION = /\b(?:ECONNREFUSED|ECONNRESET|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH)\b/;
 const NEVER_LOADED =
@@ -232,7 +236,7 @@ export function triage(reports, { root = REPO_ROOT, registries = loadRegistries(
         : null,
       attempts: test.results.length,
       evidence: (attempt?.attachments ?? [])
-        .filter((a) => EVIDENCE.test(a.name) && a.path)
+        .filter((a) => isEvidence(a.name) && a.path)
         .map((a) => ({ name: a.name, path: relativeTo(root, a.path) })),
     };
   });
@@ -250,6 +254,7 @@ export function triage(reports, { root = REPO_ROOT, registries = loadRegistries(
 
 const cell = (text) =>
   String(text ?? '')
+    .replace(/\\/g, '\\\\')
     .replace(/\|/g, '\\|')
     .replace(/\n/g, ' ');
 
