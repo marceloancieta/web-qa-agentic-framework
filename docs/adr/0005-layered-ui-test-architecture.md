@@ -43,3 +43,8 @@ abilities or questions.
   `expect(locator)`.
 - The same layers as the sibling API framework, so its linters and fixtures adapt with small changes.
 - A team that prefers Screenplay can build tasks on top of pages; the core will not offer it.
+- Amended 2026-12-22 (GATE-16): `lint:layers` also holds fixtures, builders and mocks to their
+  layer. A fixture that offers specs an assertion, such as `visual.expectToMatch`, keeps its
+  `expect` call inside a function named `expect<Name>`, which the spec calls on purpose; any other
+  `expect` call in a fixture is reported, every one in a mock, and a builder that holds a page or
+  drives one.

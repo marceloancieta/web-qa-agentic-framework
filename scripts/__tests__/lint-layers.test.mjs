@@ -50,6 +50,26 @@ test('each rule applies to its own layer only', () => {
   }
   assert.deepEqual(lintFile(assertion, 'apps/shop/api/a.ts'), []);
   assert.deepEqual(lintFile(assertion, 'docs/a.ts'), []);
+
+  // GATE-16: fixtures, builders and mocks.
+  assert.deepEqual(rules(lintFile(assertion, 'apps/shop/fixtures.ts')), ['fixture-asserts']);
+  assert.deepEqual(rules(lintFile(assertion, 'fixtures/index.ts')), ['fixture-asserts']);
+  assert.deepEqual(rules(lintFile(assertion, 'apps/shop/mocks/a.ts')), ['mock-asserts']);
+  for (const file of [
+    'fixtures/__tests__/a.spec.ts',
+    'fixtures/a.setup.ts',
+    'apps/shop/fixtures/a.ts',
+  ]) {
+    assert.deepEqual(lintFile(assertion, file), [], file);
+  }
+  const offered = `const expectShown = async () => { ${assertion} };\n`;
+  assert.deepEqual(lintFile(offered, 'apps/shop/fixtures.ts'), []);
+  assert.deepEqual(rules(lintFile(offered, 'apps/shop/mocks/a.ts')), ['mock-asserts']);
+
+  const driving = "await page.goto('/');\n";
+  assert.deepEqual(rules(lintFile(driving, 'apps/shop/builders/a.ts')), ['builder-drives-page']);
+  assert.deepEqual(lintFile(driving, 'apps/shop/pages/a.ts'), []);
+  assert.deepEqual(lintFile("const pad = Array(3).fill('x');\n", 'apps/shop/builders/a.ts'), []);
 });
 
 test('a browser context is not a request context', () => {

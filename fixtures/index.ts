@@ -441,7 +441,7 @@ export function createTest(provider: ActorProvider) {
     },
 
     visual: async ({ app }, use) => {
-      const compare = async (
+      const expectScreenshot = async (
         target: Page | Locator,
         name: string,
         mask: Locator[],
@@ -468,9 +468,9 @@ export function createTest(provider: ActorProvider) {
       };
       await use({
         expectToMatch: (target, name, mask = [], { wholePage = false } = {}) =>
-          compare(target, name, mask, wholePage, false),
+          expectScreenshot(target, name, mask, wholePage, false),
         expectNotToMatch: (target, name, mask = [], { wholePage = false } = {}) =>
-          compare(target, name, mask, wholePage, true),
+          expectScreenshot(target, name, mask, wholePage, true),
       });
     },
 
