@@ -4,7 +4,14 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CATEGORIES, classify, triage, triageMarkdown, unexpectedTests } from '../triage.mjs';
+import {
+  CATEGORIES,
+  classify,
+  hookAt,
+  triage,
+  triageMarkdown,
+  unexpectedTests,
+} from '../triage.mjs';
 
 const SCRIPT = join(import.meta.dirname, '..', 'triage.mjs');
 const run = (...args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' });
@@ -316,4 +323,31 @@ test('a backslash in a cell is escaped before the pipe, so the table keeps its c
     entries: [entry],
   });
   assert.match(markdown, /\| C:\\\\path\\\\\\| end \|/);
+});
+
+test('hookAt finds the hook whose callback holds a line of the spec', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'triage-hook-'));
+  const spec = [
+    "import { test } from '@playwright/test';",
+    'test.beforeEach(async () => {',
+    "  throw new Error('no data');",
+    '});',
+    "test('TC-X-01 a case', async () => {",
+    "  throw new Error('a body');",
+    '});',
+    'test.describe(() => {',
+    '  test.afterAll(() => {',
+    "    throw new Error('cleanup');",
+    '  });',
+    '});',
+  ].join('\n');
+  writeFileSync(join(dir, 'a.spec.ts'), spec);
+  assert.equal(hookAt('a.spec.ts', 3, dir), 'beforeEach');
+  assert.equal(hookAt('a.spec.ts', 6, dir), null, 'a test body is not a hook');
+  assert.equal(hookAt(join(dir, 'a.spec.ts'), 10, '/elsewhere'), 'afterAll');
+  assert.equal(hookAt('missing.spec.ts', 3, dir), null);
+  const hookError = failure('Error: no data', {
+    location: { file: 'a.spec.ts', line: 3, column: 9 },
+  });
+  assert.equal(classify(shape({ results: [hookError] }), { root: dir }).rule, 'fixture-or-hook');
 });
