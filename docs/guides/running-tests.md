@@ -69,7 +69,7 @@ Playwright options (`--project`, a spec file, a narrower `--grep`) and writes it
 | `npm run lanes:destructive` | the `@destructive` cases | one worker, then each selected pack's recovery; refused for a pack without one |
 | `npm run lanes:flake` | the `@quarantine` cases, ten times each, without retries | weekly in CI |
 | `npm run lanes:zap -- --pack <pack>` | OWASP ZAP's baseline scan (a spider that submits no form, then the passive scan) of a disposable copy of one pack's application, in the ZAP image pinned in `docker/compose.yml` | local packs only: it refuses a pack whose base URL is not a loopback address or an application of `docker/compose.yml`, and one without a `<pack>-scan` service. It starts that copy in a compose project of its own, scans it and removes it, also on failure. New alerts of risk Low or above fail, and so does any request but GET, HEAD or OPTIONS; known alerts are in the pack's `zap-known.json` with a tracker key, an expiry and a reason. Reports in `reports/zap/` ([ADR 0011](../adr/0011-security-headers-and-zap-lane.md)) |
-| `npm run lanes:web-vitals` | the `@web-vitals` tests: LCP, CLS and INP of a pack's pages over several visits, on one worker | medians against the environment's budget for the pack; engines without the APIs skip with the reason; a lane of every CI run, read by the quality gate ([ADR 0012](../adr/0012-performance-lanes.md)) |
+| `npm run lanes:web-vitals` | the `@web-vitals` tests: LCP, CLS and INP of a pack's pages over several visits, on one worker | medians against the environment's budget for the pack; engines without the APIs skip with the reason; a lane of every CI run, read by the quality gate, which also [compares it with an earlier run](#web-vitals-against-an-earlier-run) ([ADR 0012](../adr/0012-performance-lanes.md)) |
 | `npm run lanes:lighthouse` | Lighthouse audits of the routes qa-config lists for each pack, per form factor (`--pack`, `--form-factor` narrow it) | median scores against the environment's minimums; HTML reports and `summary.json` in `reports/lighthouse/`, not a Playwright report; weekly in CI ([ADR 0012](../adr/0012-performance-lanes.md)) |
 
 How each lane is built is described at the top of [`scripts/lanes.mjs`](../../scripts/lanes.mjs),
@@ -126,8 +126,9 @@ Every artifact is redacted after the run: the run's secrets are removed from tra
 report and the Allure results by the last reporter.
 
 The quality gate gives a run one verdict, PASS, REVIEW or FAIL, from the pass rate, new
-accessibility violations by impact and failed visual cases; its thresholds are qa-config
-`quality_gate`. `npm run triage` sorts every failed, flaky or unexpectedly passing case of the run
+accessibility violations by impact, failed visual cases and, with `--previous`, the web vitals of an
+[earlier run](#web-vitals-against-an-earlier-run); its thresholds are qa-config `quality_gate`.
+`npm run triage` sorts every failed, flaky or unexpectedly passing case of the run
 into a category by fixed rules (the header of `scripts/triage.mjs` lists them), with the rule that
 fired and its evidence; it changes no result and no verdict. `npm run triage:corpus` measures those
 rules on a report with known answers ([the corpus](../../scripts/__fixtures__/triage/README.md)). `npm run tm:report` sends a run's results to the configured test-management tool
@@ -150,6 +151,29 @@ Set `QA_SUMMARY_PROVIDER=anthropic` and `QA_SUMMARY_API_KEY` in `.env`; the head
 [`scripts/lib/summary-provider.mjs`](../../scripts/lib/summary-provider.mjs) lists the model and the
 budget. Each request is billed to the key's organization. When the summary is off, refused by its own
 scan or unreachable, the command says why, exits 0 and the triage stands.
+
+### Web vitals against an earlier run
+
+The budgets fail a slow page. The quality gate can also compare the medians with an earlier run and
+ask for a REVIEW when one got much worse within its budget
+([ADR 0018](../adr/0018-web-vitals-against-the-previous-run.md)). The lane overwrites its report, so
+keep the earlier one first:
+
+```sh
+npm run lanes:web-vitals -- --project='juice-shop-*'
+cp reports/lanes/web-vitals.json reports/web-vitals-before.json
+# ... the change to compare, then:
+npm run lanes:web-vitals -- --project='juice-shop-*'
+npm run quality:gate -- --report reports/lanes/web-vitals.json \
+  --previous reports/web-vitals-before.json
+```
+
+Only measurements of the same environment, pack, route, role and device project are compared. How
+much worse is too much is qa-config `quality_gate.web_vitals`: a share of the previous value, and a
+smallest change per metric. An earlier file that is missing, unreadable or in an older format means
+no comparison: the check is SKIPPED with the reason, and the verdict does not change. In GitHub
+Actions, `npm run ci:previous-vitals` fetches the report of the last run on `main` whose web vitals
+lane passed.
 
 ## Mutation testing
 

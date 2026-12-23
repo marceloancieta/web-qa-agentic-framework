@@ -43,6 +43,8 @@ Each fact has one owner. Other files link to it or name it; they never restate i
 | How well the triage classifies, and the answers it is measured against | `npm run triage:corpus`, over `scripts/__fixtures__/triage/` |
 | What the optional model summary of the triage may send, its variables and its budget | `scripts/lib/summary-provider.mjs` (`npm run triage:summary`); the decision in ADR 0016 |
 | Performance budgets: web vitals per device project, Lighthouse minimum scores and routes | qa-config `app.environments.<env>.packs.<pack>.performance`; why and how in ADR 0012 |
+| How much worse than an earlier run a web vital may get before a REVIEW | qa-config `quality_gate.web_vitals`, applied by `scripts/lib/web-vitals-comparison.mjs`; the decision and its calibration in ADR 0018 |
+| Which run on `main` the web vitals are compared with | `scripts/ci-previous-vitals.mjs` (`npm run ci:previous-vitals`) |
 | The device projects and the default set | `helpers/device-projects.json` (typed by `helpers/devices.ts`, read by `scripts/lib/devices.mjs`); each environment's `projects` in qa-config |
 | The locale projects: what an entry needs and how a project is named | `scripts/lib/locales.mjs`; each environment's `locales` in qa-config |
 | What is built and what is next | `docs/backlog.md` |

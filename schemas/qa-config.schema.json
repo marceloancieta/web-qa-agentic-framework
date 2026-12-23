@@ -304,6 +304,39 @@
             }
           }
         },
+        "web_vitals": {
+          "description": "Medians of the web vitals lane against an earlier run of the same environment (`--previous`, ADR 0018). A metric that grew by more than review_above_pct and by more than its min_change is a REVIEW; the budgets of the pack's performance.web_vitals alone fail a page.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["review_above_pct", "min_change"],
+          "properties": {
+            "review_above_pct": {
+              "description": "Largest growth over the previous value that passes, in percent; 100 is twice the previous value.",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "min_change": {
+              "description": "Growth of each metric that never counts, whatever its share of the previous value: the noise between two runs of the same page.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["lcp_ms", "cls", "inp_ms"],
+              "properties": {
+                "lcp_ms": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cls": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "inp_ms": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
         "mutation": {
           "description": "Mutation score of `npm run mutation` over scripts/lib and .claude/hooks/lib, in percent: detected mutants (killed or timed out) over every mutant that ran or that no test covers. Judged only when a mutation report is passed (`--mutation`).",
           "type": "object",

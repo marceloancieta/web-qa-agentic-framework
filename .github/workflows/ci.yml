@@ -203,7 +203,9 @@ jobs:
             reports/lanes/
             allure-results/
             test-results/
-          retention-days: 14
+          # The web vitals of main are what later runs are compared with (ADR 0018), so they stay
+          # through weeks without a push.
+          retention-days: ${{ matrix.lane == 'web-vitals' && 90 || 14 }}
 
   # The ZAP baseline lane (ADR 0011): a spider and a passive scan, a few minutes beside the suite's
   # shards. For each pack the lane starts a disposable copy (Spree with a database of its own) and
@@ -240,6 +242,9 @@ jobs:
     if: ${{ !cancelled() && needs.gates.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # the web vitals of the previous run on main (ADR 0018)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -253,8 +258,16 @@ jobs:
           pattern: '{suite,lane}-*'
           merge-multiple: true
       - run: npm run ci:merge
+      # What the quality gate compares the web vitals with. Without it the gate says there is no
+      # comparison and why; it never fails the run. A pull request from a fork reads it too: its
+      # token is read-only, which is all this needs.
+      - name: Fetch the web vitals of the previous run on main
+        continue-on-error: true
+        run: npm run ci:previous-vitals
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Quality gate over the suite and the lanes
-        run: npm run quality:gate -- --report reports/playwright.json --report reports/lanes/a11y.json --report reports/lanes/a11y-spree.json --report reports/lanes/visual.json --report reports/lanes/visual-spree.json --report reports/lanes/destructive.json --report reports/lanes/web-vitals.json
+        run: npm run quality:gate -- --report reports/playwright.json --report reports/lanes/a11y.json --report reports/lanes/a11y-spree.json --report reports/lanes/visual.json --report reports/lanes/visual-spree.json --report reports/lanes/destructive.json --report reports/lanes/web-vitals.json --previous reports/previous/web-vitals.json
       # The runner's local store starts empty and holds no case, so tm:report would refuse it
       # (TM-05): the run goes to allure-report, which keeps no definitions and reports it whole.
       - if: ${{ !cancelled() }}

@@ -192,6 +192,10 @@
       "review_above": { "moderate": 0 }
     },
     "visual": { "fail_above": 0 },
+    "web_vitals": {
+      "review_above_pct": 100,
+      "min_change": { "lcp_ms": 400, "cls": 0.07, "inp_ms": 16 }
+    },
     "mutation": { "fail_below_pct": 65, "review_below_pct": 80 }
   }
 }

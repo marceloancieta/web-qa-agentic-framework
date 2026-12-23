@@ -137,8 +137,10 @@ web-qa-agentic-framework/
   ([ADR 0012](adr/0012-performance-lanes.md))
 - `test_management` and `tracker`: the adapter each one uses, with its options; `policies`: the
   commit rules `git-policy` applies
-- `quality_gate`: `pass_rate`, new accessibility violations per impact, visual differences, and the
-  `mutation` score of `npm run mutation`
+- `quality_gate`: `pass_rate`, new accessibility violations per impact, visual differences,
+  how much worse than an earlier run the web vitals may get before a review
+  ([ADR 0018](adr/0018-web-vitals-against-the-previous-run.md)), and the `mutation` score of
+  `npm run mutation`
 
 ## 2. Devices and selectors
 
@@ -233,8 +235,9 @@ web-qa-agentic-framework/
   these scripts: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (primary) and the
   [`Jenkinsfile`](../Jenkinsfile) ([Jenkins](guides/jenkins.md): the same steps on one agent,
   Windows or Linux), checked by `scripts/__tests__/ci-files.test.mjs`. The web vitals lane runs
-  with the other lanes of each change; the flake lane and the Lighthouse lane
-  ([ADR 0012](adr/0012-performance-lanes.md)) run weekly and on demand, outside the pipeline of
+  with the other lanes of each change, and in GitHub Actions the quality gate also compares it with
+  the last run on `main` ([ADR 0018](adr/0018-web-vitals-against-the-previous-run.md)); the
+  flake lane and the Lighthouse lane ([ADR 0012](adr/0012-performance-lanes.md)) run weekly and on demand, outside the pipeline of
   each change, and so do the app map drift check
   ([`app-map-drift.yml`](../.github/workflows/app-map-drift.yml)) and the cited keys of a tracker
   reached over the network ([`cited-status.yml`](../.github/workflows/cited-status.yml)). `act`

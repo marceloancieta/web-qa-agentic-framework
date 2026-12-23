@@ -9,6 +9,7 @@ import { REPO_ROOT } from '../lib/cli.mjs';
 import { DEPENDENCY_UPDATES } from '../changelog.mjs';
 import { APT_CACHE_PATH } from '../ci-browsers.mjs';
 import { titleProblem } from '../commit-title.mjs';
+import { BASELINE } from '../ci-previous-vitals.mjs';
 import { LANES } from '../lanes.mjs';
 
 const scripts = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8')).scripts;
@@ -165,7 +166,39 @@ test('the web vitals lane gates each change, and Lighthouse stays weekly', () =>
     jenkinsCommands().find((line) => line.startsWith('npm run quality:gate')),
   ];
   for (const gate of gates) assert.ok(gate.includes('reports/lanes/web-vitals.json'), gate);
-  assert.equal(gates[0], gates[1], 'GitHub and Jenkins judge the same reports');
+  const reportsOf = (gate) => gate.match(/--report \S+/g);
+  assert.deepEqual(reportsOf(gates[0]), reportsOf(gates[1]), 'both judge the same reports');
+});
+
+// GATE-19: the quality gate compares the web vitals with the last run on main (ADR 0018). The names
+// the script looks for are the workflow's own, the token reads and nothing more, only the job that
+// needs it holds it, and the fetch cannot fail the run.
+test('the report job compares the web vitals with the previous run on main', () => {
+  const { lane, report } = workflow.jobs;
+  assert.equal(BASELINE.workflow, 'ci.yml');
+  assert.deepEqual(workflow.on.push.branches, [BASELINE.branch]);
+  assert.ok(lane.strategy.matrix.lane.includes('web-vitals'));
+  assert.equal(lane.name, undefined, 'the job keeps the name GitHub gives a matrix entry');
+  assert.equal(BASELINE.job, 'lane (web-vitals)');
+  const upload = lane.steps.find((step) => step.uses?.startsWith('actions/upload-artifact@'));
+  assert.equal(upload.with.name.replace('${{ matrix.lane }}', 'web-vitals'), BASELINE.artifact);
+  assert.equal(upload.with['retention-days'], "${{ matrix.lane == 'web-vitals' && 90 || 14 }}");
+
+  const runs = report.steps.map((step) => step.run ?? '');
+  const fetch = runs.indexOf('npm run ci:previous-vitals');
+  const gate = runs.findIndex((run) => run.startsWith('npm run quality:gate'));
+  assert.ok(fetch >= 0 && fetch < gate, 'the fetch comes before the gate');
+  assert.match(runs[gate], / --previous reports\/previous\/web-vitals\.json$/);
+  assert.equal(report.steps[fetch]['continue-on-error'], true);
+  assert.deepEqual(report.steps[fetch].env, { GH_TOKEN: '${{ github.token }}' });
+  assert.deepEqual(report.permissions, { contents: 'read', actions: 'read' });
+  assert.deepEqual(workflow.permissions, { contents: 'read' });
+  for (const [name, job] of Object.entries(workflow.jobs))
+    if (name !== 'report') assert.equal(job.permissions, undefined, name);
+});
+
+test('the Jenkinsfile gives the quality gate no previous run', () => {
+  assert.ok(!jenkinsCommands().some((line) => /--previous|ci:previous-vitals/.test(line)));
 });
 
 // CI-06: "Re-run failed jobs" runs a shard again as a new attempt and keeps the lanes' reports of

@@ -276,7 +276,16 @@ test('web vitals: every visit in a new context of the role, the medians judged a
   expect(medians.lcpMs).not.toBeNull();
   expect(medians.inpMs).not.toBeNull();
   expect(fakeApp.hits.filter((hit) => hit === 'GET /').length - before).toBe(3);
-  expect(testInfo.attachments.map((a) => a.name)).toContain('web vitals /');
+  const attached = testInfo.attachments.find((a) => a.name === 'web vitals /');
+  // What the quality gate matches a measurement of a later run by (ADR 0018).
+  expect(JSON.parse(attached?.body?.toString('utf8') ?? '{}')).toMatchObject({
+    environment: 'unit',
+    pack: 'fake-app',
+    route: '/',
+    role: 'anonymous',
+    budget,
+    medians,
+  });
 });
 
 test.describe('the page health guard', () => {

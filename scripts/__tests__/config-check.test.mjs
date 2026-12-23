@@ -61,6 +61,22 @@ test('anonymous is built in and cannot be redefined', () => {
   assert.ok(configErrors(withPack('demo', entry)).length > 0);
 });
 
+test('quality_gate.web_vitals needs its share and every smallest change, and may be left out', () => {
+  const errorsWith = (webVitals) => {
+    const config = example();
+    if (webVitals === undefined) delete config.quality_gate.web_vitals;
+    else config.quality_gate.web_vitals = webVitals;
+    return configErrors(config);
+  };
+  const min_change = { lcp_ms: 0, cls: 0, inp_ms: 0 };
+  assert.deepEqual(errorsWith(undefined), []);
+  assert.deepEqual(errorsWith({ review_above_pct: 150, min_change }), []);
+  assert.ok(errorsWith({ review_above_pct: 0, min_change }).length > 0);
+  assert.ok(errorsWith({ review_above_pct: 100 }).length > 0);
+  assert.ok(errorsWith({ review_above_pct: 100, min_change: { lcp_ms: 400 } }).length > 0);
+  assert.ok(errorsWith({ review_above_pct: 100, min_change, fail_above_pct: 200 }).length > 0);
+});
+
 test('cross-field rules: recovery and provisioned accounts need writes', () => {
   const entry = {
     base_url: 'http://demo.test',

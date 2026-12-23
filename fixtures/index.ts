@@ -504,7 +504,17 @@ export function createTest(provider: ActorProvider) {
           await attachJson(
             testInfo,
             `web vitals ${subject}`,
-            { device, budget: kept, medians: middle, samples: outcome.samples },
+            {
+              // What was measured, so a later run is compared with this one (ADR 0018).
+              environment: qa.environment,
+              pack: qa.pack,
+              route: subject,
+              role,
+              device,
+              budget: kept,
+              medians: middle,
+              samples: outcome.samples,
+            },
             redaction,
           );
           const report = vitalsReport(`${subject} on ${device}`, outcome.samples, kept);

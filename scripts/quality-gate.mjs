@@ -9,19 +9,25 @@
  *   accessibility  new violations (not in the pack's baseline) per axe impact, read from the
  *                  `axe <route>` attachments the a11y fixture writes.
  *   visual         failed @visual cases.
+ *   web_vitals     the medians of the web vitals lane against an earlier run of the same environment
+ *                  (--previous): a metric that got worse by more than the share is a REVIEW, never a
+ *                  FAIL, since the budget decides that in the lane (ADR 0018).
  *   mutation       the mutation score of `npm run mutation` (Stryker's JSON reports, one per run,
  *                  taken together), in percent: detected mutants (killed or timed out) over every
  *                  mutant that ran or that no test covers.
  *
  *   node scripts/quality-gate.mjs [--report <playwright.json>]... [--results <allure-results>]
- *                                 [--mutation <mutation.json>]... [--summary <file.md>] [--root <dir>]
+ *                                 [--previous <web-vitals.json>] [--mutation <mutation.json>]...
+ *                                 [--summary <file.md>] [--root <dir>]
  *
  * The report defaults to $QA_JSON_REPORT, then reports/playwright.json, which every suite run
  * writes. Several `--report`s are read as one run: in CI, the sharded matrix merged by
  * `npm run ci:merge` and the reports of the lanes, all with one QA_RUN_ID. A report is refused when
- * it is not of the latest run (`staleReasons`). `--mutation` alone judges only the mutation score,
- * with no run report: mutation testing runs on demand, apart from the suite. Exit codes: 0 PASS or
- * REVIEW; 1 FAIL, no report or a refused report; 2 usage error.
+ * it is not of the latest run (`staleReasons`). `--previous` is the web vitals lane's report of an
+ * earlier run, or what `npm run ci:previous-vitals` wrote; one that is missing, unreadable or of an
+ * older format means no comparison, with the reason, and changes no verdict. `--mutation` alone
+ * judges only the mutation score, with no run report: mutation testing runs on demand, apart from
+ * the suite. Exit codes: 0 PASS or REVIEW; 1 FAIL, no report or a refused report; 2 usage error.
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -32,6 +38,7 @@ import { REPO_ROOT } from './lib/cli.mjs';
 import { readConfig } from './lib/qa-config.mjs';
 import { readResultFiles } from './lib/results.mjs';
 import { VISUAL_TAG } from './lib/tags.mjs';
+import { measurementsOf, vitalsCheck } from './lib/web-vitals-comparison.mjs';
 
 const IMPACTS = ['critical', 'serious', 'moderate', 'minor'];
 const RANK = { PASS: 0, SKIPPED: 0, REVIEW: 1, FAIL: 2 };
@@ -84,6 +91,43 @@ export function newViolations(tests, reportDir = '.') {
     }
   }
   return { scans, counts };
+}
+
+/** The web vitals measurements of a report's tests (`measurementsOf`). */
+const vitalsOf = (tests, reportDir) =>
+  measurementsOf(tests, (attachment) => attachmentJson(attachment, reportDir));
+
+/**
+ * The earlier run a `--previous` file holds: `{ run, measurements }`, or `{ reason }` when it gives
+ * nothing to compare with. `runIds` are the ids of the run being judged, which is no earlier run.
+ */
+export function readPrevious(file, runIds = []) {
+  let report;
+  try {
+    report = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    return {
+      reason:
+        error.code === 'ENOENT' ? `no file at ${file}` : `cannot read ${file} (${error.message})`,
+    };
+  }
+  // What ci-previous-vitals.mjs writes when it found no run to compare with.
+  if (typeof report?.unavailable === 'string') return { reason: report.unavailable };
+  if (!Array.isArray(report?.suites)) return { reason: `${file} is not a Playwright JSON report` };
+  try {
+    const { runId } = reportRun(report);
+    if (runId && runIds.includes(runId))
+      return { reason: `${file} is the report of this same run, ${runId}` };
+    const { measurements, unnamed } = vitalsOf(reportTests(report), dirname(file));
+    if (measurements.length > 0) return { run: runId, measurements };
+    return {
+      reason: unnamed
+        ? `${file} was written in an older format, which does not say what it measured`
+        : `${file} holds no web vitals measurement`,
+    };
+  } catch (error) {
+    return { reason: `cannot read ${file} (${error.message})` };
+  }
 }
 
 function bandBelow(value, { fail_below_pct: fail, review_below_pct: review }) {
@@ -190,9 +234,15 @@ function mutationCheck(mutation, threshold) {
 
 /**
  * The checks of the gate for a parsed report: `[{ name, verdict, detail }]` and the overall.
- * `mutation` is Stryker's parsed JSON reports, one per run, judged as one score.
+ * `mutation` is Stryker's parsed JSON reports, one per run, judged as one score; `previous` is
+ * `readPrevious`'s result.
  */
-export function evaluate(report, gate, reportDir = '.', { mutation = [] } = {}) {
+export function evaluate(
+  report,
+  gate,
+  reportDir = '.',
+  { mutation = [], previous = { reason: 'no earlier run given (--previous)' } } = {},
+) {
   const tests = reportTests(report);
   const checks = [];
   if (gate.pass_rate) {
@@ -248,6 +298,8 @@ export function evaluate(report, gate, reportDir = '.', { mutation = [] } = {}) 
           },
     );
   }
+  if (gate.web_vitals)
+    checks.push(vitalsCheck(vitalsOf(tests, reportDir).measurements, previous, gate.web_vitals));
   if (gate.mutation) checks.push(mutationCheck(mutation, gate.mutation));
   const overall = checks.reduce(
     (worst, check) => (RANK[check.verdict] > RANK[worst] ? check.verdict : worst),
@@ -268,6 +320,7 @@ function main() {
       options: {
         report: { type: 'string', multiple: true },
         results: { type: 'string' },
+        previous: { type: 'string' },
         mutation: { type: 'string', multiple: true },
         summary: { type: 'string' },
         root: { type: 'string' },
@@ -309,7 +362,15 @@ function main() {
   }
   // Attachments are recorded with absolute paths, so the reports' suites can be read as one.
   const combined = { suites: reports.flatMap((report) => report.suites ?? []) };
-  finish(evaluate(combined, gate, dirname(reportFiles[0]), { mutation }), values);
+  let previous;
+  if (values.previous && gate.web_vitals)
+    previous = readPrevious(
+      resolve(values.previous),
+      reports.map((report) => reportRun(report).runId),
+    );
+  else if (values.previous)
+    console.log('quality-gate: --previous is not read: qa-config has no quality_gate.web_vitals.');
+  finish(evaluate(combined, gate, dirname(reportFiles[0]), { mutation, previous }), values);
 }
 
 /** Stryker's JSON report at `file`; a missing or unreadable one ends the gate with exit 1. */
