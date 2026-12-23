@@ -42,41 +42,6 @@ def playwrightOptions(boolean withWorkers = true) {
   return '--project="juice-shop-*"' + (workers ? " --workers=${workers}" : '')
 }
 
-/**
- * A parameter, else this job's DEFAULT_<JOB>_<name> variable, else the agent's or Jenkins'
- * DEFAULT_<name>, else empty. <JOB> is the job's name in capitals with every other character an
- * underscore (web-qa-framework-ci: WEB_QA_FRAMEWORK_CI), so a global default another job reads,
- * such as a sibling project's Allure TestOps project id, can be overridden for this job alone.
- */
-def setting(String name) {
-  String job = (env.JOB_BASE_NAME ?: '').toUpperCase().replaceAll(/[^A-Z0-9]/, '_')
-  return (params[name] ?: env."DEFAULT_${job}_${name}" ?: env."DEFAULT_${name}" ?: '').toString().trim()
-}
-
-/**
- * Allure TestOps receives the run when its token credential is named (docs/guides/jenkins.md); the
- * token reaches only the step inside. Otherwise the tool in qa-config does. Returns what the step
- * returns.
- */
-def withTestManagement(Closure body) {
-  String tokenCredential = setting('ALLURE_TOKEN_CREDENTIALS_ID')
-  if (!tokenCredential) {
-    return body()
-  }
-  return withEnv([
-    'QA_TM_PROVIDER=allure-testops',
-    "ALLURE_ENDPOINT=${setting('ALLURE_ENDPOINT')}",
-    "ALLURE_PROJECT_ID=${setting('ALLURE_PROJECT_ID')}",
-  ]) {
-    return withCredentials([string(credentialsId: tokenCredential, variable: 'ALLURE_TOKEN')]) {
-      return body()
-    }
-  }
-}
-
-/** tm:report's exit code when the tool holds none of the run's cases (scripts/tm/run.mjs). */
-@Field int NOTHING_HELD_EXIT = 3
-
 // Set once Juice Shop has been started; the post steps stop it only then.
 @Field boolean juiceShopStarted = false
 @Field boolean spreeStarted = false
@@ -91,9 +56,6 @@ pipeline {
     string(name: 'WORKERS', defaultValue: '', description: 'Playwright workers of each run; empty means the Playwright default. Fewer suit an agent whose browsers are slow.')
     booleanParam(name: 'BROWSER_DEPS', defaultValue: false, description: 'Also install the system packages the browsers need. It needs administrator rights on the agent; once per agent is enough.')
     booleanParam(name: 'FLAKE_LANE', defaultValue: false, description: 'Run only the weekly work: the cited keys, the flake lane, then the Lighthouse lane.')
-    string(name: 'ALLURE_TOKEN_CREDENTIALS_ID', defaultValue: '', description: 'Secret-text credential with an Allure TestOps API token. Set: the run is reported to TestOps instead of the tool in qa-config.')
-    string(name: 'ALLURE_ENDPOINT', defaultValue: '', description: 'Allure TestOps instance URL, with ALLURE_TOKEN_CREDENTIALS_ID.')
-    string(name: 'ALLURE_PROJECT_ID', defaultValue: '', description: 'Allure TestOps project id, with ALLURE_TOKEN_CREDENTIALS_ID.')
   }
 
   triggers {
@@ -277,18 +239,11 @@ pipeline {
               echo readFile('reports/quality-gate.md')
             }
           }
-          // A report that sent nothing, since the tool holds none of the run's cases (another
-          // project, cases never published there), leaves the build UNSTABLE instead of green.
+          // The workspace's local store holds no case, so the run goes to allure-report, which keeps
+          // no definitions and reports it whole, as in the GitHub workflow (CI-15).
           catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-            script {
-              int reportExit = withTestManagement {
-                shell(returnStatus: true, 'npm run tm:report')
-              }
-              if (reportExit == NOTHING_HELD_EXIT) {
-                unstable('tm:report sent nothing: the test-management tool holds none of the run\'s cases. Check the project it reports to (DEFAULT_<JOB>_ALLURE_PROJECT_ID, docs/guides/jenkins.md) or publish the cases there.')
-              } else if (reportExit != 0) {
-                error("tm:report failed with exit code ${reportExit}")
-              }
+            withEnv(['QA_TM_PROVIDER=allure-report']) {
+              shell 'npm run tm:report'
             }
           }
         }

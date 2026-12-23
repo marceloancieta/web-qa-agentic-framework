@@ -28,8 +28,8 @@ npm run tm:publish -- --case TC-LOGIN-03   # repair one case without touching th
 ## Choosing a tool
 
 qa-config `test_management.provider`, with its `options`; `QA_TM_PROVIDER` replaces the provider for
-one run (CI reports to a tool whose credentials only it holds). The GitHub workflow reports to
-`allure-report`, since its runner starts with an empty `local` store.
+one run (CI reports to a tool whose credentials only it holds). Both pipelines, the GitHub workflow
+and the `Jenkinsfile`, report to `allure-report`, since each starts with an empty `local` store.
 
 | Provider | Definitions | Runs | Options and credentials |
 |---|---|---|---|

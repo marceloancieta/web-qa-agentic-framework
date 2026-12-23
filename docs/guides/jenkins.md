@@ -13,7 +13,7 @@ machine ([running tests](running-tests.md)).
 | Suite | Juice Shop, then the suite in `SHARDS` shards, one after another, each adding its blob report |
 | Spree | `npm run ci:spree`: Spree started empty in the build's compose project, its admin the placeholder `admin@example.test` with a password generated for the build when the agent names none, then the Spree pack's specs, adding their blob report; `npm run spree:down` removes it when the build ends |
 | Lanes | the accessibility, visual, ZAP, web vitals ([ADR 0012](../adr/0012-performance-lanes.md)) and destructive lanes, the destructive one last, since it restarts Juice Shop; the accessibility and visual lanes of the Spree pack too, `npm run ci:spree -- --lane a11y` and `--lane visual` on the Spree of the Spree stage |
-| Report | `npm run ci:merge`, the quality gate over the suite and the lanes, then `npm run tm:report`, to Allure TestOps when the build names its token ([below](#reporting-to-allure-testops)) |
+| Report | `npm run ci:merge`, the quality gate over the suite and the lanes, then `npm run tm:report` to `allure-report`, as in the GitHub workflow, since the workspace's `local` store holds no case ([test management](../test-management.md)) |
 | Cited keys | instead of the stages above, in a build the weekly timer starts or one with `FLAKE_LANE`: `npm run cited-status -- --online`, which reads a tracker reached over the network and skips, saying so, one kept in the repository. The tracker's variables come from the agent's environment; a failure marks the build failed and the lanes still run |
 | Flake lane | after the cited keys in the same build |
 | Lighthouse lane | after the flake lane in the same build ([ADR 0012](../adr/0012-performance-lanes.md)) |
@@ -60,28 +60,6 @@ Parameters appear after the first build has read the file; until then each takes
 | `WORKERS` | Playwright workers of every run but the destructive lane, which keeps its one worker; empty keeps Playwright's default, half the agent's CPUs. Fewer suit an agent whose browsers are slow: cases that time out under load are the agent's limit, not the product's |
 | `BROWSER_DEPS` | also install the browsers' system packages; needs administrator rights on the agent |
 | `FLAKE_LANE` | run only the weekly work: the cited keys, the flake lane, then the Lighthouse lane |
-| `ALLURE_TOKEN_CREDENTIALS_ID` | the id of a **Secret text** credential with an Allure TestOps API token; set, the run is reported to Allure TestOps instead of the tool in qa-config |
-| `ALLURE_ENDPOINT`, `ALLURE_PROJECT_ID` | the Allure TestOps instance and project, with `ALLURE_TOKEN_CREDENTIALS_ID` |
-
-### Reporting to Allure TestOps
-
-The cases are published to the project first, from a machine (`npm run tm:publish`, the `qa-publish`
-skill), since a result of a case the project does not hold is skipped
-([test management](../test-management.md)). Then each build reports its run there when it names the
-token's credential. The token reaches only the `tm:report` step, through `withTestManagement` in the
-`Jenkinsfile`, and Jenkins masks it in the log. A scheduled build has no parameters of its own, so
-an environment variable gives any of the three a default:
-
-- `DEFAULT_<JOB>_<parameter>` gives a default to this job alone. `<JOB>` is the job's name in capital
-  letters, with every other character turned into an underscore: `web-qa-framework-ci` gives
-  `DEFAULT_WEB_QA_FRAMEWORK_CI_ALLURE_PROJECT_ID`.
-- `DEFAULT_<parameter>`, set on an agent or globally, applies to every job that reads it, the jobs of
-  other projects included. When another job on the same Jenkins reports to its own project, give
-  this job its project with the variable above, which comes first.
-
-When the tool holds none of the run's cases, `tm:report` exits 3 and the build ends **UNSTABLE**
-with a message that names where it asked. That happens with another project's id, or with cases
-that were never published there. Any other failure of the step fails the build.
 
 The pipeline declares its weekly timer for the cited keys and the flake and Lighthouse lanes (`cron('H 6 * * 1')`), so Jenkins adds it
 to the job after the first build.
