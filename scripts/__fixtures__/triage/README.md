@@ -16,4 +16,8 @@ fails on any case classified otherwise, on a case without an answer, and on a re
 another Playwright version. After a change to the suite or a Playwright upgrade, rewrite the report
 with `npm run triage:corpus -- --write`, which runs the suite on Chromium.
 
+`npm run triage:corpus -- --summary` also measures the optional model summary
+([ADR 0016](../../../docs/adr/0016-optional-triage-summary.md)) by category, on demand: it sends a
+request, so no test or gate runs it.
+
 A new rule of the triage comes with a case here that needs it, and a look-alike that must not fire it.

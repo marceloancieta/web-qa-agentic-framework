@@ -120,6 +120,7 @@ touches.
 | JSON report for the quality gate | `reports/playwright.json` | `npm run quality:gate` |
 | Traces and screenshots of failures | `test-results/` | the HTML report, or `npx playwright show-trace <trace.zip>` |
 | Failure triage | `reports/triage.md`, `reports/triage.json` | `npm run triage`, with the gate's `--report`s |
+| Triage summary, optional | `reports/triage-summary.md`, `reports/triage-summary-requests.json` | `npm run triage:summary`, after the triage |
 
 Every artifact is redacted after the run: the run's secrets are removed from traces, the HTML
 report and the Allure results by the last reporter.
@@ -131,6 +132,24 @@ into a category by fixed rules (the header of `scripts/triage.mjs` lists them), 
 fired and its evidence; it changes no result and no verdict. `npm run triage:corpus` measures those
 rules on a report with known answers ([the corpus](../../scripts/__fixtures__/triage/README.md)). `npm run tm:report` sends a run's results to the configured test-management tool
 ([test management](../test-management.md)).
+
+### A model's summary of the triage
+
+`npm run triage:summary` asks a model which failures of the triage probably share a cause and what to
+check next. It is off by default, and advice only: no result, gate or definition reads it
+([ADR 0016](../adr/0016-optional-triage-summary.md)).
+
+```sh
+npm run triage
+npm run triage:summary -- --dry-run   # writes the requests that would leave; sends none, needs no key
+npm run triage:summary                # sends them, when the variables below are set
+npm run triage:corpus -- --summary    # its rate beside the rate of the rules; sends one request
+```
+
+Set `QA_SUMMARY_PROVIDER=anthropic` and `QA_SUMMARY_API_KEY` in `.env`; the header of
+[`scripts/lib/summary-provider.mjs`](../../scripts/lib/summary-provider.mjs) lists the model and the
+budget. Each request is billed to the key's organization. When the summary is off, refused by its own
+scan or unreachable, the command says why, exits 0 and the triage stands.
 
 ## Mutation testing
 

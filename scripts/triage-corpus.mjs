@@ -9,6 +9,10 @@
  *
  *   node scripts/triage-corpus.mjs            measure: each case, its expected and its actual
  *                                             category, and the rate of the rules
+ *   node scripts/triage-corpus.mjs --summary  also ask the model summary of CORE-21 for its reading
+ *                                             of the same cases, and print its rate beside the
+ *                                             rate of the rules. On demand only: it sends requests,
+ *                                             when the summary is on (scripts/triage-summary.mjs)
  *   node scripts/triage-corpus.mjs --write    run the suite again and rewrite report.json, after a
  *                                             change to the suite or a Playwright upgrade
  *
@@ -25,7 +29,10 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { REPO_ROOT } from './lib/cli.mjs';
+import { loadLocalEnv } from './lib/env.mjs';
+import { summaryProvider } from './lib/summary-provider.mjs';
 import { triage } from './triage.mjs';
+import { redactionPolicy } from './triage-summary.mjs';
 
 export const TOOL = 'triage-corpus';
 export const CORPUS = join(import.meta.dirname, '__fixtures__', 'triage');
@@ -65,6 +72,29 @@ export function measure(report, expected, { root = SUITE } = {}) {
   const right = cases.filter((c) => c.ok).length;
   const total = cases.length;
   return { cases, right, total, rate: total ? Math.round((right / total) * 1000) / 10 : 0 };
+}
+
+/**
+ * The model's reading of the corpus: `{ status, reason, cases, right, rulesRight, total, rate }`,
+ * by category only, over the cases the triage lists. The titles of the corpus say what is wrong
+ * with each case, so the model gets the case id in their place. A case without a reading is wrong.
+ */
+export async function measureSummary(report, expected, provider, { root = SUITE } = {}) {
+  const { entries } = triage([report], { root, registries: [] });
+  const result = await provider.summarize(entries.map((e) => ({ ...e, title: e.case })));
+  const readings = new Map(
+    result.answers.flatMap((answer) => answer.readings.map((r) => [r.ref, r.category])),
+  );
+  const cases = entries.map((entry, index) => {
+    const want = expected[entry.case]?.split('/')[0];
+    const got = readings.get(index + 1) ?? 'no-reading';
+    return { id: entry.case, expected: want, actual: got, ok: got === want };
+  });
+  const right = cases.filter((c) => c.ok).length;
+  const rulesRight = entries.filter((e, i) => e.category === cases[i].expected).length;
+  const total = cases.length;
+  const rate = total ? Math.round((right / total) * 1000) / 10 : 0;
+  return { status: result.status, reason: result.reason, cases, right, rulesRight, total, rate };
 }
 
 /**
@@ -176,10 +206,15 @@ function print({ cases, right, total, rate }) {
   console.log(`${TOOL}: rules ${right}/${total} (${rate}%)`);
 }
 
-function main() {
+async function main() {
   let values;
   try {
-    ({ values } = parseArgs({ options: { write: { type: 'boolean', default: false } } }));
+    ({ values } = parseArgs({
+      options: {
+        write: { type: 'boolean', default: false },
+        summary: { type: 'boolean', default: false },
+      },
+    }));
   } catch (error) {
     console.error(`${TOOL}: ${error.message}`);
     process.exit(2);
@@ -195,19 +230,30 @@ function main() {
     writeFileSync(join(CORPUS, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
     console.log(`${TOOL}: report.json written (Playwright ${report.config.version}).`);
   }
-  const result = measure(
-    readJson(join(CORPUS, 'report.json')),
-    readJson(join(CORPUS, 'expected.json')),
-  );
+  const report = readJson(join(CORPUS, 'report.json'));
+  const expected = readJson(join(CORPUS, 'expected.json'));
+  const result = measure(report, expected);
   print(result);
   process.exitCode = result.right === result.total ? 0 : 1;
+  if (!values.summary) return;
+  loadLocalEnv();
+  const provider = summaryProvider({ policy: redactionPolicy() });
+  const summary = await measureSummary(report, expected, provider);
+  if (summary.status !== 'answered') {
+    console.log(`${TOOL}: summary not measured, ${summary.status} (${summary.reason})`);
+    return;
+  }
+  for (const c of summary.cases.filter((one) => !one.ok)) {
+    console.log(`MISS ${c.id}  expected ${c.expected}, the summary read ${c.actual}`);
+  }
+  console.log(
+    `${TOOL}: by category, rules ${summary.rulesRight}/${summary.total}, summary ${summary.right}/${summary.total} (${summary.rate}%, ${provider.model})`,
+  );
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  try {
-    main();
-  } catch (error) {
+  main().catch((error) => {
     console.error(`${TOOL}: ${error.message}`);
     process.exit(2);
-  }
+  });
 }

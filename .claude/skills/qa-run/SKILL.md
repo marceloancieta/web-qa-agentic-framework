@@ -60,7 +60,9 @@ description: >-
 6. **Sum up**, in the language of the conversation:
    - `npm run triage`, with the same `--report`s as the gate, classifies every failed, flaky and
      unexpectedly passing case by the rules of `scripts/triage.mjs` and writes `reports/triage.md`;
-     start from its categories, and say which rule put each case there. It only reads the reports;
+     start from its categories, and say which rule put each case there. It only reads the reports.
+     `npm run triage:summary` is optional and sends data to a model: run it only when the user asks,
+     show its `--dry-run` first, and present it as advice, never as the reason of a failure;
    - each case once, with the worst status of its devices and each device beside it: passed, failed
      (with the assertion and the trace), failed as an armed known gap, or skipped with its reason;
    - the visual diffs and the new accessibility violations, against the quality gate

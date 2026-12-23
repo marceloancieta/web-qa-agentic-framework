@@ -41,6 +41,7 @@ Each fact has one owner. Other files link to it or name it; they never restate i
 | Quality gate thresholds | qa-config `quality_gate` |
 | The failure triage: its categories, their order and the rule each one applies | `scripts/triage.mjs` (`npm run triage`) |
 | How well the triage classifies, and the answers it is measured against | `npm run triage:corpus`, over `scripts/__fixtures__/triage/` |
+| What the optional model summary of the triage may send, its variables and its budget | `scripts/lib/summary-provider.mjs` (`npm run triage:summary`); the decision in ADR 0016 |
 | Performance budgets: web vitals per device project, Lighthouse minimum scores and routes | qa-config `app.environments.<env>.packs.<pack>.performance`; why and how in ADR 0012 |
 | The device projects and the default set | `helpers/device-projects.json` (typed by `helpers/devices.ts`, read by `scripts/lib/devices.mjs`); each environment's `projects` in qa-config |
 | The locale projects: what an entry needs and how a project is named | `scripts/lib/locales.mjs`; each environment's `locales` in qa-config |
