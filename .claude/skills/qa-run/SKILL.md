@@ -68,7 +68,9 @@ description: >-
    - the visual diffs and the new accessibility violations, against the quality gate
      (`npm run quality:gate`, with one `--report` per report of the run: the suite's and each
      lane's). The gate refuses a report of another run, or one older than the latest results;
-     run the selection again rather than judge a report the run did not write;
+     run the selection again rather than judge a report the run did not write. With `--previous` and
+     the web vitals lane's report of an earlier run, it also names each metric that got much worse
+     within its budget, with both values: a REVIEW, not a failure;
    - the run link from `reports/tm/report-<provider>.json`;
    - definitions with no spec, and specs with no definition;
    - data the run created and did not remove;

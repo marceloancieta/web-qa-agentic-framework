@@ -230,6 +230,8 @@ pipeline {
       when { expression { !flakeBuild() } }
       steps {
         shell 'npm run ci:merge'
+        // No --previous: a build cannot read another one's artifacts without a plugin the agent does
+        // not need otherwise, so the web vitals are judged by their budgets alone (ADR 0018).
         shell 'npm run quality:gate -- --report reports/playwright.json --report reports/lanes/a11y.json --report reports/lanes/a11y-spree.json --report reports/lanes/visual.json --report reports/lanes/visual-spree.json --report reports/lanes/destructive.json --report reports/lanes/web-vitals.json'
       }
       post {
