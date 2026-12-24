@@ -22,6 +22,9 @@
 //                   was never merged, or one a rewritten history dropped. The history is read with
 //                   `git rev-list HEAD`; a shallow clone cannot answer, so the linter stops (exit 2).
 //                   A row of that table with no hash in the column is reported too.
+//   table-cells     a row of a Markdown table with more or fewer cells than its header: a missing cell
+//                   shifts what the row says, and GitHub drops the cells past the header's. A `|` that
+//                   belongs to a cell is written `\|`, in inline code too.
 //   session-sheet   a sheet of an exploratory session (`apps/<pack>/docs/sessions/*.md`) whose
 //                   charter or findings break the format `scripts/lib/session-sheet.mjs` owns: a
 //                   missing or wrong charter key, a time box past its limit, a finding without its
@@ -57,6 +60,7 @@ export const RULES = [
   'host-in-notes',
   'public-wording',
   'session-sheet',
+  'table-cells',
 ];
 export const BACKLOG = 'docs/backlog.md';
 // The history the fixture tree is checked against, so the self-test never depends on the commits
@@ -249,6 +253,36 @@ function tableCells(line) {
     .map((cell) => cell.trim());
 }
 
+const isSeparator = (cells) => cells.every((cell) => /^:?-+:?$/.test(cell));
+
+/**
+ * The rows of every table whose cells are not as many as the header's. A table starts at a row
+ * followed by its separator, and ends at the first line that is not a row; code blocks are not read.
+ * @returns {{ line: number, cells: number, expected: number }[]}
+ */
+export function unevenRows(markdown) {
+  const uneven = [];
+  let fenced = false;
+  let previous = 0;
+  let expected = 0;
+  markdown.split(/\r?\n/).forEach((line, index) => {
+    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+    if (fenced || !line.trim().startsWith('|')) {
+      previous = expected = 0;
+      return;
+    }
+    const cells = tableCells(withoutHtmlComments(line));
+    if (expected > 0) {
+      if (cells.length !== expected)
+        uneven.push({ line: index + 1, cells: cells.length, expected });
+    } else if (isSeparator(cells) && previous === cells.length) {
+      expected = previous;
+    }
+    previous = cells.length;
+  });
+  return uneven;
+}
+
 /**
  * The cell of the **Closed by** column of each row of the backlog's **Done** table, with its line.
  * Anything else (the item text, the open tables, code blocks) is not read.
@@ -278,7 +312,7 @@ function closedByCells(markdown) {
       column = cells.findIndex((cell) => cell.toLowerCase() === CLOSED_BY);
       return;
     }
-    if (cells.every((cell) => /^:?-+:?$/.test(cell))) return; // the separator row
+    if (isSeparator(cells)) return;
     rows.push({ cell: cells[column] ?? '', line: index + 1 });
   });
   return rows;
@@ -352,7 +386,12 @@ export function lintFile(root, file, hosts = configuredHosts(root), history = ()
   const text = readFileSync(join(root, file), 'utf8');
   const findings = [];
   const add = (rule, line, message) => findings.push(finding(rule, file, line, message));
-  if (file.endsWith('.md')) brokenLinks(root, file, text, add);
+  if (file.endsWith('.md')) {
+    brokenLinks(root, file, text, add);
+    for (const { line, cells, expected } of unevenRows(text)) {
+      add('table-cells', line, `has ${cells} cell(s) where the header has ${expected}`);
+    }
+  }
   if (AGENT_FILE.test(file)) brokenReferences(root, file, text, add);
   if (NOTES_FILE.test(file)) hostsInNotes(text, hosts, add);
   if (file === BACKLOG) closingCommitFindings(text, history, add);

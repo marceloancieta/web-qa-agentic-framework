@@ -63,7 +63,7 @@ npx playwright show-report
   plain `npm test` expects it to be running.
 - A project name is `<pack>-<device>`, such as `juice-shop-desktop-chromium`. The `local`
   environment runs the devices it names in `qa-config`; the full list is in
-  [`helpers/devices.ts`](../helpers/devices.ts).
+  [`helpers/device-projects.json`](../helpers/device-projects.json).
 - Each pack starts with a `preflight-<pack>` project that checks the application answers and the
   actors' variables are set, so a missing variable is named before any case starts.
 - The HTML report opens in the browser; Allure results are in `allure-results/`

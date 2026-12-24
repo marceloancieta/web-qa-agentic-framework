@@ -1,7 +1,9 @@
 # Architecture Decision Records
 
 One file per decision, `NNNN-short-title.md`, with Status, Context, Decision and Consequences. A
-decision changes through a new ADR that supersedes the old one; accepted ADRs are not rewritten.
+decision changes through a new ADR that supersedes the old one; accepted ADRs are not rewritten. A
+change that extends a decision without reversing it is a dated amendment in the same file, with the
+backlog item that made it.
 
 | ADR | Title | Status |
 |---|---|---|

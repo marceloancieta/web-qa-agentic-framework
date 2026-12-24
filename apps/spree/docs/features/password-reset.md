@@ -129,12 +129,12 @@ by default) in `docker/compose.yml`, so parallel runs pass.
 | Dimension | Applies? | Expected, or why not |
 |---|---|---|
 | responsive | applies | no horizontal scroll on either page at any project |
-| perf | n/a: "Send reset link" and "Reset password" answer at once on the local Spree and the probe saw no waiting state; the mail's delay is the mail job's, not something the page shows |
+| perf | n/a | "Send reset link" and "Reset password" answer at once on the local Spree and the probe saw no waiting state; the mail's delay is the mail job's, not something the page shows |
 | security | applies | no account enumeration; links that stop working once used or superseded; a made-up token refused; earlier sessions ended; passwords masked; nothing typed in the URL and the token gone after the reset |
 | layout | applies | the page health guard on every case |
 | navigation | applies | "Back to sign in", "Request a new reset link", the link from the email, the move to the dashboard |
 | a11y | applies | axe against the baseline on both pages; keyboard order and visible focus; fields marked `aria-invalid` |
-| content | n/a: neither page shows text the user typed back to them; the confirmation never repeats the email |
+| content | n/a | neither page shows text the user typed back to them; the confirmation never repeats the email |
 
 ## Measurements
 

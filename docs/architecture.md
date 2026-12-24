@@ -234,15 +234,15 @@ web-qa-agentic-framework/
 ## 5. CI that does not depend on a vendor, and the browser matrix
 
 - **The contract is npm plus Docker:** `npm run gates`, `npm test -- --project=...`, the lanes
-  (`visual`, `a11y`, `known-gap`, `destructive`, `flake`, `zap`, `web-vitals`, `lighthouse`, `faults`),
-  `npm run tm:report`. CI files only call
-  these scripts: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (primary) and the
+  (`visual`, `mocked`, `a11y`, `known-gap`, `destructive`, `flake`, `zap`, `web-vitals`,
+  `lighthouse`, `faults`), `npm run tm:report`. CI files only call these scripts:
+  [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (primary) and the
   [`Jenkinsfile`](../Jenkinsfile) ([Jenkins](guides/jenkins.md): the same steps on one agent,
   Windows or Linux), checked by `scripts/__tests__/ci-files.test.mjs`. The web vitals lane runs
   with the other lanes of each change, and in GitHub Actions the quality gate also compares it with
   the last run on `main` ([ADR 0018](adr/0018-web-vitals-against-the-previous-run.md)); the
-  flake lane and the Lighthouse lane ([ADR 0012](adr/0012-performance-lanes.md)) run weekly and on demand, outside the pipeline of
-  each change, and so do the app map drift check
+  flake lane and the Lighthouse lane ([ADR 0012](adr/0012-performance-lanes.md)) run weekly and on
+  demand, outside the pipeline of each change, and so do the app map drift check
   ([`app-map-drift.yml`](../.github/workflows/app-map-drift.yml)) and the cited keys of a tracker
   reached over the network ([`cited-status.yml`](../.github/workflows/cited-status.yml)), and, only
   weekly, the optional model summary of the latest run's failures

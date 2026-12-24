@@ -29,3 +29,7 @@ hook has table-driven tests that include calls which must be let through.
   through configuration.
 - `session-probe` grows with the packs: the check of each pack's login page arrives with the first
   pack (CORE-14).
+- Amended 2026-11-10 (GATE-12) and 2026-11-26 (FUT-08): two hooks joined the three, in the same
+  form. `browser-guard` holds a browser tool to the limits of design, and `explore-guard` holds an
+  agent to an open exploratory session ([ADR 0013](0013-exploration-mode.md)). The hooks in force
+  are listed in [the hooks README](../../.claude/hooks/README.md).

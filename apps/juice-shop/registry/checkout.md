@@ -102,10 +102,11 @@ title no longer names a mask, approved by the owner.
   card unique per run; the card number is fake. No case is destructive.
 - **Results checked through the API.** -02, -11, -13, -14 and -16 read the address, the card, the
   basket or the order history back through `api/`.
-- **Known gaps.** -16 (LOCAL-7), -17 (LOCAL-3), -18 (LOCAL-8), -05 (LOCAL-12), -22 (LOCAL-13), -26
-  (LOCAL-9), -27 (LOCAL-10) and -28 (LOCAL-11) arm `knownGap` right before the action that fails.
-  The axe scans of -29 meet LOCAL-9, LOCAL-34 and LOCAL-35; their violations are in
-  `a11y-known.json` with those keys and an expiry, so -29 checks everything else.
+- **Known gaps.** -16 (LOCAL-7), -17 (LOCAL-3), -18 (LOCAL-8), -05 (LOCAL-12), -06 (LOCAL-14), -21
+  (LOCAL-38), -22 and -30 (LOCAL-13), -26 (LOCAL-9), -27 (LOCAL-10) and -28 (LOCAL-11) arm
+  `knownGap` right before the action that fails. The axe scans of -29 meet LOCAL-9, LOCAL-34 and
+  LOCAL-35; their violations are in `a11y-known.json` with those keys and an expiry, so -29 checks
+  everything else.
 - **Loading and error.** -22 holds the real basket answer with `delay` and lets it through, so it is
   not `@mocked`; -23 replaces the address answer with `failWith` and is, and REQ-CHECKOUT-04 is also
   covered by -02 without a mock. On that error the form empties without a message

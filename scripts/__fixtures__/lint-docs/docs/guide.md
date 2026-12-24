@@ -21,3 +21,21 @@ The locator advice is copied from the Playwright docs. <!-- expect-finding: publ
 The contrast table was ported from the WCAG quick reference. <!-- expect-finding: public-wording -->
 The rule reports phrases such as "copied from" and `carried over`: quoted, they are mentions.
 Reporting from the field and supporting tools are fine words.
+
+## Tables
+
+| Dimension | Applies? | Why |
+|---|:-:|---|
+| perf | n/a | no loading state |
+| a11y | n/a: no page of its own | <!-- expect-finding: table-cells -->
+| content | applies | long texts | extra | <!-- expect-finding: table-cells -->
+| layout | `a\|b` | an escaped pipe stays in its cell |
+| security | applies | |
+
+```md
+| A | B |
+|---|---|
+| a row in a fence is not read |
+```
+
+| A line of its own that is no table |

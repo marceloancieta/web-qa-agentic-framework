@@ -130,7 +130,7 @@ runs as `not-webkit`.
 | layout | applies | the page health guard on every case; the visual cases of SP-02 compare the login in its initial, invalid and refused states |
 | navigation | applies | the redirect from a protected route; logout; reload keeps the session |
 | a11y | applies | axe against the baseline; keyboard order and visible focus; field errors marked `aria-invalid` |
-| content | n/a: the page shows no text the user typed back to them, and its messages never repeat the email |
+| content | n/a | the page shows no text the user typed back to them, and its messages never repeat the email |
 
 ## Measurements
 
@@ -164,7 +164,8 @@ Pixel 7 and filed on 2026-11-14.
 - Signing in through other providers: `auth/providers` lists only email and password.
 - The first-run setup of a new store (`auth/setup` answers `setup_required: false` once
   `spree:up` has made the admin).
-- The theme, the language and "Edit Profile" in the user menu: the language belongs to FUT-04.
+- The theme, the language and "Edit Profile" in the user menu: the dashboard's languages have no
+  contract yet.
 - The rate limits of sign-ins: the local Spree raises them (`docker/compose.yml`) so parallel runs
   pass, and testing a limit would stop every other worker's sign-ins.
 

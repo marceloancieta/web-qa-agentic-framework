@@ -49,8 +49,8 @@ needs, so that the dashboard shows them those sections and the store refuses the
   /api/v3/admin/invitations` with `email` and `role_id`), the invitation's acceptance link (`GET
   /api/v3/admin/invitations/<id>/acceptance_link`, whose `token` the acceptance needs) and the
   acceptance with a generated password (`POST /api/v3/admin/auth/invitations/<id>/accept`). Removal:
-  `DELETE /api/v3/admin/admin_users/<id>`, then `DELETE /api/v3/admin/roles/<id>`. No email is sent
-  or read.
+  `DELETE /api/v3/admin/admin_users/<id>`, then `DELETE /api/v3/admin/roles/<id>`. No email
+  has to be read, though Spree also sends the invitation (`docs/app-notes.md`).
 - The roles the cases need, by permission set: `orders-reader` (`read_orders`) and `catalog-editor`
   (`read_products`, `write_products`). The catalog of permissions is
   `GET /api/v3/admin/permissions`: `read_<scope>` and `write_<scope>` per scope (dashboard, reports,
@@ -103,12 +103,12 @@ holds the same links per role (A1).
 | Dimension | Applies? | Expected, or why not |
 |---|---|---|
 | responsive | applies | the sidebar per role on every device project (A1) |
-| perf | n/a: the sections' loading states belong to the sections, not to roles; the refused table looks like a loading one forever (G2), which is a finding, not a timing |
+| perf | n/a | the sections' loading states belong to the sections, not to roles; the refused table looks like a loading one forever (G2), which is a finding, not a timing |
 | security | applies | each role sees and receives only its sections, through the UI and the API; a direct address shows no refused data |
 | layout | applies | the page health guard on every case; a refused section must not break the page; the visual cases of SP-02 compare the sidebar per role and the page of a removed member |
 | navigation | applies | the sidebar per role; a refused section opened by its address |
-| a11y | n/a: the dashboard's accessibility is the same for every role; the axe sweep over the admin map covers it, and the login contract owns the keyboard of the sign-in |
-| content | n/a: no text the user wrote is shown back by this feature |
+| a11y | n/a | the dashboard's accessibility is the same for every role; the axe sweep over the admin map covers it, and the login contract owns the keyboard of the sign-in |
+| content | n/a | no text the user wrote is shown back by this feature |
 
 ## Measurements
 
