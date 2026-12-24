@@ -51,13 +51,13 @@ A run explained without a model: a failure triage by rules, measured on reports 
 and an optional advisory summary on top of it. Beside it, more layer checks, a lane that proves the
 suite detects the defects it claims to, and web vitals compared from one run to the next.
 
-FUT-18 and FUT-19 joined this release before their preconditions hold, so each one starts by meeting
-its own.
+FUT-18 joined this release before its precondition holds, so it starts by meeting it.
 
 | Id | Item | Origin | Status |
 |---|---|---|---|
 | FUT-18 | Checks on a CI job that calls a model. Precondition: the summary of CORE-21 runs in CI; while it runs only on a machine and on demand, this item is not needed. The job runs only on the schedule of `main`, never on a pull request; no job waits for it and its failure never fails the run; its permissions are read-only; the model key is in the environment of the one step that writes the summary, never of the job or the workflow; its artifact holds the summary and the requests that left the machine. The suites, the gates and the quality gate run without the summary's dependency, and a test proves they give the same result with it missing or with the provider down. Each point is checked over the workflow files in `scripts/__tests__/ci-files.test.mjs`, and the Jenkins pipeline follows the same limits. | exp | in-progress |
-| FUT-19 | Explain app map drift. Precondition: GATE-17 shows that the summaries of CORE-21 help, their rate beside the rate of the rules. `npm run app:drift` stays the only judge of what drifted, and its exit code never changes. First a deterministic list per change of what relies on it: the page objects, components and specs whose locators name the changed route, role, accessible name or form constraint, and the registry rows of those specs. Then, through the provider and sanitizer of CORE-21, the model receives only the structural fields of each change and that list, and explains the impact and the design-phase step (`npm run app:map -- --pack <pack> --write`, the cases to review). An explanation that cites a change it was not sent is dropped; the summary is advisory and lives beside `summary.md`. | plan | todo |
+| FUT-19 | List what relies on an app map drift. `npm run app:drift` stays the only judge of what drifted, and its exit code never changes. For each change, a deterministic list of what relies on it: the page objects, components and specs whose locators name the changed route, role, accessible name or form constraint, and the registry rows of those specs. The explanation by a model is FUT-20. | plan | in-progress |
+| DOC-06 | Exhaustive documentation review, the last item before the release. Every tracked document is read against the code and the configuration it describes: the root README, the README of each pack, of the hooks, of the ADRs and of `create-web-qa`, the architecture, the guides, the onboarding, the templates, the ADRs, the rules, the skills and the agents. It looks for what is obsolete, for changes of this release that reached the code and not the documents, for facts stated twice that no longer agree, for commands, variables and paths that no longer exist, and for features no document names. The findings are shown first, each with its file and its evidence; then they are fixed, and a kind of finding a script can detect becomes a check. | plan | todo |
 
 ## Later
 
@@ -66,6 +66,7 @@ Items no release holds yet; one moves into a release when its preconditions hold
 | Id | Item | Origin | Status |
 |---|---|---|---|
 | FUT-09 | Extract a shared core with the sibling API framework once both are stable. | plan | todo |
+| FUT-20 | Explain app map drift with a model. Precondition: the summaries of CORE-21 help on the failures of real runs. On the corpus of GATE-17 the rules read 19 of 19 cases as expected, Claude Opus 5.6 18 in two measurements and Claude Haiku 5.5 between 15 and 18 in five, so a model does not classify better there. Through the provider and sanitizer of CORE-21, the model receives only the structural fields of each change and the list of FUT-19, and explains the impact and the design-phase step (`npm run app:map -- --pack <pack> --write`, the cases to review). An explanation that cites a change it was not sent is dropped; the summary is advisory and lives beside `summary.md`. | plan | todo |
 
 ---
 

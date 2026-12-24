@@ -29,6 +29,7 @@ Each fact has one owner. Other files link to it or name it; they never restate i
 | The layers | ADR 0005; checked by `lint-layers` |
 | What an application shows | `apps/<pack>/docs/app-map.json`, and `app-map.<role>.json` signed in (`npm run app:map`) |
 | What counts as drift of an app map | `scripts/lib/app-map-drift.mjs` (`npm run app:drift`) |
+| What in a pack relies on a drifted entry, how it is matched and what is not covered | `scripts/lib/drift-reliance.mjs`, listed by `npm run app:drift` |
 | Cookies every context of a pack starts with | `apps/<pack>/app.json` `cookies` |
 | Where an application departs from what it shows | `apps/<pack>/docs/app-notes.md` |
 | The security header and cookie rules | `helpers/security-headers.ts`; the decision in ADR 0011 |

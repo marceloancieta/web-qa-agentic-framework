@@ -13,13 +13,25 @@
  * rewrite the map in a design phase with `npm run app:map -- --pack <pack> --write`. The summary is
  * also appended to the file `$GITHUB_STEP_SUMMARY` names, when it is set.
  *
+ * For a pack that drifted, the summary also lists what in its code relies on each change, page
+ * objects, components, specs and registry rows (scripts/lib/drift-reliance.mjs), and
+ * `<out>/<pack>.reliance.json` holds the same as data. The list is information: the exit code never
+ * depends on it, and when it cannot be made the summary says why under the drift.
+ *
  * It maps anonymous visitors only: a signed-in map needs the browser state a spec run writes, and
  * `npm run app:map:check -- --pack <pack> --actor <role>` compares one with the same rules.
  *
  * Exit codes: 0 no drift; 1 drift, a pack that could not be mapped or has no tracked map; 2 usage.
  */
 
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -47,7 +59,30 @@ export function limitNote(routes, maxPages) {
     : null;
 }
 
-/** Check one pack: `{ pack, baseUrl, routes, changes, note }`, or `{ pack, baseUrl, error }`. */
+/**
+ * The section of the summary on what relies on a pack's changes, '' without any, with its data
+ * written to `<out>/<pack>.reliance.json`. It never throws: a drift is reported whether or not this
+ * can be. The library is loaded here, and not above, for the same reason.
+ */
+export async function relianceSection({ root, pack, baseUrl, out, changes, tracked, live }) {
+  try {
+    const file = join(out, `${pack}.reliance.json`);
+    rmSync(file, { force: true }); // an earlier run's list says nothing about this one
+    if (changes.length === 0) return '';
+    const { driftReliance, relianceMarkdown } = await import('./lib/drift-reliance.mjs');
+    const reliance = driftReliance({ root, pack, baseUrl, changes, tracked, live });
+    const section = relianceMarkdown(reliance);
+    writeFileSync(file, `${JSON.stringify(reliance, null, 2)}\n`);
+    return section;
+  } catch (error) {
+    const why = String(error?.message ?? error).split('\n')[0];
+    return `What relies on these changes could not be listed: ${why}\n`;
+  }
+}
+
+/**
+ * Check one pack: `{ pack, baseUrl, routes, changes, note, reliance }`, or `{ pack, baseUrl, error }`.
+ */
 async function checkPack({ root, pack, maxPages, out, environment }) {
   const tracked = join(root, 'apps', pack, mapFile());
   const { baseUrl } = packEntry(pack, root);
@@ -72,9 +107,20 @@ async function checkPack({ root, pack, maxPages, out, environment }) {
     };
   }
   writeFileSync(join(out, `${pack}.json`), `${JSON.stringify(live.map, null, 2)}\n`);
-  const changes = mapDrift(JSON.parse(readFileSync(tracked, 'utf8')), live.map);
+  const before = JSON.parse(readFileSync(tracked, 'utf8'));
+  const changes = mapDrift(before, live.map);
   const routes = live.map.routes.length;
-  return { pack, baseUrl: live.baseUrl, routes, changes, note: limitNote(routes, maxPages) };
+  const reliance = await relianceSection({
+    root,
+    pack,
+    baseUrl: live.baseUrl,
+    out,
+    changes,
+    tracked: before,
+    live: live.map,
+  });
+  const note = limitNote(routes, maxPages);
+  return { pack, baseUrl: live.baseUrl, routes, changes, note, reliance };
 }
 
 async function main() {
@@ -119,7 +165,10 @@ async function main() {
   const summary = [
     `## App map drift (${environment.name})`,
     '',
-    ...results.map(driftMarkdown),
+    ...results.flatMap((result) => [
+      driftMarkdown(result),
+      ...(result.reliance ? [result.reliance] : []),
+    ]),
     `Live maps: \`${values.out.replace(/\\/g, '/')}/<pack>.json\`.`,
     '',
   ].join('\n');
