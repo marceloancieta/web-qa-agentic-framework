@@ -108,11 +108,11 @@ answer, so it is not covered by the mock alone.
 |---|---|---|
 | responsive | applies | form controls at 1rem on a coarse pointer, `font.size.base` with a mouse (REQ-DESIGN-06) |
 | perf | applies | perceived performance: what moves with and without `prefers-reduced-motion` (REQ-DESIGN-08 to REQ-DESIGN-10), as architecture section 6b places it |
-| security | n/a: the cases read styles of pages whose security cases are LOGIN's and PWRESET's; nothing is typed or stored |
+| security | n/a | the cases read styles of pages whose security cases are LOGIN's and PWRESET's; nothing is typed or stored |
 | layout | applies | the components are drawn with the design system's tokens (REQ-DESIGN-01 to REQ-DESIGN-07) |
 | navigation | applies | the focused and hovered states of the field and the links (REQ-DESIGN-05, REQ-DESIGN-07) |
 | a11y | applies | WCAG 2.3.3: with reduced motion nothing moves (REQ-DESIGN-09, REQ-DESIGN-10); the focus colour (REQ-DESIGN-05) |
-| content | n/a: no user text on these components; long texts in the fields are LOGIN's and PWRESET's |
+| content | n/a | no user text on these components; long texts in the fields are LOGIN's and PWRESET's |
 
 ## Measurements
 

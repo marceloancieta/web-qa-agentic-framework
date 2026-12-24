@@ -1,8 +1,8 @@
 // The admin API's staff and access endpoints (`/api/v3/admin/roles`, `invitations`, `admin_users`):
 // the admin makes a role, invites a member into it and reads the invitation's acceptance link; the
-// member accepts it with a password, which creates the account. No email is sent or read. The
-// client is bound to a context that carries the admin's bearer token, except `accept`, which the
-// invitation's token authorizes.
+// member accepts it with a password, which creates the account. No email has to be read, though
+// Spree also sends the invitation. The client is bound to a context that carries the admin's bearer
+// token, except `accept`, which the invitation's token authorizes.
 
 import type { APIRequestContext } from '@playwright/test';
 

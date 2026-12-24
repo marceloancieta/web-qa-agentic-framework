@@ -83,9 +83,9 @@ gets its own launch.
   actor whose variables the environment holds. Never create an account. Never print a credential,
   a token, the environment or a session value; the `secret-guard` hook refuses commands that carry
   them, and when it does, change the approach, never the guard.
-- Device projects are named in `helpers/devices.ts`, each with the Playwright descriptor it uses
-  (`mobile-chrome` is `Pixel 7`). A `.mjs` script cannot import that file: read it, and open the
-  context with `devices['<descriptor>']` from Playwright for each project the question names.
+- Device projects are listed in `helpers/device-projects.json`, each with the Playwright descriptor
+  it uses (`mobile-chrome` is `Pixel 7`). Open the context with `devices['<descriptor>']` from
+  Playwright for each project the question names.
 - Print per look: the route, the role, the device, the URL after it settled, the accessibility
   snapshot of the part in question, and the requests that matter (method, path, status). Replace
   emails, ids and tokens with placeholders such as `<EMAIL>`.

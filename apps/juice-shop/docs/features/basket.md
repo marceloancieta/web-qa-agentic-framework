@@ -125,6 +125,7 @@ quantity (answered `200`); changing goes through the same collection, and removi
 | G4 | The decrease, increase and remove buttons of a basket row have no accessible name; page objects find them by their place in the row. | locator capture in automate, 2026-10-26 | LOCAL-34 (S2) |
 | G5 | Pressing a quantity button redraws the table and the focus falls to the body of the page. | a TC-BASKET-21 run and a focus reading on desktop Chromium, 2026-11-06 | LOCAL-40 (S2) |
 | G6 | A long but valid email (a local part of 64 characters, 120 in all) runs out of the title's card and past the viewport, 591 to 984 px depending on the device. | TC-BASKET-22 runs on the six `ci` device projects, 2026-11-06 | LOCAL-41 (S3) |
+| G7 | The basket table's header row holds no column headers, so a screen reader cannot pair the cells with their columns. | the accessibility sweep, 2026-10-29 | LOCAL-23 (S3) |
 
 ## Out of scope
 

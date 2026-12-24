@@ -18,7 +18,7 @@ Each fact has one owner. Other files link to it or name it; they never restate i
 
 | Fact | Owner |
 |---|---|
-| Design versus execution | `.claude/rules/modes.md` |
+| Design, execution and exploration | `.claude/rules/modes.md` |
 | The registry format: header keys, columns, statuses, techniques, priorities | `scripts/lib/registry.mjs`; meaning in `.claude/rules/registry.md` |
 | The decision table format | `scripts/lib/decision-table.mjs` |
 | The business rules table of a contract | `scripts/lib/contract.mjs`; the rest of the contract in `docs/templates/feature-contract.md` |

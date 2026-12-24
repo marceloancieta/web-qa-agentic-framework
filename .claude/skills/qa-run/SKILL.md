@@ -16,8 +16,9 @@ description: >-
 ## Steps
 
 1. **Pick the selection**: a pack (`--project='<pack>-*'`), a device of every pack
-   (`--project='*-<device>'`), a tag (`--grep @smoke`, `--grep @e2e` for the journeys), named cases (`--grep "TC-LOGIN-0[1-3]"`), or
-   a lane, which takes the same options after `--` (a `--grep` narrows the lane's tag):
+   (`--project='*-<device>'`), a tag (`--grep @smoke`, `--grep @e2e` for the journeys), named cases
+   (`--grep "TC-LOGIN-0[1-3]"`), or a lane, which takes the same options after `--` (a `--grep`
+   narrows the lane's tag):
    - `npm run lanes:visual`: the `@visual` cases, in the pinned container;
    - `npm run lanes:mocked`: the `@mocked` cases;
    - `npm run lanes:known-gap`: the `@known-gap` cases, then which gaps still fail as armed and
@@ -26,6 +27,8 @@ description: >-
      every pack it selected, whatever the run did. It writes: step 3 waits for "go";
    - `npm run lanes:flake -- --repeat <n>`: the `@quarantine` cases `n` times each (10), without
      retries, then the failed repetitions per case;
+   - `npm run lanes:a11y`: the `@a11y-sweep` tests, axe over every route of the pack's app maps,
+     signed-in ones included, against its `a11y-known.json`;
    - `npm run lanes:zap -- --pack <pack>`: a ZAP baseline scan of a local pack, judged against its
      `zap-known.json`. It scans a disposable copy of the application that it starts and removes
      (`<pack>-scan` in `docker/compose.yml`), never the one the other lanes use, so it may run
@@ -41,11 +44,12 @@ description: >-
    Every run also sweeps the security headers of each pack's documents (`specs/security/`,
    `@security`) against its `headers-known.json`; a new gap fails like a new violation.
 
-   The mocked, known-gap, destructive, flake, a11y and web vitals lanes are `scripts/lanes.mjs`; a lane with no case says so and
-   runs nothing. If `--list` shows no test, say so and stop; never widen the selection on your own. `@visual`, `@destructive`, `@quarantine`,
-   `@a11y-sweep` and `@web-vitals` tests are excluded from the device projects, and `@desktop-only`,
-   `@mobile-only` and `@not-webkit` cases from the projects they do not apply to, and `@i18n` cases
-   run only in the locale projects (`projectTagFilter`
+   The mocked, known-gap, destructive, flake, a11y and web vitals lanes are `scripts/lanes.mjs`; a
+   lane with no case says so and runs nothing. If `--list` shows no test, say so and stop; never
+   widen the selection on your own. `@visual`, `@destructive`, `@quarantine`, `@a11y-sweep` and
+   `@web-vitals` tests are excluded from the device projects, and `@desktop-only`, `@mobile-only`
+   and `@not-webkit` cases from the projects they do not apply to, and `@i18n` cases run only in the
+   locale projects (`projectTagFilter`
    in `scripts/lib/tags.mjs`); report them as left out, never as missing.
 2. **Check the environment**: `QA_ENV`, the pack's entry in it (`base_url`, `allow_writes`, the
    variables its `actors` name) and reachability (`.claude/rules/reachability.md`). Never run

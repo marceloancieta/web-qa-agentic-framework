@@ -18,6 +18,7 @@ import {
   lintDocs,
   RULES,
   SELF_TEST_HISTORY,
+  unevenRows,
   wordingFindings,
 } from '../lint-docs.mjs';
 
@@ -49,6 +50,24 @@ test('every phrase is found with extra spaces, in any case, and only as whole wo
     assert.equal(wordingFindings(`a "${phrase}" mention`).length, 0, phrase);
   }
   assert.deepEqual(wordingFindings('reporting, supported, imported from npm'), []);
+});
+
+test('uneven rows: each table is measured by its own header', () => {
+  const tables = [
+    '| A | B |',
+    '|---|---|',
+    '| 1 | 2 |',
+    '| 1 |',
+    '',
+    '| A | B | C |',
+    '|---|---|---|',
+    '| 1 | 2 | 3 |',
+    '| 1 | 2 | 3 | 4 |',
+  ].join('\n');
+  assert.deepEqual(unevenRows(tables), [
+    { line: 4, cells: 1, expected: 2 },
+    { line: 9, cells: 4, expected: 3 },
+  ]);
 });
 
 test('closing commits: only the Closed by column of the Done table is read', () => {
