@@ -43,8 +43,8 @@ what to buy.
 ## Roles and entry state
 
 - `standard`: signed in through the `session-username` cookie (`fixtures.ts`), with an empty cart.
-- `performance_glitch_user`: an accepted user name that has no actor yet; REQ-INVENTORY-10 needs
-  one, read from the environment like the standard one (A2).
+- `performance-glitch`: `performance_glitch_user`, for REQ-INVENTORY-10, named by
+  `SAUCEDEMO_PERFORMANCE_GLITCH_USER` like the standard one (A2).
 - `anonymous`: only for REQ-INVENTORY-07.
 
 ## Elements
@@ -119,12 +119,12 @@ G4). The document of a route opened directly answers `404` (G1).
 
 ## Gaps and discrepancies
 
-The local tracker has no issue about this application yet; each gap was searched there on
-2026-10-31.
+Each gap was searched in the local tracker on 2026-10-31, when it had no issue about this
+application. The ones filed since carry their key; the others are recorded here and not filed.
 
 | # | Gap | Source | Issue |
 |---|---|---|---|
-| G1 | A route opened directly (`/inventory.html`) is answered `404`, while the page shows the list; a monitor or a crawler sees a missing page. The page health guard did not report it in the sign-in smoke. | live look, 2026-10-31 | searched, none |
+| G1 | A route opened directly (`/inventory.html`) is answered `404`, while the page shows the list; a monitor or a crawler sees a missing page. The page health guard did not report it in the sign-in smoke. | live look, 2026-10-31 | LOCAL-27 |
 | G2 | Neither page has a heading: "Products" is plain text in the banner, and a product's name is a button or plain text. | live look, 2026-10-31 | searched, none |
 | G3 | The not-found product page shows a price (`$√-1`) and an "Add to cart" button for a product that does not exist. | live look, 2026-10-31 | searched, none |
 | G4 | The sort chosen is lost on reload and Back, and the URL does not hold it, so a sorted list cannot be shared or restored. | live look, 2026-10-31 | searched, none; may be by design |
@@ -145,7 +145,8 @@ The local tracker has no issue about this application yet; each gap was searched
 
 - A1: two products with the same price keep their name order in both price sorts; the cases do not
   rely on it and check only that prices never go down (or up).
-- A2: REQ-INVENTORY-10 reads `performance_glitch_user` from a new variable,
-  `SAUCEDEMO_PERFORMANCE_GLITCH_USER`, with an actor of its own in qa-config, like the lockout case
-  of the login (login A2).
-- A3: REQ-INVENTORY-10 comes from the application's script; automate watches it in a spec.
+- A2, settled: REQ-INVENTORY-10 reads `performance_glitch_user` from
+  `SAUCEDEMO_PERFORMANCE_GLITCH_USER`, through an actor of its own in qa-config, like the lockout
+  case of the login (login A2).
+- A3, settled: REQ-INVENTORY-10 came from the application's script; TC-INVENTORY-11 watches it in
+  the page.

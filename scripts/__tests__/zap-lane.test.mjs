@@ -3,7 +3,7 @@
 // the alerts are judged against the pack's known alerts the way the other baselines are.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { REPO_ROOT } from '../lib/cli.mjs';
@@ -69,14 +69,13 @@ test('a pack served from loopback or a compose application is local; any other h
   assert.match(targetProblem('not a url', APPLICATIONS), /is not a URL/);
 });
 
-test('SauceDemo is never scanned: its base URL in the example configuration is public', () => {
-  const example = JSON.parse(readFileSync(join(REPO_ROOT, 'qa-config.example.json'), 'utf8'));
-  const plan = planScan(['--pack', 'saucedemo'], {
-    environment: environment(example.app.environments.local.packs),
+test('a pack with a public base URL is never scanned', () => {
+  const plan = planScan(['--pack', 'shop'], {
+    environment: environment({ shop: { base_url: 'https://www.shop.example.com' } }),
     services: compose(),
     env: {},
   });
-  assert.match(plan.refusal, /^pack "saucedemo": www\.saucedemo\.com is not on this machine/);
+  assert.match(plan.refusal, /^pack "shop": www\.shop\.example\.com is not on this machine/);
 });
 
 test('the target is always the disposable copy, in a project of its own, never the base URL', () => {

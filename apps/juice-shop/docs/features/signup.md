@@ -16,13 +16,13 @@ As a visitor, I fill in the registration form so that I have an account I can si
 
 | ID | Rule | Source |
 |---|---|---|
-| REQ-SIGNUP-01 | The Register button stays disabled until every field is valid. | live look, 2026-10-25: disabled on load; the rest unobserved (design does not type into this form) |
+| REQ-SIGNUP-01 | The Register button stays disabled until every field is valid. | live look, 2026-10-25: disabled on load; the rest, TC-SIGNUP-01 |
 | REQ-SIGNUP-02 | The email is required and must be an address: "Please provide an email address.", "Email address is not valid." | app map `required`; the application's texts `MANDATORY_EMAIL`, `INVALID_EMAIL` |
 | REQ-SIGNUP-03 | The password has 5 to 40 characters; the page says "Password must be 5-40 characters long." | app map `minlength=5`, `maxlength=40`; the hint on the live page |
 | REQ-SIGNUP-04 | The repeated password must match: "Passwords do not match". | the application's texts `PASSWORDS_NOT_MATCHING` |
 | REQ-SIGNUP-05 | A security question is chosen from the list the application offers and answered: "Please select a security question.", "Please provide an answer to your security question." | `GET /api/SecurityQuestions/` (14 questions); the application's texts |
-| REQ-SIGNUP-06 | A completed registration creates an account that can sign in with the email and password given. | the `customer` fixture registers and signs in through the same API; through the form, unobserved |
-| REQ-SIGNUP-07 | An email already registered is refused with a message, and no second account is created. | assumption A1, to confirm in automate |
+| REQ-SIGNUP-06 | A completed registration creates an account that can sign in with the email and password given. | the `customer` fixture registers and signs in through the same API; through the form, TC-SIGNUP-07 |
+| REQ-SIGNUP-07 | An email already registered is refused with a message, and no second account is created. | TC-SIGNUP-08 (A1) |
 | REQ-SIGNUP-08 | Both password fields are masked (`type=password`). | app map |
 | REQ-SIGNUP-09 | The form can be filled with the keyboard alone, the security question included, the focus visible in reading order. | quality checklist, WCAG 2.1 SC 2.1.1 and 2.4.7 |
 | REQ-SIGNUP-10 | "Already a customer?" leads to `/#/login`. | app map links of `/#/register` |
@@ -57,7 +57,7 @@ and disappears when the container restarts.
 | `textbox "Field for the answer to the security question"` | placeholder "Answer to your security question" |
 | `button "Button to complete the registration"` | visible text "Register"; disabled until the form is valid |
 | `link "Already a customer?"` | |
-| `alert` | empty on load; where a refusal of the server shows (unobserved) |
+| `alert` | empty on load; where a refusal of the server shows (TC-SIGNUP-08) |
 
 ## Validations
 
@@ -85,8 +85,8 @@ character, very long.
 
 ## Navigation
 
-Reached from "Not yet a customer?" on `/#/login`. "Already a customer?" leads back. Where a
-successful registration lands is unobserved (A2).
+Reached from "Not yet a customer?" on `/#/login`. "Already a customer?" leads back. A
+successful registration lands on `/#/login` (A2).
 
 ## Responsive differences
 
@@ -96,8 +96,8 @@ moves to the side navigation below 960 px, as on every page.
 ## Network dependencies
 
 `GET /api/SecurityQuestions/` fills the select. `api/account-api.ts` registers with one
-`POST /api/Users` that carries the question and the answer, answered `201`. What the form sends is
-unobserved (A3).
+`POST /api/Users` that carries the question and the answer, answered `201`. The form sends the
+same call, then the answer on its own (A3).
 
 ## Quality dimensions
 

@@ -29,7 +29,7 @@ it from the email and choose a new password, so that I can sign in again without
 | REQ-PWRESET-10 | A link whose token is not one Spree issued gets the same message when "Reset password" is pressed. | probe, 2026-11-25 |
 | REQ-PWRESET-11 | `/dashboard/reset-password` without a token shows "Invalid reset link", "This password reset link is missing its token." and "Request a new reset link", which leads to `/dashboard/forgot-password`. | app map; probe, 2026-11-25 |
 | REQ-PWRESET-12 | Both password fields mask what is typed (`type=password`). | probe, 2026-11-25 |
-| REQ-PWRESET-13 | A reset ends every session the member had before it: a session opened before the reset can no longer renew itself. | Spree's controller (`RefreshToken.revoke_all_for` before the new session); unobserved (A1) |
+| REQ-PWRESET-13 | A reset ends every session the member had before it: a session opened before the reset can no longer renew itself. | Spree's controller (`RefreshToken.revoke_all_for` before the new session); TC-PWRESET-14 (A1) |
 | REQ-PWRESET-14 | Both pages work with the keyboard alone: on the forgot page Tab goes from Email to "Send reset link" and "Back to sign in"; on the reset page from "New password" to "Confirm new password" and "Reset password"; each shows its focus. | probe, desktop Chromium and Pixel 7, 2026-11-25 |
 | REQ-PWRESET-15 | The typed email never reaches the URL, and once the password is changed the address bar no longer holds the token. | probe, 2026-11-25 (the request is a `POST` with a JSON body; after the reset the page is `/dashboard/<store id>`) |
 | REQ-PWRESET-16 | Neither page scrolls sideways on any device project. | probe, 1280 px and 412 px, 2026-11-25 |
@@ -109,7 +109,7 @@ instead (probe, 2026-11-25), so every case opens the links in a context without 
 
 ## Responsive differences
 
-`app.json` declares no breakpoints. At 1280 px and 412 px both pages have the same elements in the
+None of the breakpoints of `app.json` changes these pages. At 1280 px and 412 px both pages have the same elements in the
 same order and the same Tab order, and neither scrolls sideways.
 
 ## Network dependencies
@@ -176,6 +176,6 @@ G3 and G4 added to the login's issues on 2026-11-25, after the intake review.
 ## Assumptions to confirm
 
 - A1: a session opened before a reset stops renewing itself after it (REQ-PWRESET-13); read in the
-  controller, not observed.
+  controller, and held in TC-PWRESET-14.
 - A2: G1 holds on every Spree install that serves the dashboard under `/dashboard`, the image's
   layout; an install that serves it at the root of its own host would get a working link.

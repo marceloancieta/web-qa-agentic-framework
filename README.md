@@ -25,7 +25,7 @@ Claude Code skills, rules, hooks and agents that carry the process. It is the si
 
 | Capability | What it gives you | Read more |
 |---|---|---|
-| Five gated phases | Intake, design, automate, publish and run, each ending at a review gate; design and execution never mix | [the process](AGENTS.md#the-process), [modes](.claude/rules/modes.md) |
+| Five gated phases | Intake, design, automate, publish and run, each ending at a review gate; design, execution and exploration never mix | [the process](AGENTS.md#the-process), [modes](.claude/rules/modes.md) |
 | Traceable cases | Feature contracts with business rules, registries of reviewed cases with ids, a linter for the suite and a traceability report | [registry rule](.claude/rules/registry.md), [templates](docs/templates/feature-contract.md) |
 | Device projects | Desktop Chromium, Firefox and WebKit, tablet, mobile Chrome and Safari, and landscape variants; each environment picks its own | [devices and selectors](docs/architecture.md#2-devices-and-selectors) |
 | Layered tests | Specs assert, page objects and components locate and act, flows chain steps; a linter keeps the layers and the locator policy | [ADR 0005](docs/adr/0005-layered-ui-test-architecture.md), [ADR 0007](docs/adr/0007-locator-policy.md) |
@@ -33,6 +33,13 @@ Claude Code skills, rules, hooks and agents that carry the process. It is the si
 | Visual regression | Screenshots compared in a pinned container, so a baseline never depends on the machine that took it | [ADR 0009](docs/adr/0009-container-lanes.md) |
 | State injection and network mocking | Actors start signed in without the login screen; mocked answers, failures, delays and offline pages | [state injection and network mocking](docs/architecture.md#4-state-injection-and-network-mocking) |
 | Lanes | Visual, accessibility sweep, mocked, known-gap, destructive and flake runs, each with what it needs before and after | [running tests](docs/guides/running-tests.md#lanes) |
+| Exploratory sessions | A chartered, time-boxed session in a guarded browser, whose findings feed the phases | [ADR 0013](docs/adr/0013-exploration-mode.md) |
+| Security | Security headers and cookies checked in every run against known gaps, and a ZAP baseline scan of a disposable copy of a local pack | [ADR 0011](docs/adr/0011-security-headers-and-zap-lane.md) |
+| Performance | Web vitals against budgets and against the last run on `main`, and Lighthouse scores | [ADR 0012](docs/adr/0012-performance-lanes.md), [ADR 0018](docs/adr/0018-web-vitals-against-the-previous-run.md) |
+| Languages | Locale projects, pseudo-localized messages and right-to-left checks | [UI quality dimensions](docs/architecture.md#6b-ui-quality-dimensions) |
+| Failure triage | Rules sort every failure of a run by its likely cause; an optional model summary is advice only | [ADR 0016](docs/adr/0016-optional-triage-summary.md) |
+| Fault lane | Runs against an application that is wrong on purpose, to prove the suite notices | [ADR 0017](docs/adr/0017-fault-lane.md) |
+| App map drift | A weekly check of the live application against its tracked map, with what relies on each change | [app map drift](docs/guides/running-tests.md#app-map-drift) |
 | Evidence without secrets | Traces, screenshots, HAR files and reports redacted; a page health guard on every test | [repository hygiene](docs/adr/0001-repository-hygiene.md) |
 | Adapters | Test management (Allure TestOps, Allure Report, local) and trackers (Jira, GitHub, local), chosen in configuration | [test management and trackers](docs/test-management.md) |
 | Claude Code | One skill per phase, rules as guardrails, hooks that enforce them, agents for isolated reviews | [working with Claude Code](docs/guides/working-with-claude-code.md) |
@@ -84,6 +91,7 @@ skills are in [`AGENTS.md`](AGENTS.md); the design and the reasons behind it are
 |---|---|---|
 | [`juice-shop`](apps/juice-shop/README.md) | OWASP Juice Shop, a deliberately insecure shop, in a local container; the worked example of every part of the framework | locally and in CI |
 | [`saucedemo`](apps/saucedemo/README.md) | The public Swag Labs demo shop, tested read-only | locally |
+| [`spree`](apps/spree/README.md) | The admin dashboard of Spree Commerce, in a local container: staff roles, password reset by email, design tokens | locally and in CI |
 
 [Adding an app pack](docs/guides/adding-an-app-pack.md) shows how to bring in another application.
 
@@ -109,7 +117,9 @@ skills are in [`AGENTS.md`](AGENTS.md); the design and the reasons behind it are
 
 ## Status
 
-Before v0.1.0. The stages and what each one delivers are in the [backlog](docs/backlog.md).
+The [releases](https://github.com/marceloancieta/web-qa-agentic-framework/releases) and the
+[changelog](CHANGELOG.md) say what each version holds. The open work and what comes next are in the
+[backlog](docs/backlog.md).
 
 ## License
 

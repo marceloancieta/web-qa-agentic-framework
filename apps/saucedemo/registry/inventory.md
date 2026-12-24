@@ -19,7 +19,7 @@ test_data:
 # Product list cases
 
 Designed from the contract of 2026-10-31. Every rule is cited. G1 has a case (TC-INVENTORY-15); G2,
-G3, G4 and G5 have none and wait for `qa-report-bug`.
+G3, G4 and G5 have none: the contract records them, not filed.
 
 ## Cases
 
@@ -57,8 +57,7 @@ G3, G4 and G5 have none and wait for `qa-report-bug`.
   second comparison fails; it is a check of the lane, so it cites no rule.
 - **TC-INVENTORY-11** is the anti-flake case: if it passes only with a fixed wait or a longer test
   timeout, the spec is wrong, not the application.
-- **TC-INVENTORY-15** checks G1. It fails today; it runs as a known gap once `qa-report-bug` files G1,
-  with that key in the Defect column.
+- **TC-INVENTORY-15** checks G1. It fails today and runs as a known gap (LOCAL-27).
 - **Without a requirement.** TC-INVENTORY-13, -14 and -15 cover the a11y and layout dimensions; G1
   is a gap of the contract, not one of its rules.
 - **Devices.** Every case runs on every device project. The list has two columns on desktop and one

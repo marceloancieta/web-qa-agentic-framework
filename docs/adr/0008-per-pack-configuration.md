@@ -47,5 +47,6 @@ gate bands point the right way).
 
 - A new pack runs on every device of the environment without editing the runner configuration.
 - `--project=juice-shop-*` selects one pack and `--project=*-mobile-chrome` one device.
-- The example keeps `policies.commit.protected_branches` empty while the repository is built with
-  local commits on `main` (ADR 0006); it becomes `["main"]` with the first push.
+- The example kept `policies.commit.protected_branches` empty while the repository was built with
+  local commits on `main` (ADR 0006). Since every change goes through a pull request it is
+  `["main"]`, so `git-policy` asks before a commit on `main`.

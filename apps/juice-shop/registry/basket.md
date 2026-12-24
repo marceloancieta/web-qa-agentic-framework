@@ -64,7 +64,7 @@ cases that later runs found red, each with its key in the Defect column.
 - **States.** Empty, with products, at a limit, and back to empty (TC-BASKET-02, -03, -06, -09);
   reload and Back with products (-13); without a session (-12).
 - **Data and writes.** Every case that changes a basket uses a customer of its own, so no case sees
-  another's items; the basket client in `api/` (to be written in automate) puts products in for
+  another's items; the basket client in `api/` puts products in for
   every case except TC-BASKET-03, -04, -07 and -08, which add through the page. TC-BASKET-11 creates two
   accounts. Accounts stay until the next container restart.
 - **Destructive.** TC-BASKET-24 orders the whole stock of <LOW_STOCK_PRODUCT> through `api/` with
@@ -81,8 +81,8 @@ cases that later runs found red, each with its key in the Defect column.
   -18 (LOCAL-17), -21 (LOCAL-23) and -22 (LOCAL-41) the same way.
 - **Loading and error.** TC-BASKET-17 holds the real answer with `delay` and lets it through, so it
   is not `@mocked`; TC-BASKET-18 replaces the answer with
-  `failWith` and is. What the page shows on an error is unobserved; the first run records it in the
-  contract, and a page that shows an ordinary empty basket is a defect to triage.
+  `failWith` and is. On an error the page shows an ordinary empty basket, with no message
+  (LOCAL-17).
 - **Devices.** Every case runs on every device project of the environment. TC-BASKET-08 checks the
   button in both of its forms ("Your Basket <n>" from 960 px, the count alone below) through the
   page object, which picks the form from the project. No case is pairwise: each runs on every

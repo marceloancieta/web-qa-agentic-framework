@@ -52,7 +52,7 @@ writes go to data they create, in an environment whose entry for the pack has `a
    ```
    Every approved case of the file appears once per device project, except the `@visual`,
    `@destructive`, `@quarantine`, `@a11y-sweep` and `@web-vitals` ones, which only their lanes
-   select.
+   select, and the `@i18n` ones, which appear only in the locale projects.
 5. **Run** the new specs on every device project of the environment, twice:
    `npx playwright test apps/<pack>/specs/<file> --repeat-each=2`. Each case passes, or fails as an
    armed known gap; a precondition the environment does not meet skips with its reason. Anything

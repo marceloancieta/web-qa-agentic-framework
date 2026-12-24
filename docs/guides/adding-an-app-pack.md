@@ -46,7 +46,10 @@ health guard, and the skill `.claude/skills/<pack>-ui/SKILL.md` from
    the variables its qa-config entry names; add those names to `.env.example`, with where their
    values come from, and the values to your `.env`. An actor whose accounts are created during the
    run needs an API client in `apps/<pack>/api/`.
-4. Run `npm run config:check`, then the preflight:
+4. Add the pack to the app packs table of the repository's `README.md`, with a link to
+   `apps/<pack>/README.md`; the script tests report a pack it does not link. The pack's own README
+   names each folder of its `specs/`, and its skill each tracker key the pack cites.
+5. Run `npm run config:check`, then the preflight:
 
    ```sh
    npx playwright test --project='<pack>-*' --grep @smoke
@@ -54,7 +57,7 @@ health guard, and the skill `.claude/skills/<pack>-ui/SKILL.md` from
 
    The `preflight-<pack>` project names a missing variable or an application that does not answer
    before any case runs.
-5. Optionally, give the pack performance budgets in an environment (`performance` in its entry)
+6. Optionally, give the pack performance budgets in an environment (`performance` in its entry)
    and a `specs/perf/web-vitals.spec.ts` that visits its main pages through their page objects, as
    Juice Shop's does; the web vitals and Lighthouse lanes then cover it
    ([ADR 0012](../adr/0012-performance-lanes.md)). On a host someone else runs, keep the routes

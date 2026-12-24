@@ -25,7 +25,7 @@ that I can work on the store, and I sign out when I am done.
 | REQ-LOGIN-06 | After five wrong passwords for one account, the account is locked for 30 minutes: even the right password gets "Account temporarily locked. Try again later." | probe, 2026-11-10; Spree configuration (`max_failed_login_attempts` 5, `lockout_duration` 1800 s) |
 | REQ-LOGIN-07 | The password is masked while typed (`type=password`). | app map field type; live look |
 | REQ-LOGIN-08 | A dashboard route opened without a session leads to `/dashboard/login`. | live look, `/dashboard/<store id>/orders`, desktop and Pixel 7, 2026-11-10 |
-| REQ-LOGIN-09 | "Log out" in the user menu ends the session: the page moves to `/dashboard/login`, and a dashboard route opened afterwards leads to the login again. | probe (the menu item and the move to the login), 2026-11-10; the route afterwards is unobserved (A2) |
+| REQ-LOGIN-09 | "Log out" in the user menu ends the session: the page moves to `/dashboard/login`, and a dashboard route opened afterwards leads to the login again. | probe (the menu item and the move to the login), 2026-11-10; the route afterwards, TC-LOGIN-11 (A2) |
 | REQ-LOGIN-10 | The form works with the keyboard alone: Email has the focus when the page opens, and Tab reaches Password, "Sign in" and "Forgot password?" in that order, each with a visible focus. | live look, desktop Chromium and Pixel 7, 2026-11-10 |
 | REQ-LOGIN-11 | Neither the email nor the password reaches the URL, after a refused or a successful sign-in. | probe (the URL stayed `/dashboard/login`; the form signs in with a request, not a navigation), 2026-11-10 |
 | REQ-LOGIN-12 | A signed-in staff member who reloads the dashboard stays signed in. | live look, two loads of `/dashboard` in one context, 2026-11-10 |
@@ -106,7 +106,7 @@ refresh cookie is `httpOnly`, scoped to `/api/v3/admin/auth`, and the access tok
 
 ## Responsive differences
 
-`app.json` declares no breakpoints yet. At 1280 px and 412 px the login has the same elements in the
+None of the breakpoints of `app.json` changes the login. At 1280 px and 412 px the login has the same elements in the
 same order and the same accessibility tree, and neither width scrolls sideways. In WebKit, Tab skips
 "Forgot password?", as Safari does with links; the keyboard case leaves that link out on WebKit or
 runs as `not-webkit`.
@@ -155,7 +155,7 @@ Pixel 7 and filed on 2026-11-14.
 | G1 | The refusal and lockout messages are plain paragraphs with no `alert` or `status` role and outside the page's live regions, so a screen reader does not announce them (WCAG 2.1 SC 4.1.3). The field messages are not tied to their fields: the fields get `aria-invalid` but no `aria-describedby`. | probe accessibility tree, 2026-11-10 and 2026-11-14 | `LOCAL-45` |
 | G2 | Email and Password have no `autocomplete` value (WCAG 2.1 SC 1.3.5 for the email) and no `required`. | app map and live look, 2026-11-10; probe, 2026-11-14 | `LOCAL-46` |
 | G3 | Five wrong passwords lock a staff account and the next attempt gets the lockout message, but an unknown email keeps getting "Invalid email or password": the message tells an attacker which emails have an account. | TC-LOGIN-06 and TC-LOGIN-08 runs, desktop Chromium and Pixel 7, 2026-11-14 | `LOCAL-50` |
-| G4 | Back after "Log out" left the probe's page on `about:blank`, because the dashboard was its first page; what Back shows after a longer history is not known. | probe, 2026-11-10 | searched, none |
+| G4 | Back after "Log out" left the probe's page on `about:blank`, because the dashboard was its first page; after a longer history, Back shows no dashboard data and the visitor stays signed out (TC-LOGIN-12). | probe, 2026-11-10 | searched, none |
 
 ## Out of scope
 
@@ -173,7 +173,7 @@ Pixel 7 and filed on 2026-11-14.
 - A1, settled on 2026-11-14: the form signs a member in (TC-LOGIN-01).
 - A2, settled on 2026-11-14: after "Log out", a dashboard route leads to the login again
   (TC-LOGIN-11).
-- A3: the cases that type a password use a provisioned staff actor that the pack's provider creates
-  and removes through the admin API. The `admin` actor stays the only existing account.
+- A3, settled: the cases that type a password use the provisioned actor `staff`, which the pack's
+  provider creates and removes through the admin API. The `admin` actor stays the only existing account.
 - A4: `SPREE_ADMIN_EMAIL` holds a placeholder address (`admin@example.test`): the dashboard shows
   the admin's email in the user menu, so a real one would reach screenshots and traces.

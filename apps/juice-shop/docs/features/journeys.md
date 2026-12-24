@@ -110,5 +110,5 @@ The calls of each feature it chains. The end of REQ-JOURNEY-01 is read back thro
 ## Assumptions to confirm
 
 - A1: the sign-in through the form leaves the same session as the `customer` fixture (token and
-  basket id), so the basket the journey fills is the one the order empties. The first run records it
-  here.
+  basket id), so the basket the journey fills is the one the order empties. Held in
+  TC-JOURNEY-01: the product added after signing in through the form is in the order it places.

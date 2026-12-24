@@ -44,7 +44,8 @@ description: >-
    The mocked, known-gap, destructive, flake, a11y and web vitals lanes are `scripts/lanes.mjs`; a lane with no case says so and
    runs nothing. If `--list` shows no test, say so and stop; never widen the selection on your own. `@visual`, `@destructive`, `@quarantine`,
    `@a11y-sweep` and `@web-vitals` tests are excluded from the device projects, and `@desktop-only`,
-   `@mobile-only` and `@not-webkit` cases from the projects they do not apply to (`projectTagFilter`
+   `@mobile-only` and `@not-webkit` cases from the projects they do not apply to, and `@i18n` cases
+   run only in the locale projects (`projectTagFilter`
    in `scripts/lib/tags.mjs`); report them as left out, never as missing.
 2. **Check the environment**: `QA_ENV`, the pack's entry in it (`base_url`, `allow_writes`, the
    variables its `actors` name) and reachability (`.claude/rules/reachability.md`). Never run

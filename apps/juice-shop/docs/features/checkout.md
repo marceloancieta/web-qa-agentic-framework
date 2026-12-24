@@ -30,7 +30,7 @@ order and find it again, so that I get what I bought.
 | REQ-CHECKOUT-11 | An order needs an address, a delivery method and a payment: placing one without them is refused. | security and business checklist; the application breaks it (G1, LOCAL-7) |
 | REQ-CHECKOUT-12 | Without a session the checkout routes show no checkout and send the visitor to the login. | the owner's decision, 2026-10-26, as for the basket (REQ-BASKET-10); the application breaks it (G2, LOCAL-3) |
 | REQ-CHECKOUT-13 | The whole card number never appears again once saved: not in the card list, the summary, the order history, the URL or browser storage. | security checklist; list and summary observed, 2026-10-26 |
-| REQ-CHECKOUT-14 | Each step's Back button returns to the step before it, and a reload of a step keeps the choices made before it. | the Back buttons on every step (app map); the behaviour unobserved |
+| REQ-CHECKOUT-14 | Each step's Back button returns to the step before it, and a reload of a step keeps the choices made before it. | the Back buttons on every step (app map); TC-CHECKOUT-20 |
 | REQ-CHECKOUT-15 | An order's details are shown only to the customer who placed it: its tracking, through the page and the API, is refused to anyone else and without a session. | the owner's decision, 2026-10-26; the application breaks it (G3, LOCAL-8) |
 
 ## Acceptance criteria
@@ -53,8 +53,8 @@ order and find it again, so that I get what I bought.
 - `customer`: signed in through the API (the `customer` fixture). Every case changes the account
   (an address, a card, an order), so each needs **a customer of its own**, not the worker's shared
   one. Products go in through `api/` (`POST /api/BasketItems/`); addresses and cards through `api/`
-  (`POST /api/Addresss/`, `POST /api/Cards/`) for every case that is not about their form. Clients
-  for both are still to be written in automate.
+  (`POST /api/Addresss/`, `POST /api/Cards/`) for every case that is not about their form
+  (`api/checkout-api.ts`).
 - `anonymous`: a fresh context.
 - Data: addresses and cards from builders with fake values per run; a card number of sixteen
   digits that no issuer uses for real cards.
@@ -187,7 +187,8 @@ A failing address, card or checkout call can only be produced with a mock.
   Held in TC-CHECKOUT-20's runs (2026-10-26, both projects): after a reload of the payment step the
   summary showed the chosen address and Fast Delivery's price.
 - A2: an address and a card can be created through the API with the customer's token, as the page
-  does, so cases that are not about those forms arrange them without the UI.
+  does, so cases that are not about those forms arrange them without the UI. Held: `api/checkout-api.ts`
+  creates both.
 
 Settled at the intake gate (2026-10-26): without a session the checkout sends to the login, as the
 basket does (G2, LOCAL-3 widened); tracking an order by its id without being its customer is a

@@ -350,14 +350,28 @@ test('no workflow writes untrusted event text into a run script', () => {
 // The checks docs/repository-settings.md tells the owner to require (DOC-05) exist, run on pull
 // requests, and are named as GitHub names them: a required check that never reports blocks every
 // merge, and one renamed in a workflow silently stops being required.
-test('every required check of the repository settings is a job that runs on pull requests', () => {
+// Code scanning reports `CodeQL` itself, once a workflow uploads its analysis: no job has that name.
+const CODE_SCANNING_CHECK = 'CodeQL';
+
+test('every required check of the repository settings is reported on every pull request', () => {
   const settings = readFileSync(join(REPO_ROOT, 'docs', 'repository-settings.md'), 'utf8');
   const rows = [...settings.matchAll(/^\s*\| `([\w-]+)` \| \[`([\w.-]+\.ya?ml)`\]/gm)];
-  assert.deepEqual(rows.map(([, check]) => check).sort(), ['required', 'title']);
+  assert.deepEqual(rows.map(([, check]) => check).sort(), [
+    CODE_SCANNING_CHECK,
+    'required',
+    'title',
+  ]);
   for (const [, check, file] of rows) {
     const flow = parse(readFileSync(join(WORKFLOWS, file), 'utf8'));
     const events = Array.isArray(flow.on) ? flow.on : Object.keys(flow.on ?? {});
     assert.ok(events.includes('pull_request'), `${file} runs on pull requests`);
+    if (check === CODE_SCANNING_CHECK) {
+      // A path or branch filter would leave some pull requests waiting for a check that never comes.
+      assert.equal(flow.on.pull_request, null, `${file} runs on every pull request`);
+      const uses = Object.values(flow.jobs).flatMap((job) => job.steps.map((step) => step.uses));
+      assert.ok(uses.some((action) => action?.startsWith('github/codeql-action/analyze@')));
+      continue;
+    }
     const job = flow.jobs?.[check];
     assert.ok(job, `${file} has a job ${check}`);
     assert.equal(job.name ?? check, check, `${check} keeps its id as its check name`);

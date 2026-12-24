@@ -21,10 +21,10 @@ As a visitor or a customer, I look for products by name so that I find what I wa
 | REQ-SEARCH-03 | A term no product matches shows "No results found" and "Try adjusting your search to find what you're looking for.", with "0 of 0". | live look, 2026-10-25 |
 | REQ-SEARCH-04 | The term is shown back as text, never as markup. | security checklist; the application breaks it (G1, LOCAL-2) |
 | REQ-SEARCH-05 | The page size is 15, 30, 45 or 60, and Previous and Next move a page at a time, disabled at the ends. | live look, 2026-10-25 |
-| REQ-SEARCH-06 | A search is a deep link: opening `/#/search?q=<term>` shows its results, and a reload keeps them. | live look, 2026-10-25: the deep link; a reload opens the same URL, unobserved |
-| REQ-SEARCH-07 | The toolbar's "Open search" shows a search box, and a term sent from it opens `/#/search?q=<term>`. | the toolbar on the live page; sending a term unobserved (assumption A1) |
+| REQ-SEARCH-06 | A search is a deep link: opening `/#/search?q=<term>` shows its results, and a reload keeps them. | live look, 2026-10-25: the deep link; the reload, TC-SEARCH-08 |
+| REQ-SEARCH-07 | The toolbar's "Open search" shows a search box, and a term sent from it opens `/#/search?q=<term>`. | the toolbar on the live page; sending a term, TC-SEARCH-10 (A1) |
 | REQ-SEARCH-08 | Each product card shows the product's image with its name as the alternative text, its name, its price and an "Add to Basket" button. | live look, 2026-10-25 |
-| REQ-SEARCH-09 | While the products load, the page says "Searching for products". | the application's text `SEARCH_PROCESSING`; unobserved locally (the answer is fast) |
+| REQ-SEARCH-09 | While the products load, the page says "Searching for products". | the application's text `SEARCH_PROCESSING`; the application never shows it (G4, LOCAL-18) |
 | REQ-SEARCH-10 | The page has no horizontal scroll on any device project, and a very long term stays inside the title. | quality checklist; 0 px of overflow measured at 1280 and 412 px |
 
 ## Acceptance criteria

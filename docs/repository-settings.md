@@ -2,13 +2,13 @@
 
 The settings of the GitHub repository that the workflows and [`CONTRIBUTING.md`](../CONTRIBUTING.md)
 rely on. They live in GitHub, not in a file, so this page records what they must be; whoever owns
-the repository applies them. Rulesets and private vulnerability reporting need a public repository
-(or a paid plan on a private one), so they are applied when the repository becomes public.
+the repository applies them. This repository is public and has them. In a copy, rulesets and private
+vulnerability reporting need a public repository, or a paid plan on a private one.
 
 ## Template
 
-**Settings → General → Template repository**: turn it on once the repository is public, so a team
-can start its own project with **Use this template** ([adopting the framework](guides/adopting.md)).
+**Settings → General → Template repository**: on, so a team can start its own project with
+**Use this template** ([adopting the framework](guides/adopting.md)).
 The copies take later releases from the `v<x.y.z>` tags, so every release is tagged.
 
 ## Pull requests
@@ -38,13 +38,19 @@ The copies take later releases from the `v<x.y.z>` tags, so every release is tag
   |---|---|---|
   | `required` | [`ci.yml`](../.github/workflows/ci.yml) | every job of the change succeeded: the gates, each shard of the suite, each lane and the report |
   | `title` | [`pr-title.yml`](../.github/workflows/pr-title.yml) | the title follows `type(scope): <BACKLOG-ID> summary` (ADR 0006) |
+  | `CodeQL` | [`codeql.yml`](../.github/workflows/codeql.yml) | the change adds no code scanning alert of the severities that fail the check |
+
+  `CodeQL` is the check GitHub code scanning reports with the alerts; the job `analyze` only uploads
+  them and is green even when there are new ones, so requiring it proves nothing. The scan is
+  skipped while a repository is private: a private copy leaves `CodeQL` out of the ruleset, or every
+  pull request waits for a check that never comes.
 
 - **Block force pushes**: on.
 - No bypass list: the owner merges through pull requests too.
 
 `required` stands for every other job of `ci.yml`, so a change to the shards or the lanes never
-leaves branch protection naming a check that no longer runs. CodeQL is not a required check: it
-reports to code scanning, where its alerts are reviewed. Neither is the weekly app map drift
+leaves branch protection naming a check that no longer runs. The weekly app map drift is not a
+required check
 ([`app-map-drift.yml`](../.github/workflows/app-map-drift.yml)): the application can change without
 a change to the repository. Nor is the weekly reading of the cited keys
 ([`cited-status.yml`](../.github/workflows/cited-status.yml)), for the same reason: an issue can
