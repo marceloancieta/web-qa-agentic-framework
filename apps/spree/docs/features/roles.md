@@ -87,8 +87,8 @@ from Settings in the sidebar and is filtered the same way (REQ-ROLES-06).
 
 ## Responsive differences
 
-The probe ran at 1280 px only. On Pixel 7 the sidebar sits behind `button "Toggle Sidebar"`; whether
-it holds the same links per role is not observed yet (A1).
+The probe ran at 1280 px only. On Pixel 7 the sidebar sits behind `button "Toggle Sidebar"` and
+holds the same links per role (A1).
 
 ## Network dependencies
 
@@ -136,8 +136,8 @@ desktop Chromium and Pixel 7 and filed on 2026-11-14.
 - Every permission of the catalog one by one: the cases sample a reading role and a writing role of
   two sections; the permission list is Spree's own configuration.
 - Sellers, companies and the marketplace roles (`role_audience` other than the store).
-- Pressing a write control without the permission (G1) until the triage of G1 decides whether it is
-  a defect: the case would change data if the server accepted it.
+- Pressing a write control without the permission (G1, LOCAL-47): the case would change data if the
+  server accepted it.
 
 ## Assumptions to confirm
 

@@ -22,7 +22,7 @@ test_data:
 # Sign-in cases
 
 Designed from the contract of 2026-10-31. Every rule is cited. The gaps G1, G3, G6 and G7 have no
-case of their own: they wait for `qa-report-bug`, and G2 is checked by TC-LOGIN-09.
+case of their own: the contract records them, not filed. G2 is checked by TC-LOGIN-09.
 
 ## Cases
 
@@ -59,8 +59,8 @@ case of their own: they wait for `qa-report-bug`, and G2 is checked by TC-LOGIN-
   (contract A2). TC-LOGIN-05 types its user name through the form, so it needs only the variables.
 - **Script sources.** REQ-LOGIN-01, -03, -04, -05 and -10 came from the application's script
   (contract A3); their cases are the first look at them in a running page.
-- **G2.** TC-LOGIN-09 checks that each control shows focus; if it does not, the case becomes a known
-  gap once `qa-report-bug` files G2.
+- **G2.** TC-LOGIN-09 checks that each control shows focus; none does, so it runs as a known gap
+  (LOCAL-26).
 - **Without a requirement.** TC-LOGIN-14 covers the layout dimension with the visual case; the page
   health guard runs on every case.
 - **Devices.** Every case runs on every device project of the environment (local: desktop Chromium

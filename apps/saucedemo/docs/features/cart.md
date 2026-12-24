@@ -119,14 +119,14 @@ loads Google Fonts and sends to `events.backtrace.io` (login G4).
 
 ## Gaps and discrepancies
 
-The local tracker has no issue about this application yet; each gap was searched there on
-2026-10-31.
+Each gap was searched in the local tracker on 2026-10-31, when it had no issue about this
+application. The ones filed since carry their key; the others are recorded here and not filed.
 
 | # | Gap | Source | Issue |
 |---|---|---|---|
-| G1 | With one product the cart button is named "Cart, 1 items", so a screen reader says "1 items". | live look, 2026-10-31; the application's script | searched, none |
+| G1 | With one product the cart button is named "Cart, 1 items", so a screen reader says "1 items". | live look, 2026-10-31; the application's script | LOCAL-30 |
 | G2 | An empty cart says nothing about being empty and still offers "Checkout". | live look, 2026-10-31 | searched, none |
-| G3 | Logout keeps the cart in the browser, so whoever signs in next on the same browser finds it (login G5). | the application's script, 2026-10-31 | searched, none; how it is tested is A1 |
+| G3 | Logout keeps the cart in the browser, so whoever signs in next on the same browser finds it (login G5). | the application's script, 2026-10-31 | LOCAL-29; how it is tested is A1 |
 | G4 | Local storage naming a product that does not exist makes the badge count it while the cart lists nothing. | live look, 2026-10-31 | searched, none |
 | G5 | Local storage that is not JSON leaves every page blank with an uncaught `SyntaxError`; only a changed browser storage reaches it. | live look, 2026-10-31 | searched, none |
 | G6 | The cart has no heading, and its rows are not a table: "QTY" and "Description" are plain text, not column headers. | live look, 2026-10-31 | searched, none |
@@ -141,9 +141,10 @@ The local tracker has no issue about this application yet; each gap was searched
 
 ## Assumptions to confirm
 
-- A1: settled by the owner (2026-10-31). The case states that Logout empties the cart, and runs as a
-  known gap once `qa-report-bug` files G3.
-- A2: REQ-CART-01, -02 and -08 come from the application's script and from the states prepared in
-  local storage; automate watches each one by pressing the buttons in a spec.
+- A1: settled by the owner (2026-10-31). The case states that Logout empties the cart (TC-CART-12),
+  and runs as a known gap (G3, LOCAL-29).
+- A2, settled: REQ-CART-01, -02 and -08 came from the application's script and from the states
+  prepared in local storage; their cases now press the buttons. "Reset App State" empties the cart,
+  but the open page keeps showing the old one until a reload (LOCAL-28, TC-CART-10).
 - A3: settled by the owner (2026-10-31). G4 and G5 are reached only by changing the browser's
   storage; they stay recorded here, with no case.

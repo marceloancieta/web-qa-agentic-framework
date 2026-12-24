@@ -67,9 +67,8 @@ API, so a spec never branches on the device.
 
 ## Known defects
 
-Filed in the local tracker at the intake gates (2026-10-25, 2026-10-26, 2026-11-24) and the automate gate (2026-10-26). Juice
-Shop's training vulnerabilities are filed like any defect, so the cases that check them run as known
-gaps. The registries' Defect column says which cases cite each key.
+Filed in the local tracker. Juice Shop's training vulnerabilities are filed like any defect, so the
+cases that check them run as known gaps. The registries' Defect column says which cases cite each key.
 
 | Key | What |
 |---|---|
@@ -89,6 +88,15 @@ gaps. The registries' Defect column says which cases cite each key.
 | LOCAL-14 (S3) | the address form refuses mobile numbers from 1000000 to 1111110 (REQ-CHECKOUT-03) |
 | LOCAL-15 (S3) | a failed address save empties the form without saying it failed |
 | LOCAL-16 (S2) | on a phone the Print icon covers Track Your Order in the order history |
+| LOCAL-17 (S3) | a failed basket answer is shown as an empty basket |
+| LOCAL-18 (S3) | the search page never says "Searching for products" while the catalogue loads |
+| LOCAL-19 (unconfirmed) | a server error at the login shows the alert "[object Object]" |
+| LOCAL-20 (S3) | the rating slider of the feedback form has no accessible name |
+| LOCAL-21 (S2) | the feedback carousel of About Us has images without alternative text and cannot be reached with the keyboard |
+| LOCAL-22 (S3) | a link in the text of About Us is told apart by colour alone |
+| LOCAL-23 (S3) | the products table of the basket and the order summary has no column headers |
+| LOCAL-24 (S3) | the email in the title of the basket and the order summary has too little contrast |
+| LOCAL-25 (S3) | the stock ribbon of a product card has too little contrast |
 | LOCAL-31 (S3) | the documents carry no Content-Security-Policy, Referrer-Policy or Permissions-Policy (`headers-known.json`; ZAP 10038 in `zap-known.json`) |
 | LOCAL-32 (S3) | every response sends `Access-Control-Allow-Origin: *` (ZAP 10098) |
 | LOCAL-34 (S2) | the decrease, increase and remove buttons of a basket row have no accessible name |
@@ -107,6 +115,11 @@ gaps. The registries' Defect column says which cases cite each key.
 | LOCAL-64 (S3) | `totp_tmp_token` stays in local storage after the sign-in |
 | LOCAL-65 (S3) | a failure message of the two-factor setup stays after a later success |
 | LOCAL-66 (S4) | an empty token field says it is invalid, and an empty password field says nothing |
+| LOCAL-70 (S2) | `html lang` stays `en` whichever language is chosen |
+| LOCAL-71 (S3) | right-to-left languages keep the left-to-right layout |
+| LOCAL-72 (S3) | the paginator's texts stay English in every language |
+| LOCAL-73 (S2) | accessible names stay English in every language |
+| LOCAL-74 (S3) | prices ignore the chosen language's number format |
 
 ## Accessibility baseline
 

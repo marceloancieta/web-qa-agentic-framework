@@ -13,6 +13,7 @@ import {
   readRecord,
   releaseOf,
 } from '../framework-update.mjs';
+import { REPO_ROOT } from '../lib/cli.mjs';
 import { gitEnv } from '../lib/git.mjs';
 import { DEVELOPMENT_RECORDS, isAdopterOwned, isUnder } from '../lib/product.mjs';
 import { configWithout, coreReaders, markdownWithout, removeApp } from '../remove-app.mjs';
@@ -208,6 +209,13 @@ test('a pack is read by the core when code or a test names its folder or quotes 
   assert.deepEqual(coreReaders(root, 'shop'), ['scripts/__tests__/x.test.mjs']);
   // A comment, a fixture and the docs do not make the core depend on a pack.
   assert.deepEqual(coreReaders(root, 'blog'), []);
+});
+
+test('every pack the adoption guide removes can be removed: the core does not read it', () => {
+  const guide = readFileSync(join(REPO_ROOT, 'docs/guides/adopting.md'), 'utf8');
+  const names = new Set([...guide.matchAll(/remove:app -- --name (\S+)/g)].map(([, name]) => name));
+  assert.ok(names.size > 0, 'the guide shows remove:app');
+  for (const name of names) assert.deepEqual(coreReaders(REPO_ROOT, name), [], name);
 });
 
 test('the pack leaves qa-config formatted as the repository formats it, and its table rows', async () => {

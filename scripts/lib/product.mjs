@@ -22,7 +22,6 @@ export const DEVELOPMENT_RECORDS = [
   'SECURITY.md',
   'docs/adr/',
   'docs/backlog.md',
-  'docs/lessons-learned.md',
   'scripts/__tests__/community-files.test.mjs',
 ];
 

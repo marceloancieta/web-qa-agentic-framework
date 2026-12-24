@@ -41,7 +41,7 @@ archive `playwright-report/`, `reports/` and `test-results/`, and stop Juice Sho
   project and port 3000. `disableConcurrentBuilds` keeps the job from overlapping itself; keep other
   jobs that use the same engine from running beside it.
 
-Plugins: Pipeline, Git, Credentials, Credentials Binding, JUnit and Timestamper.
+Plugins: Pipeline, Git, Credentials, JUnit and Timestamper.
 
 ## The job
 

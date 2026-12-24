@@ -5,20 +5,15 @@ The admin dashboard of [Spree Commerce](https://spreecommerce.org) 6, run locall
 digest), with the mail catcher `mailpit` that receives every email Spree sends (ADR 0014). The
 storefront is not part of the pack.
 
-Created by `npm run scaffold:app`. Still to fill in, through the phases:
-
-- [x] `app.json`: the `sidebar` breakpoint (768 px)
-- [ ] `app.json`: `third_party_hosts` to block, extra `secret_keys` and `identity_fields`
-- [x] `fixtures.ts`: staff of limited roles, provisioned through the admin API
 
 ## Features
 
-| Feature | Contract |
-|---|---|
-| `LOGIN` | [admin sign-in](docs/features/login.md) |
-| `ROLES` | [staff roles](docs/features/roles.md) |
-| `PWRESET` | [admin password reset](docs/features/password-reset.md) |
-| `DESIGN` | [design system and reduced motion](docs/features/design.md), against [`design-tokens.json`](design-tokens.json) |
+| Feature | Contract | Registry |
+|---|---|---|
+| `LOGIN` | [admin sign-in](docs/features/login.md) | [sign-in cases](registry/login.md) |
+| `ROLES` | [staff roles](docs/features/roles.md) | [staff role cases](registry/roles.md) |
+| `PWRESET` | [admin password reset](docs/features/password-reset.md) | [password reset cases](registry/password-reset.md) |
+| `DESIGN` | [design system and reduced motion](docs/features/design.md), against [`design-tokens.json`](design-tokens.json) | [design cases](registry/design.md) |
 
 ## Layout
 
@@ -36,6 +31,11 @@ Created by `npm run scaffold:app`. Still to fill in, through the phases:
 | `design-tokens.json` | the design system's tokens the DESIGN cases compare components with (ADR 0015) |
 | `rules/TC-ROLES-07.yaml` | the admin API's answer per role and section |
 | `registry/`, `specs/login/`, `specs/roles/`, `specs/password-reset/`, `specs/design/` | the LOGIN, ROLES, PWRESET and DESIGN cases and their specs |
+| `specs/smoke/` | the smoke of the harness, on every device project (no case ids) |
+| `specs/a11y/` | the accessibility sweep over the app maps (`@a11y-sweep`), against `a11y-known.json` |
+| `specs/security/` | the security headers of the app maps' routes, against `headers-known.json` (ADR 0011) |
+| `specs/visual/`, `visual/`, `visual.css` | the visual cases, their baselines per device project, and what every comparison hides (ADR 0009) |
+| `a11y-known.json`, `headers-known.json`, `zap-known.json` | the known violations, header gaps and ZAP alerts, each with a tracker key and an expiry |
 | `docs/app-map.json`, `docs/app-map.admin.json` | the app maps, anonymous and as the admin |
 | `docs/app-notes.md` | sessions, the store's ids, the sample data, page behaviour |
 

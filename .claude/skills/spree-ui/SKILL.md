@@ -26,6 +26,7 @@ shows authorization in the UI by role, and a session that cannot be shared betwe
 |---|---|---|---|
 | `anonymous` | none | a fresh context | nothing |
 | `admin` | existing, from `SPREE_ADMIN_EMAIL` and `SPREE_ADMIN_PASSWORD`, made by `spree:up` | `POST /api/v3/admin/auth/login`, once per context (single-use sessions) | the `spree_admin_refresh_token` cookie; the access token as the API client's `Authorization` header |
+| `staff`, `orders-reader`, `catalog-editor` | provisioned: a role with its permissions, an invitation and its acceptance through the admin API, removed when the worker ends | like `admin` | the same as `admin`; the invitation email in the mail catcher |
 
 ## Application notes
 
@@ -35,8 +36,9 @@ says what they change for each phase below.
 
 ## Devices
 
-`app.json` declares no breakpoints yet. The login is the same at 1280 px and 412 px; on mobile the
-dashboard's sidebar sits behind "Toggle Sidebar".
+The breakpoints are in `app.json`: below `sidebar` the dashboard's sidebar sits behind "Toggle
+Sidebar", `settings_navigation` is where the settings change their navigation, and below
+`section_heading` a section's heading is smaller. The login is the same at every width.
 
 ## What each phase must know
 

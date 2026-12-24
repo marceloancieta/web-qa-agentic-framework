@@ -27,6 +27,9 @@ Like every existing actor of the pack, these two need their variables in every r
 - `standard` (`fixtures.ts`): the `session-username` cookie the application writes after a login,
   built from the account's user name. It lasts for the browser session, while the application's
   own cookie expires after 10 minutes. Only the login cases type a password.
+- `locked-out`, `performance-glitch`, `visual`, `problem` and `error`: the demo's variant users, each
+  named by a variable of its own in qa-config, signed in the same way when a case asks for one. The
+  lockout case types its user name in the form instead.
 
 ## Layout
 
@@ -35,7 +38,13 @@ Like every existing actor of the pack, these two need their variables in every r
 | `app.json` | the pack manifest; version `live`, since the public site publishes none |
 | `fixtures.ts` | the pack's `test` and the `standard` fixture |
 | `faults.json` | the fault runs: who stands in for `standard`, which cases must fail and which must pass (ADR 0017) |
-| `pages/` | `home-page.ts`, `inventory-page.ts` |
+| `api/` | the session cookie, and the cart in local storage |
+| `builders/` | user names and passwords no account has; the products the cases use |
+| `pages/`, `components/` | the login, the product list, a product, the cart and the home page of the smoke; the header with its menu and cart button |
+| `specs/login/`, `specs/inventory/`, `specs/cart/` | each feature's automated cases |
+| `specs/visual/`, `visual/` | the visual cases and their baselines, one per device project (ADR 0009) |
+| `specs/security/` | the security headers of the app maps' routes, against `headers-known.json` (ADR 0011) |
+| `a11y-known.json`, `headers-known.json` | the known violations and header gaps, each with a tracker key and an expiry |
 | `specs/smoke/` | the home page smoke and the sign-in smoke of the harness (no case ids) |
 | `specs/a11y/` | the accessibility sweep over the app maps |
 | `specs/perf/` | the web vitals (`@web-vitals`) of the login page, a few anonymous visits; only `npm run lanes:web-vitals` selects them (ADR 0012) |

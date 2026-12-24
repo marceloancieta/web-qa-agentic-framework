@@ -26,6 +26,7 @@ up under `performance_glitch_user`, the lockout of `locked_out_user`, and the fa
 |---|---|---|---|
 | `anonymous` | none | a fresh context | nothing |
 | `standard` | existing, from `SAUCEDEMO_STANDARD_USER` and `SAUCEDEMO_PASSWORD` | the `session-username` cookie built by `fixtures.ts`; the form only in the login cases | the cookie; the cart in local storage (`cart-contents`), which Logout keeps |
+| `locked-out`, `performance-glitch`, `visual`, `problem`, `error` | existing, each from its own `SAUCEDEMO_<ROLE>_USER` and the shared password | like `standard`, except `locked-out`, which types its user name in the form | the same as `standard` |
 
 ## Application notes
 
@@ -62,6 +63,7 @@ every other page keeps its elements and order at every width.
 | LOCAL-29 | Logout leaves the cart for the next sign-in on the same browser | TC-CART-12 |
 | LOCAL-30 | the cart button is named "Cart, 1 items" with one product | TC-CART-15 |
 | LOCAL-33 | the documents carry none of the security headers, Strict-Transport-Security included | the headers sweep, through every entry of `apps/saucedemo/headers-known.json` |
+| LOCAL-36 | the Loading placeholders of the lazy-load catalogue have too little contrast | the accessibility sweep (`a11y-known.json`) |
 
 The site is public, so the ZAP lane refuses it whatever the environment says; its headers are read
 only by the headers sweep, which opens pages like any case.
@@ -71,5 +73,6 @@ filed.
 
 ## Accessibility baseline
 
-`a11y-known.json` is empty until the first sweep. The contracts expect findings on missing headings,
-duplicated product names, the placeholder-only fields and the cart button's "1 items".
+`a11y-known.json` holds what the axe sweep of the app maps found, each entry with its key and an
+expiry. axe does not report the missing headings, the duplicated product names or the
+placeholder-only fields: the contracts record those gaps.

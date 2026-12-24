@@ -8,7 +8,7 @@ see; the last section covers what most often stops a first run.
 | Tool | Why |
 |---|---|
 | Node, at the version `engines` in [`package.json`](../package.json) names | the scripts, the linters and Playwright |
-| [Docker](https://docs.docker.com/get-docker/) | Juice Shop runs in a container, and so does the visual lane |
+| [Docker](https://docs.docker.com/get-docker/) | Juice Shop and Spree run in containers, and so does the visual lane |
 | [gitleaks](https://github.com/gitleaks/gitleaks#installing), at the version `GITLEAKS_VERSION` in [the CI workflow](../.github/workflows/ci.yml) names | the secret scan of the commit hook and the gates; without it they fail closed |
 | [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) | the phases, from intake to run |
 

@@ -8,7 +8,7 @@ npm create web-qa@<version> <dir>
 
 The project gets the framework's product: the Claude Code skills, rules, agents and hooks
 (`.claude/`), `AGENTS.md` and `CLAUDE.md`, the templates, the execution core, the scripts and the
-gates, and the two example packs. It does not get the framework's own development records (its
+gates, and the example packs. It does not get the framework's own development records (its
 backlog, changelog and decisions); its documents link to them in the framework's repository instead.
 
 The release is recorded in `.web-qa.json`, so `npm run framework:update -- --to v<x.y.z>` takes a

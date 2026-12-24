@@ -9,7 +9,7 @@ in a session, with a data gate before the run and every result explained after i
 `QA_ENV` (or `app.default_environment` in qa-config) picks an environment. An environment names the
 packs it runs, their base URLs, whether they allow writes, how each one recovers, and the device
 projects ([ADR 0008](../adr/0008-per-pack-configuration.md)). The example configuration has
-`local`, with both packs, and `ci`, with Juice Shop on every device.
+`local`, with the three packs on two devices, and `ci`, with Juice Shop and Spree on six.
 
 To point one pack at another address for a single run, set `QA_<PACK>_BASE_URL`, the pack's name in
 capitals with hyphens as underscores:

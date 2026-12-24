@@ -21,7 +21,7 @@ test_data:
 
 Designed from the contract of 2026-10-25. Every rule is cited. The contract's assumptions A1 (an
 email already registered is refused), A2 (where a registration lands) and A3 (what the form sends)
-are settled by the first run of TC-SIGNUP-07 and TC-SIGNUP-08 in automate.
+held in TC-SIGNUP-07 and TC-SIGNUP-08 (2026-10-26).
 
 ## Cases
 

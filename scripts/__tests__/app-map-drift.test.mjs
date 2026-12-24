@@ -138,13 +138,10 @@ test('the drift reads as aligned lines and as a Markdown section', () => {
 });
 
 test('the packs come from the environment, and one it does not name is refused', () => {
-  const packs = { 'juice-shop': {}, saucedemo: {} };
-  assert.deepEqual(packsToCheck([], packs), ['juice-shop', 'saucedemo']);
-  assert.deepEqual(packsToCheck(['saucedemo', 'saucedemo'], packs), ['saucedemo']);
-  assert.throws(
-    () => packsToCheck(['saucedemo'], { 'juice-shop': {} }),
-    /no entry for saucedemo; configured: juice-shop/,
-  );
+  const packs = { shop: {}, blog: {} };
+  assert.deepEqual(packsToCheck([], packs), ['shop', 'blog']);
+  assert.deepEqual(packsToCheck(['blog', 'blog'], packs), ['blog']);
+  assert.throws(() => packsToCheck(['blog'], { shop: {} }), /no entry for blog; configured: shop/);
 });
 
 test('a walk that reached its page limit says so', () => {

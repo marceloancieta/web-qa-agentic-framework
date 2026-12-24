@@ -20,7 +20,7 @@ test_data:
 # Cart cases
 
 Designed from the contract of 2026-10-31. Every rule is cited. G1 and G3 have cases (TC-CART-15,
-TC-CART-12); G2 and G6 wait for `qa-report-bug`; G4 and G5 stay recorded with no case (owner,
+TC-CART-12); G2 and G6 are recorded in the contract and not filed; G4 and G5 stay recorded with no case (owner,
 2026-10-31).
 
 ## Cases
@@ -53,10 +53,9 @@ TC-CART-12); G2 and G6 wait for `qa-report-bug`; G4 and G5 stay recorded with no
   storage before the page opens (`cart-contents`), through a fixture SD-01c built. The cart lives in
   the case's own context, so nothing is left behind; no case is destructive.
 - **TC-CART-12** states the owner's choice for G3 (contract A1): Logout should empty the cart. It
-  fails today and runs as a known gap once `qa-report-bug` files G3, with that key in the Defect
-  column and `@known-gap` in its tags.
-- **TC-CART-15** checks G1 with one product ("Cart, 1 item"); it fails today and becomes a known
-  gap the same way once G1 is filed. The names with 0 and 2 products pass.
+  fails today and runs as a known gap (LOCAL-29).
+- **TC-CART-15** checks G1 with one product ("Cart, 1 item"); it fails today and runs as a known
+  gap (LOCAL-30). The names with 0 and 2 products pass.
 - **REQ-CART-01's wording.** The contract writes the name as "Cart, <n> items", which is what the
   page does; TC-CART-15 expects the singular with one product, so it cites no rule and stands on G1.
 - **Checkout.** TC-CART-09 stops at the first checkout step; the steps after it wait for a later

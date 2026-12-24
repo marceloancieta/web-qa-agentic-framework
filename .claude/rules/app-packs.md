@@ -31,7 +31,7 @@ that does. ADR 0005 gives the layers, ADR 0008 the configuration.
 
 | Path | Holds |
 |---|---|
-| `app.json` | name and version (part of every case identity), title, `login_path`, `testIdAttribute`, `breakpoints`, `third_party_hosts`, `secret_keys` and `identity_fields` for redaction, `workers`, `visual` settings, `a11y_sweep.ready` (what tells the accessibility sweep a route is ready: its map marks, or its headings alone), `cookies` every context starts with (banners, language; never a session), `app_map` routes, with the routes only a role reaches under `app_map.actors` and the session renewals the walk may send under `app_map.session_writes`; checked by `loadAppPack` (`helpers/app-pack.ts`) whenever Playwright loads its configuration, so every run and `npm run gates` refuse a broken one |
+| `app.json` | name and version (part of every case identity), title, `login_path`, `testIdAttribute`, `breakpoints`, `third_party_hosts`, `secret_keys` and `identity_fields` for redaction, `workers`, `visual` settings, `a11y_sweep.ready` (what tells the accessibility sweep a route is ready: its map marks, or its headings alone) and `a11y_sweep.exclude` (selectors it leaves out), `cookies` every context starts with (banners, language; never a session), `app_map` routes, with the routes only a role reaches under `app_map.actors` and the session renewals the walk may send under `app_map.session_writes`; checked by `loadAppPack` (`helpers/app-pack.ts`) whenever Playwright loads its configuration, so every run and `npm run gates` refuse a broken one |
 | `README.md` | the map of the pack: how to run it, its sessions, its layout, facts about the application |
 | `fixtures.ts` | the pack's `test`: `createTest(provider)` with its way of creating and signing in accounts, plus one fixture per role |
 | `api/` | thin clients over `APIRequestContext` that prepare and verify state |
@@ -42,6 +42,7 @@ that does. ADR 0005 gives the layers, ADR 0008 the configuration.
 | `rules/` | decision tables as YAML |
 | `specs/` | Playwright specs |
 | `visual/` | visual baselines, one folder per device project, rendered only in the pinned container |
+| `visual.css` | optional: parts hidden in every visual comparison because they change between runs (`app.json` `visual.stylePath`) |
 | `a11y-known.json` | known accessibility violations, each with a tracker key and an expiry |
 | `headers-known.json` | known security header gaps (rule, route, cookie for a cookie rule), each with a tracker key and an expiry (`helpers/security-headers.ts`) |
 | `design-tokens.json` | optional: the design system's tokens the pack's design cases compare components with, in the Design Tokens Community Group format (`helpers/design-tokens.ts`, ADR 0015); a unit test refuses a broken one in the gates |
@@ -49,6 +50,7 @@ that does. ADR 0005 gives the layers, ADR 0008 the configuration.
 | `faults.json` | optional: runs against behaviour of the application that is wrong on purpose, each with the actor that stands in, the cases that must fail and the ones that must pass (`scripts/lib/faults.mjs`, ADR 0017); `lint-suite` fault-run checks it and `npm run lanes:faults` runs it |
 | `docs/app-map.json` | the app map (`npm run app:map -- --pack <pack> --write`); tracked, never edited by hand. `docs/app-map.<role>.json` is the same walk signed in as a role (`--actor <role>`) |
 | `docs/features/` | feature contracts written at intake |
+| `docs/sessions/` | the sheets of exploratory sessions, once there is one (`docs/templates/session-sheet.md`) |
 | `docs/app-notes.md` | where the application behaves differently from what its pages suggest, with status; repro steps write `<base_url>` (`lint-docs` host-in-notes) |
 | `registry/` | designed cases (`.claude/rules/registry.md`) |
 

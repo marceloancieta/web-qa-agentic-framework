@@ -54,8 +54,8 @@ the evidence when you say something works: the command and its result.
    - its **title** is the commit title the squash merge will use, in the convention above; the
      `title` check fails until it is;
    - its **description** links the backlog item and says what changed, why, and how it was checked.
-3. Two checks must pass: `required`, which stands for every job of CI (the gates, each shard of the
-   suite, each lane and the report), and `title`. A red check is fixed in the branch with a new
+3. Three checks must pass: `required`, which stands for every job of CI (the gates, each shard of the
+   suite, each lane and the report), `title`, and `CodeQL`, which fails on a new code scanning alert. A red check is fixed in the branch with a new
    commit; it is never skipped, and a test is never disabled to get green.
 4. Bring the branch up to date with `main` when it falls behind, by merging `main` into it.
 5. The pull request is **squash-merged**, so `main` keeps one commit per change and a linear

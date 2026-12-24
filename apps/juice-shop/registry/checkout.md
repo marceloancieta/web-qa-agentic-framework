@@ -98,7 +98,7 @@ title no longer names a mask, approved by the owner.
 - **Data and writes.** Every case that writes uses a customer of its own: the addresses, cards and
   orders it adds stay until the container restarts. Cases that are not about a form arrange through
   `api/`: products (`POST /api/BasketItems/`), addresses (`POST /api/Addresss/`) and cards
-  (`POST /api/Cards/`), clients still to be written (contract A2). Builders make the address and the
+  (`POST /api/Cards/`), contract A2. Builders make the address and the
   card unique per run; the card number is fake. No case is destructive.
 - **Results checked through the API.** -02, -11, -13, -14 and -16 read the address, the card, the
   basket or the order history back through `api/`.
@@ -108,8 +108,8 @@ title no longer names a mask, approved by the owner.
   `a11y-known.json` with those keys and an expiry, so -29 checks everything else.
 - **Loading and error.** -22 holds the real basket answer with `delay` and lets it through, so it is
   not `@mocked`; -23 replaces the address answer with `failWith` and is, and REQ-CHECKOUT-04 is also
-  covered by -02 without a mock. What the page shows on that error is unobserved; the first run
-  records it in the contract.
+  covered by -02 without a mock. On that error the form empties without a message
+  (LOCAL-15).
 - **Devices.** Every case runs on every device project. The tracking page hides the Price column
   below the toolbar breakpoint; -14 checks the columns that every project shows.
 - **The journey.** The purchase from the login form to the order history is TC-JOURNEY-01 in the

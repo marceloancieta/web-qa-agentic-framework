@@ -48,8 +48,8 @@ browse the products.
 - `standard`: the existing account named by qa-config (`SAUCEDEMO_STANDARD_USER`,
   `SAUCEDEMO_PASSWORD`). Only the login cases type its password; every other case starts signed in
   through the `session-username` cookie the `standard` fixture builds (`fixtures.ts`).
-- `locked_out_user`: one of the accepted user names the page lists. It has no actor yet; the
-  lockout case needs its user name from the environment like the standard one (A2).
+- `locked-out`: `locked_out_user`, one of the accepted user names the page lists, named by
+  `SAUCEDEMO_LOCKED_OUT_USER` like the standard one (A2).
 
 ## Elements
 
@@ -127,16 +127,16 @@ given to the same error-reporting service (G4). Cases block those hosts (`third_
 
 ## Gaps and discrepancies
 
-The local tracker has no issue about this application yet; each gap was searched there on
-2026-10-31.
+Each gap was searched in the local tracker on 2026-10-31, when it had no issue about this
+application. The ones filed since carry their key; the others are recorded here and not filed.
 
 | # | Gap | Source | Issue |
 |---|---|---|---|
 | G1 | Neither field has an `autocomplete` value, and the fields have no visible label, only a placeholder that disappears when typing starts. | app map and live look, 2026-10-31 | searched, none |
-| G2 | No visible focus was found on the focused controls (computed `outline-style: none`, no `box-shadow`); the page may mark focus another way, such as a border colour. | live look, 2026-10-31 | searched, none; to confirm (A1) |
+| G2 | No visible focus on the focused controls (computed `outline-style: none`, no `box-shadow`). | live look, 2026-10-31; TC-LOGIN-09 | LOCAL-26 |
 | G3 | The login page has no level-1 heading; "Swag Labs" is plain text outside any landmark. | live look, 2026-10-31 | searched, none |
 | G4 | Every page load sends to `events.backtrace.io`, and a refused login sends the user name typed to it. | live look (hosts) and the application's script, 2026-10-31 | searched, none |
-| G5 | Logout removes only the session cookie: the cart in local storage stays for whoever signs in next on the same browser. The cart contract decides how it is tested. | the application's script, 2026-10-31 | searched, none |
+| G5 | Logout removes only the session cookie: the cart in local storage stays for whoever signs in next on the same browser. The cart contract decides how it is tested. | the application's script, 2026-10-31 | LOCAL-29 |
 | G6 | A signed-in user who opens `/` sees the form again, with no redirect. | app map as `standard`, 2026-10-31 | searched, none |
 | G7 | For `locked_out_user` the page writes the session cookie before it checks the lockout; protected pages still refuse that cookie. | the application's script, 2026-10-31 | searched, none |
 
@@ -152,10 +152,9 @@ The local tracker has no issue about this application yet; each gap was searched
 
 ## Assumptions to confirm
 
-- A1: whether the page shows focus at all (G2). The keyboard case checks it in automate; if focus is
-  not visible, G2 becomes an accessibility finding for `qa-report-bug`.
-- A2: the lockout case reads `locked_out_user` from a new variable,
-  `SAUCEDEMO_LOCKED_OUT_USER`, with an actor of its own in qa-config, so no user name is written in
-  a spec.
-- A3: REQ-LOGIN-01, -03, -04, -05 and -10 come from the application's script, not from the page;
-  automate watches each one in a spec before the case is called done.
+- A1, settled: the page shows no focus on any control (G2, LOCAL-26), so TC-LOGIN-09 runs as a known
+  gap.
+- A2, settled: the lockout case reads `locked_out_user` from `SAUCEDEMO_LOCKED_OUT_USER`, through the
+  actor `locked-out` in qa-config, so no user name is written in a spec.
+- A3, settled: REQ-LOGIN-01, -03, -04, -05 and -10 came from the application's script; the cases of
+  each one now watch it in the page.

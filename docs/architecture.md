@@ -25,10 +25,10 @@ same process and guardrails, applied to the browser:
 | Name | `web-qa-agentic-framework` (web, not native mobile) |
 | npm package | `create-web-qa`, used as `npm create web-qa@<version> <dir>` (FUT-02) |
 | Shared code | The generic parts (adapters, hooks, linters, libraries) live in this repository; a core shared with the sibling API framework is FUT-09 |
-| App packs | v0.1: OWASP Juice Shop (local Docker, the fully worked pack) and SauceDemo (public, read-only). v0.2: Practice Software Testing "Toolshop" (local Docker) |
+| App packs | OWASP Juice Shop (local Docker, the fully worked pack), SauceDemo (public, read-only) and the Spree Commerce admin (local Docker, roles and email); section 6 |
 | v0.1 scope | Complete foundation: five phases, adapters, desktop and mobile projects, accessibility, visual regression in a container, network mocking, state injection |
 | UI pattern | Page Object Model with components, role fixtures and optional flows. Screenplay is documented as a rejected alternative in the architecture ADR |
-| Quality dimensions | Seven UI quality dimensions (section 6b): the core in v0.1, the rest in v0.2. Each feature declares which apply and a linter checks it |
+| Quality dimensions | Seven UI quality dimensions (section 6b). Each feature declares which apply and a linter checks it |
 | Exploratory sessions | A third mode ([ADR 0013](adr/0013-exploration-mode.md)): the `qa-explore` skill runs a chartered, time-boxed session in a browser `npm run explore` guards and records, writing only on a disposable copy, and its sheet feeds intake. The intake template also accepts notes from manual exploration |
 | Runtime | Node and TypeScript only; Playwright Test |
 | License | Apache-2.0, with a NOTICE file ([ADR 0004](adr/0004-apache-2-license.md)) |
@@ -105,15 +105,17 @@ in builders; no import of `apps/` from the core; no `waitForTimeout`; no XPath.
 web-qa-agentic-framework/
   .claude/  rules/ skills/ agents/ hooks/ settings.json
   apps/<pack>/
-    app.json                 name, version, title, testIdAttribute, breakpoints,
-                             third_party_hosts, secret_keys, identity_fields, workers
+    app.json                 the pack manifest; its keys are in the app-packs rule
     README.md
     docs/  app-notes.md  features/<feature>.md  app-map.json (tracked, generated)
+           sessions/<date>-<slug>.md
     registry/<feature>.md
     rules/*.yaml             decision tables
     pages/  components/  flows/  api/  builders/  mocks/
     specs/
     visual/                  baselines per project, generated only in the container
+    visual.css               optional: volatile parts hidden in every visual comparison
+    design-tokens.json       optional: the design system's tokens the design cases compare with
     a11y-known.json          known violations with a tracker key and an expiry
     headers-known.json       known security header gaps, the same way
     zap-known.json           accepted ZAP alerts with a tracker key, an expiry and a reason
@@ -122,8 +124,9 @@ web-qa-agentic-framework/
   helpers/  fixtures/        core
   scripts/  lib/ tm/ tracker/ lint-*.mjs app-map.mjs scaffold-app.mjs ...
   docker/                    pinned Playwright image, compose files for the local packs
+  packages/create-web-qa/    the npm package that starts a project
   docs/  adr/ guides/ templates/ tracker/ architecture.md backlog.md onboarding.md
-         test-management.md
+         repository-settings.md test-management.md
   schemas/qa-config.schema.json
   qa-config.example.json  playwright.config.ts  audit-known.json
 ```
@@ -274,9 +277,9 @@ web-qa-agentic-framework/
 
 | Pack | Environment | Login / sign-up | State injection | Demonstrates |
 |---|---|---|---|---|
-| `juice-shop` (v0.1) | local Docker, image pinned by digest, `allow_writes: true`, `recovery` restarts it | yes / yes | REST API | all five phases, actors and roles, accessibility baseline on real data, mocking, destructive lane |
-| `saucedemo` (v0.1) | public, `allow_writes: false` | yes, with variant users / no | cookie and `localStorage` | read-only pack, visual (`visual_user`), anti-flake (`performance_glitch_user`), `locked_out_user`, the fault lane (`problem_user`, `error_user`; [ADR 0017](adr/0017-fault-lane.md)) |
-| `toolshop` (v0.2) | local Docker | yes / yes, admin and customer roles | REST API | authorization in the UI by role, `data-test` attributes, a third data model |
+| `juice-shop` | local Docker, image pinned by digest, `allow_writes: true`, `recovery` restarts it | yes / yes | REST API | all five phases, actors and roles, accessibility baseline on real data, mocking, destructive lane |
+| `saucedemo` | public, `allow_writes: false` | yes, with variant users / no | cookie and `localStorage` | read-only pack, visual (`visual_user`), anti-flake (`performance_glitch_user`), `locked_out_user`, the fault lane (`problem_user`, `error_user`; [ADR 0017](adr/0017-fault-lane.md)) |
+| `spree` | local Docker, images pinned by digest, `allow_writes: true`, with a mail catcher | yes / no, staff are invited through the admin API | admin API, single-use sessions | authorization in the UI by role, password reset by email ([ADR 0014](adr/0014-codes-and-mail-from-test-channels.md)), design tokens and reduced motion ([ADR 0015](adr/0015-design-tokens-and-reduced-motion.md)) |
 
 Demo credentials, public or not, come from `.env`: each actor in qa-config names its variables
 (`username_env`, `password_env`), a missing one fails by name before the run, and the values never
@@ -291,7 +294,7 @@ single tag taxonomy (`scripts/lib/tags.mjs`): `@responsive`, `@perf`, `@security
 `@navigation`, `@a11y`, `@content`. `@visual` (the visual lane) and `@i18n` (the locale projects)
 say how a case runs rather than which dimension it covers.
 
-| Dimension | v0.1 | v0.2 |
+| Dimension | Since v0.1 | Added later |
 |---|---|---|
 | **Responsiveness** | tablet and landscape projects; a "no horizontal scroll" check per breakpoint (`scrollWidth ≤ clientWidth`); visual per project | — |
 | **Perceived performance** | loading indicators: a mock adds `delay(ms)` and the case checks the spinner appears and goes away; no flash of empty content | web vitals (LCP, CLS, INP) in Chromium with per-pack budgets in qa-config; a Lighthouse lane; `prefers-reduced-motion` emulated, and what still moves under it read with `helpers/motion.ts` ([ADR 0015](adr/0015-design-tokens-and-reduced-motion.md); animation smoothness cannot be measured reliably) |
@@ -301,9 +304,9 @@ say how a case runs rather than which dimension it covers.
 | **Accessibility** | axe (colour contrast included) with a baseline; a keyboard helper (tab order by accessible name, visible focus, no focus traps); **ARIA snapshots** (`toMatchAriaSnapshot`) as a regression of what a screen reader announces | — |
 | **Content handling** | builders with boundary and very long texts (injected through the API or mocks) plus an overflow check and visual | i18n: locale projects, one per entry of an environment's `locales` in qa-config (`<pack>-<device>-<locale>`, the device with that `locale` and `timezoneId`, running only the `@i18n` cases; `scripts/lib/locales.mjs`); pseudo-localization (+40 % text between markers, served over the application's own messages, with what no message produced listed by `helpers/pseudo-locale.ts`); right-to-left read from the rendered page (`helpers/direction.ts`: the document's direction, mirrored rows, the inline-start edge); Juice Shop has a language switch |
 
-**Also in v0.1:** controlled time with `page.clock` (session timeout, countdowns, dates) and file
+**Also available:** controlled time with `page.clock` (session timeout, countdowns, dates) and file
 upload and download. **Rejected in an ADR:** self-healing locators, because they hide defects.
-**v0.2 or later:** TOTP two-factor login (Juice Shop has it; the test generates the code), a mail
+**Added after v0.1:** TOTP two-factor login (Juice Shop has it; the test generates the code), a mail
 catcher pattern (Mailpit, [ADR 0014](adr/0014-codes-and-mail-from-test-channels.md)) for applications that verify by email, and the `qa-explore` skill
 (chartered exploratory sessions whose findings feed intake, in a mode of their own,
 [ADR 0013](adr/0013-exploration-mode.md)).
@@ -334,8 +337,8 @@ catcher pattern (Mailpit, [ADR 0014](adr/0014-codes-and-mail-from-test-channels.
   or pass by coincidence, layers, title against body) with evaluation fixtures;
   `behaviour-investigator` (requirement against observed UI, read-only).
 - **Hooks:** `secret-guard` refuses and masks credentials, `git-policy` applies the commit rules of
-  qa-config, `browser-guard` holds an agent's browser tools to the limits of design, and
-  `session-probe` checks each
+  qa-config, `browser-guard` holds an agent's browser tools to the limits of design,
+  `explore-guard` holds an agent to an open exploratory session, and `session-probe` checks each
   pack's URL and its login page.
 
 ## 8. Shared with the API framework

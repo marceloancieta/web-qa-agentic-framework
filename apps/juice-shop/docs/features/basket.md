@@ -19,15 +19,15 @@ check out what I chose.
 |---|---|---|
 | REQ-BASKET-01 | A signed-in customer's basket page is titled "Your Basket (<EMAIL>)" with the customer's email, and shows the basket the session names. | live look as `customer`, 2026-10-25: `GET /rest/basket/<bid>` with the id from session storage |
 | REQ-BASKET-02 | An empty basket shows no product rows, "Total Price: 0¤", a disabled Checkout and "You will gain 0 Bonus Points from this order!". | live look as `customer`, 2026-10-25 |
-| REQ-BASKET-03 | Adding a product from the search page puts it in the basket with quantity 1 and says "Placed <product> into basket."; adding it again raises the quantity and says "Added another <product> to basket.". | the application's texts `BASKET_ADD_PRODUCT`, `BASKET_ADD_SAME_PRODUCT`; the behaviour unobserved (a write) |
-| REQ-BASKET-04 | The total price is the sum of each row's price times its quantity. | the labels on the page; unobserved with products |
+| REQ-BASKET-03 | Adding a product from the search page puts it in the basket with quantity 1 and says "Placed <product> into basket."; adding it again raises the quantity and says "Added another <product> to basket.". | the application's texts `BASKET_ADD_PRODUCT`, `BASKET_ADD_SAME_PRODUCT`; TC-BASKET-03 and -04 |
+| REQ-BASKET-04 | The total price is the sum of each row's price times its quantity. | the labels on the page; TC-BASKET-05 |
 | REQ-BASKET-05 | A product's quantity cannot pass its limit: "You can order only up to <quantity> items of this product."; an exhausted product says "We are out of stock! Sorry for the inconvenience.". | the application's texts; the limits come from `GET /api/Quantitys/` |
 | REQ-BASKET-06 | The toolbar's basket button shows how many items the basket holds. | live look: `button "Show the shopping cart"` reads 0 for an empty basket |
-| REQ-BASKET-07 | Removing the last product returns the basket to the empty state of REQ-BASKET-02. | unobserved (a write) |
-| REQ-BASKET-08 | Checkout is enabled once the basket holds a product. | the disabled button on an empty basket; with products, unobserved |
+| REQ-BASKET-07 | Removing the last product returns the basket to the empty state of REQ-BASKET-02. | TC-BASKET-09 |
+| REQ-BASKET-08 | Checkout is enabled once the basket holds a product. | the disabled button on an empty basket; with products, TC-BASKET-10 |
 | REQ-BASKET-09 | A customer sees only their own basket: another customer's basket id is refused, by the API and on the page. | security checklist; the application breaks it (G2, LOCAL-1) |
 | REQ-BASKET-10 | Without a session, `/#/basket` shows no basket and sends the visitor to the login. | the owner's decision, 2026-10-25; the application breaks it (G1, LOCAL-3) |
-| REQ-BASKET-11 | The basket survives a reload and Back, and the basket button leads to it from any page. | live look as `customer`: the basket comes from the server by the id in session storage, which a reload keeps; reload and Back unobserved with products |
+| REQ-BASKET-11 | The basket survives a reload and Back, and the basket button leads to it from any page. | live look as `customer`: the basket comes from the server by the id in session storage, which a reload keeps; with products, TC-BASKET-13 and -14 |
 
 ## Acceptance criteria
 
@@ -45,7 +45,7 @@ check out what I chose.
 
 - `customer`: signed in through the API (the `customer` fixture), with the basket id in session
   storage. A case that needs products puts them in through the UI (the case about adding) or
-  through `api/` (every other case; a basket client is still to be written in automate).
+  through `api/` (every other case, with `api/basket-api.ts`).
 - `anonymous`: a fresh context.
 
 ## Elements
@@ -71,7 +71,7 @@ the limit, the limit, one more.
 |---|---|---|
 | empty | REQ-BASKET-02 | a customer created for the run |
 | with products | a row per product and the total ("Total Price: 1.99¤" for one Apple Juice) | add through the UI, or through `api/` (`POST /api/BasketItems/`) |
-| at a product's limit | unobserved | add up to `/api/Quantitys/`'s limit |
+| at a product's limit | the message of REQ-BASKET-05, and the quantity stays at the limit (TC-BASKET-06) | add up to `/api/Quantitys/`'s limit |
 | loading | the empty state of REQ-BASKET-02 ("Total Price: 0¤", 0 bonus points) until `/rest/basket/<bid>` answers, with no loading indicator (TC-BASKET-17, 2026-10-26; LOCAL-13) | `delay` on that call, which holds the real answer (no `@mocked`), to see whether the empty state flashes first |
 | error | an ordinary empty basket, with no message (TC-BASKET-18, 2026-10-26; LOCAL-17) | `failWith` on `/rest/basket/<bid>` (`@mocked`) |
 | anonymous | today "Your Basket (anonymous)", empty, no redirect (LOCAL-3); expected: the login | no session |
@@ -92,8 +92,7 @@ the side navigation. The basket page itself showed the same elements at 1280 and
 
 `GET /rest/basket/<bid>` (the basket), `GET /rest/user/whoami` (the title), `GET /api/Quantitys/`
 (the limits). Adding writes `POST /api/BasketItems/` with the product, the basket id and the
-quantity (answered `200`); changing and removing go through the same collection (to confirm in
-automate).
+quantity (answered `200`); changing goes through the same collection, and removing is expected to (A1).
 
 ## Quality dimensions
 
@@ -136,8 +135,7 @@ automate).
 
 - A1: changing a quantity and removing a product go through `/api/BasketItems/` like adding does.
   Half held (TC-BASKET-06, 2026-10-26): an increase reads the item (`GET /api/BasketItems/<id>`),
-  saves it (`PUT`) and reloads the basket; the call a removal makes is still unrecorded.
-  The first spec run records the calls here.
+  saves it (`PUT`) and reloads the basket; the call a removal makes is not recorded.
 
 Settled at the intake gate (2026-10-25): REQ-BASKET-09 was tried with two accounts and fails
 (LOCAL-1); without a session the basket must not open (LOCAL-3). Both cases run as known gaps.

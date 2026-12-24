@@ -40,14 +40,17 @@ banners and fix the language. Accounts are not removed; the [application notes](
 
 | Folder | Holds |
 |---|---|
-| `api/` | `AccountApi` (sign-up, login, the signed-in account), `BasketApi`, `CatalogueApi` (products, and the most stocked ones a run can order), `CheckoutApi` (addresses, cards, delivery methods, orders, tracking) |
-| `builders/` | accounts with a unique email and a random password; addresses and fake cards (numbers starting 9000) |
-| `pages/` | the login, registration, search and basket pages and each checkout step, from the address to the order history |
-| `components/` | `AccountMenu`: one API for the toolbar menu (from 960 px wide, `breakpoints.toolbar`) and the side navigation below it; `Toolbar`: the search box and the basket button |
-| `flows/` | `shopping.ts`: sign in and register through the forms, search and add, and each checkout step, shared by the journeys and the feature specs |
-| `mocks/` | `checkout-mocks.ts`: a failed address save, a slow basket or order answer |
+| `api/` | `AccountApi` (sign-up, login, the signed-in account), `BasketApi`, `CatalogueApi` (products, and the most stocked ones a run can order), `CheckoutApi` (addresses, cards, delivery methods, orders, tracking), `LanguageApi` (the languages the shop offers), `TwoFactorApi` (status, setup, and the sign-in with a code) |
+| `builders/` | accounts with a unique email and a random password; addresses and fake cards (numbers starting 9000); search terms with no match, with markup or very long; two-factor codes that are wrong |
+| `pages/` | the login, registration, search, basket and about pages, the two-factor setup and code pages, and each checkout step, from the address to the order history |
+| `components/` | `AccountMenu`: one API for the toolbar menu (from 960 px wide, `breakpoints.toolbar`) and the side navigation below it; `Toolbar`: the search box and the basket button; `LanguageMenu`: the menu of languages and the cookie that keeps the choice |
+| `flows/` | `shopping.ts`: sign in and register through the forms, search and add, and each checkout step, shared by the journeys and the feature specs; `two-factor.ts`: a customer with two-factor authentication on, and the password step of its sign-in |
+| `mocks/` | `account-mocks.ts`: a failed or slow login, security questions that do not load; `shop-mocks.ts`: a failed, slow or empty catalogue, a failed basket; `checkout-mocks.ts`: a failed address save, a slow basket or order answer; `language-mocks.ts`: pseudo-localized messages |
+| `rules/` | the decision tables of the login, sign-up and two-factor setup forms |
 | `specs/smoke/` | the harness smoke: a customer starts signed in through the API, and the API client shares its session, on every device project |
-| `specs/login/`, `specs/signup/`, `specs/basket/`, `specs/search/` | each feature's automated cases |
+| `specs/login/`, `specs/signup/`, `specs/basket/`, `specs/search/`, `specs/two-factor/`, `specs/i18n/` | each feature's automated cases |
+| `specs/security/` | the security headers of the app maps' routes, against `headers-known.json` (ADR 0011) |
+| `a11y-known.json`, `headers-known.json`, `zap-known.json` | the known violations, header gaps and ZAP alerts, each with a tracker key and an expiry |
 | `specs/journeys/`, `specs/checkout/` | the journeys (`@e2e`) and the checkout cases |
 | `specs/a11y/` | the accessibility sweep (`@a11y-sweep`): every route of the app maps, as each map's role, against `a11y-known.json`; only `QA_A11Y_SWEEP=1` selects it (`helpers/a11y-sweep.ts`) |
 | `specs/perf/` | the web vitals (`@web-vitals`) of the product list and the login page, against the environment's budget; only `npm run lanes:web-vitals` selects them (ADR 0012) |

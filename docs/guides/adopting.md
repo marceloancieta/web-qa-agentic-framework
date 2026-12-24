@@ -33,8 +33,10 @@ The framework builds the package with `npm run create:pack` (`scripts/create-pac
 
 ## 2. Choose the packs
 
-The copy starts with the two example packs. Juice Shop is the worked example: the core's own tests
-read it, so it stays. SauceDemo can go:
+The copy starts with three example packs. Juice Shop is the worked example: the core's own tests
+read it, so it stays. Spree stays too, since the script that starts it and the tests of the CI read
+it; a team that does not want to run it takes its entry out of the environments of qa-config.
+SauceDemo can go:
 
 ```sh
 npm run remove:app -- --name saucedemo           # prints what it would remove and change
@@ -56,7 +58,8 @@ Add the team's own applications with `npm run scaffold:app`
    of qa-config. A pack of the team's own needs its URL in the `ci` environment and its accounts as
    repository secrets, read through the variables its actors name (never written in a file).
 3. Apply the repository settings the CI relies on ([repository settings](../repository-settings.md)):
-   the `required` and `title` checks on `main`, squash merges and a linear history.
+   the required checks on `main` (without `CodeQL` in a private repository), squash merges and a
+   linear history.
 4. Push a branch, open a pull request and wait for `required` to pass.
 
 ## 4. Take a later release

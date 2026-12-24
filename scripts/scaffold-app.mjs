@@ -252,6 +252,14 @@ Created by \`npm run scaffold:app\`. Fill in what the skeleton does not know yet
 \`\`\`sh
 npx playwright test --project='${plan.name}-*'
 \`\`\`
+
+## Layout
+
+| Path | Holds |
+|---|---|
+| \`specs/smoke/\` | the smoke of the harness (no case ids) |
+| \`specs/a11y/\` | the accessibility sweep over the app maps |
+| \`specs/security/\` | the security headers sweep |
 `;
 
 const appNotes = (plan) => `# ${plan.title}: application notes
