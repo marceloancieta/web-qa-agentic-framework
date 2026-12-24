@@ -1,0 +1,60 @@
+# A model's summary of the failures of the latest run on main (FUT-18, ADR 0016): once a week the
+# reports of that run are fetched, sorted by the rules of `npm run triage`, and summarized. Advice
+# only. scripts/__tests__/ci-files.test.mjs holds this file to the limits of the ADR:
+#
+# - It runs only on the schedule, which GitHub starts on the default branch: never for a pull request,
+#   whose author could change what runs beside the key.
+# - Nothing waits for it, and its failure fails no run.
+# - It only reads, and the key is in the environment of the one step that writes the summary.
+#
+# Without the secret QA_SUMMARY_API_KEY the summary says it is off and sends nothing.
+name: triage-summary
+
+on:
+  schedule:
+    - cron: '0 8 * * 1' # Mondays 08:00 UTC
+
+permissions: {}
+
+concurrency:
+  group: triage-summary
+  cancel-in-progress: true
+
+jobs:
+  summary:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read # the reports of the latest run on main
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run ci:latest-reports
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: npm run triage -- --out reports/latest-main --report reports/latest-main/reports/playwright.json --report reports/latest-main/reports/lanes/a11y.json --report reports/latest-main/reports/lanes/a11y-spree.json --report reports/latest-main/reports/lanes/visual.json --report reports/latest-main/reports/lanes/visual-spree.json --report reports/latest-main/reports/lanes/destructive.json --report reports/latest-main/reports/lanes/web-vitals.json
+      - run: npm run triage:summary -- --triage reports/latest-main/triage.json
+        env:
+          QA_SUMMARY_PROVIDER: anthropic
+          QA_SUMMARY_MODEL: claude-haiku-5-5
+          QA_SUMMARY_API_KEY: ${{ secrets.QA_SUMMARY_API_KEY }}
+      # The summary and the requests that left the machine, and nothing else.
+      - if: ${{ always() && !env.ACT }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: triage-summary
+          path: |
+            reports/latest-main/triage-summary.md
+            reports/latest-main/triage-summary.json
+            reports/latest-main/triage-summary-requests.json
+          if-no-files-found: ignore
+          retention-days: 30

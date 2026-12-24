@@ -50,7 +50,9 @@ a change to the repository. Nor is the weekly reading of the cited keys
 ([`cited-status.yml`](../.github/workflows/cited-status.yml)), for the same reason: an issue can
 close without one. With a `jira` tracker it needs the repository secrets `JIRA_USER` and
 `JIRA_TOKEN`; a tracker kept in the repository, or a `github` one on this repository, needs no
-secret.
+secret. Nor is the weekly model summary of the triage
+([`triage-summary.yml`](../.github/workflows/triage-summary.yml)), which is advice only; it is off
+until the repository has the secret `QA_SUMMARY_API_KEY`.
 
 ## Security
 
@@ -79,7 +81,10 @@ secret.
   [`.github/pr-review-rubric.md`](../.github/pr-review-rubric.md)). Without it the review is skipped
   and nothing else changes; it is never a required check. A pull request from a fork gets no secrets,
   so it is skipped too. The model is `claude-opus-5-5` unless the job sets `QA_REVIEW_MODEL`.
-  Nothing else in the workflows needs a secret.
+- `QA_SUMMARY_API_KEY`, optional: the key of the weekly triage summary, above. Each summary is
+  billed to its organization.
+- `JIRA_USER` and `JIRA_TOKEN`, only with a `jira` tracker, above. Nothing else in the workflows
+  needs a secret.
 
 ## Publishing
 

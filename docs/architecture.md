@@ -241,7 +241,10 @@ web-qa-agentic-framework/
   flake lane and the Lighthouse lane ([ADR 0012](adr/0012-performance-lanes.md)) run weekly and on demand, outside the pipeline of
   each change, and so do the app map drift check
   ([`app-map-drift.yml`](../.github/workflows/app-map-drift.yml)) and the cited keys of a tracker
-  reached over the network ([`cited-status.yml`](../.github/workflows/cited-status.yml)). The fault
+  reached over the network ([`cited-status.yml`](../.github/workflows/cited-status.yml)), and, only
+  weekly, the optional model summary of the latest run's failures
+  ([`triage-summary.yml`](../.github/workflows/triage-summary.yml),
+  [ADR 0016](adr/0016-optional-triage-summary.md)). The fault
   lane ([ADR 0017](adr/0017-fault-lane.md)) runs by hand, in no CI job. `act`
   runs the GitHub jobs on a local machine before a workflow change is pushed
   ([the workflows on your machine](guides/running-tests.md#the-workflows-on-your-machine)).

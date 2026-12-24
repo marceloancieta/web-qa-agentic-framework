@@ -155,6 +155,11 @@ Set `QA_SUMMARY_PROVIDER=anthropic` and `QA_SUMMARY_API_KEY` in `.env`; the head
 budget. Each request is billed to the key's organization. When the summary is off, refused by its own
 scan or unreachable, the command says why, exits 0 and the triage stands.
 
+In GitHub Actions, [`triage-summary.yml`](../../.github/workflows/triage-summary.yml) does the same
+every Monday over the latest finished run on `main`, and keeps the summary and its requests as the
+`triage-summary` artifact. It needs the repository secret `QA_SUMMARY_API_KEY`; without it, the
+summary is off and nothing is sent.
+
 ### Web vitals against an earlier run
 
 The budgets fail a slow page. The quality gate can also compare the medians with an earlier run and
@@ -253,7 +258,7 @@ What `act` does not reproduce:
 | `codeql.yml` | needs GitHub code scanning to receive the results |
 | the cache of the `apt` packages | the step is skipped, so `npm run ci:browsers` fetches them all |
 | the job's environment | `act` passes the local env file to every job, and its values win over the workflow's `env`: a `QA_ENV` there picks another environment, and its admin variables keep `ci:spree` from generating its own. Try a job as CI runs it with `--env-file` naming an empty file |
-| `schedule` triggers | the flake lane runs with `act workflow_dispatch -j flake`, the drift check with `act workflow_dispatch -W .github/workflows/app-map-drift.yml`, the cited keys with `act workflow_dispatch -W .github/workflows/cited-status.yml` |
+| `schedule` triggers | the flake lane runs with `act workflow_dispatch -j flake`, the drift check with `act workflow_dispatch -W .github/workflows/app-map-drift.yml`, the cited keys with `act workflow_dispatch -W .github/workflows/cited-status.yml`; `triage-summary.yml` has no other trigger: run its commands on the host |
 
 The jobs share the one Juice Shop of the host, while on GitHub each job starts its own: the
 destructive lane restarts it, and the next job sees a fresh one. A failure seen only under `act`

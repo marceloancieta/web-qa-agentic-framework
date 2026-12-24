@@ -58,4 +58,12 @@ person.**
   the title, or doing without the summary.
 - The default model, Claude Opus 5.6, needs an API organization that keeps data for 30 days. One
   with zero data retention names another model in `QA_SUMMARY_MODEL`.
-- The summary runs on a machine and on demand. Running it in CI needs the checks of FUT-18 first.
+- Amended 2026-12-23 (FUT-18): the summary also runs in GitHub Actions, once a week over the latest
+  run on `main`, in a workflow of its own
+  ([`triage-summary.yml`](../../.github/workflows/triage-summary.yml)). It never runs for a pull
+  request, whose author could change what runs beside the key; no job waits for it, its failure
+  fails no run, it only reads, and the key is in the environment of one step.
+  `scripts/__tests__/ci-files.test.mjs` checks each limit. The weekly run of `ci.yml` could not hold
+  it: that run has no suite, so it has no failures to summarize.
+- Jenkins does not run it: a build cannot read another build's reports without a plugin, and in the
+  build of a change the model would run beside code nobody has reviewed.
