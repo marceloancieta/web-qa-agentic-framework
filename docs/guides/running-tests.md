@@ -106,9 +106,17 @@ order of entries, how many times an element repeats (it follows the data), the e
 called and its links. The full list, with the reasons, is at the top of
 [`scripts/lib/app-map-drift.mjs`](../../scripts/lib/app-map-drift.mjs).
 
+For a pack that drifted, `summary.md` also lists what relies on each change: the locators and
+addresses in its pages, components and specs that name it, the tests that reach them and their
+registry rows. It is read from the code and never changes the result of the check. A name or a route
+only a run knows is listed as one that could match, not guessed, and text, test id and CSS locators
+are not covered; how a match is made and what is left out is at the top of
+[`scripts/lib/drift-reliance.mjs`](../../scripts/lib/drift-reliance.mjs).
+
 The tracked maps are never written: each live map goes to `reports/app-map-drift/<pack>.json`, with
-`summary.md` beside it. A pack that does not answer is named with what to check, and the others are
-still compared. [`app-map-drift.yml`](../../.github/workflows/app-map-drift.yml) runs it every
+`summary.md` beside it and, after a drift, that list as data in `<pack>.reliance.json`. A pack that
+does not answer is named with what to check, and the others are still compared.
+[`app-map-drift.yml`](../../.github/workflows/app-map-drift.yml) runs it every
 Monday and on demand in the `ci` environment, writes the summary to the run's page and keeps the live
 maps as an artifact; it is not a check of any change. A drift that is expected is taken into the map
 in a design phase (`npm run app:map -- --pack <pack> --write`), then into the contracts and specs it
