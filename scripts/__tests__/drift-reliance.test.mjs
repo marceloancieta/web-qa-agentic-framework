@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { relianceSection } from '../app-map-drift.mjs';
@@ -170,7 +170,8 @@ test('a list that cannot be made says so, and a pack without drift gets none', a
     // The list of an earlier run goes, whether this one has no drift or fails.
     assert.equal(await sectionFor(tracked), '');
     assert.equal(existsSync(file), false);
-    writeFileSync(file, '[]');
+    await sectionFor(withoutBasketButton);
+    assert.equal(JSON.parse(readFileSync(file, 'utf8')).length, 1);
     const failed = await sectionFor(withoutBasketButton, { root: join(out, 'missing') });
     assert.match(failed, /could not be listed: .*ENOENT/);
     assert.equal(existsSync(file), false);
