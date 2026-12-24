@@ -14,6 +14,13 @@ npx playwright test --project='saucedemo-*'
 The `standard` actor needs `SAUCEDEMO_STANDARD_USER` and `SAUCEDEMO_PASSWORD` in the environment
 or the local `.env`; `.env.example` says where their values come from.
 
+`npm run lanes:faults -- --pack saucedemo` runs the cases of `faults.json` as `problem_user` and
+`error_user`, whose application is broken on purpose, and passes only when exactly the declared cases
+fail. The lists come from the application's script; a live run on both devices confirmed them (2026-12-23).
+
+Like every existing actor of the pack, these two need their variables in every run:
+`SAUCEDEMO_PROBLEM_USER` and `SAUCEDEMO_ERROR_USER`.
+
 ## Sessions
 
 - `anonymous`: a fresh context, no cookie.
@@ -27,6 +34,7 @@ or the local `.env`; `.env.example` says where their values come from.
 |---|---|
 | `app.json` | the pack manifest; version `live`, since the public site publishes none |
 | `fixtures.ts` | the pack's `test` and the `standard` fixture |
+| `faults.json` | the fault runs: who stands in for `standard`, which cases must fail and which must pass (ADR 0017) |
 | `pages/` | `home-page.ts`, `inventory-page.ts` |
 | `specs/smoke/` | the home page smoke and the sign-in smoke of the harness (no case ids) |
 | `specs/a11y/` | the accessibility sweep over the app maps |

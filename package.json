@@ -32,6 +32,7 @@
     "lanes:zap": "node scripts/zap-lane.mjs",
     "lanes:web-vitals": "node scripts/lanes.mjs web-vitals",
     "lanes:lighthouse": "node scripts/lighthouse-lane.mjs",
+    "lanes:faults": "node scripts/fault-lane.mjs",
     "test:smoke": "playwright test --grep @smoke",
     "scaffold:app": "node scripts/scaffold-app.mjs",
     "app:map": "node scripts/app-map.mjs",

@@ -64,5 +64,7 @@ G3, G4 and G5 have none and wait for `qa-report-bug`.
 - **Devices.** Every case runs on every device project. The list has two columns on desktop and one
   on a phone; no case asserts a column count, which the visual baselines of each device record.
 - **Out of the contract.** "Add to cart" and the cart badge are the cart registry's;
-  `problem_user`, `error_user`, `/inventory-long.html` and the `dynamic-catalog-*` pages have no
-  cases (contract, Out of scope).
+  `/inventory-long.html` and the `dynamic-catalog-*` pages have no cases (contract, Out of scope).
+- **Fault lane.** `problem_user` and `error_user` have no cases of their own: `faults.json` names the
+  cases here that must fail for them. No case notices that `problem_user` sees the same image on
+  every product: TC-INVENTORY-02 checks that images load, not which one each product shows.

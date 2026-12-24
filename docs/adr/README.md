@@ -21,4 +21,5 @@ decision changes through a new ADR that supersedes the old one; accepted ADRs ar
 | [0014](0014-codes-and-mail-from-test-channels.md) | One-time codes and mail come only from channels the test controls | Accepted |
 | [0015](0015-design-tokens-and-reduced-motion.md) | Design tokens and reduced motion are checked against the browser's own rendering | Accepted |
 | [0016](0016-optional-triage-summary.md) | A model may summarize the triage, off by default and as advice only | Accepted |
+| [0017](0017-fault-lane.md) | A lane runs the suite against known faults and expects exact failures | Accepted |
 | [0018](0018-web-vitals-against-the-previous-run.md) | Web vitals are also compared with the previous run on main, and only for review | Accepted |

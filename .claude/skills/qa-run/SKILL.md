@@ -33,11 +33,15 @@ description: >-
    - `npm run lanes:web-vitals`: the `@web-vitals` tests on one worker, medians of LCP, CLS and INP
      against the environment's budget; `npm run lanes:lighthouse`: Lighthouse scores of the routes
      qa-config lists, reported in `reports/lighthouse/` only (ADR 0012).
+   - `npm run lanes:faults`: the cases a pack's `faults.json` declares, signed in as an account whose
+     application is wrong on purpose (`--pack`, `--run` and `--project` narrow it). Its failures are
+     expected: sum it up from the lane's own summary, and leave it out of `tm:report`, the triage and
+     the quality gate (ADR 0017).
 
    Every run also sweeps the security headers of each pack's documents (`specs/security/`,
    `@security`) against its `headers-known.json`; a new gap fails like a new violation.
 
-   The lanes other than the visual and Lighthouse ones are `scripts/lanes.mjs`; a lane with no case says so and
+   The mocked, known-gap, destructive, flake, a11y and web vitals lanes are `scripts/lanes.mjs`; a lane with no case says so and
    runs nothing. If `--list` shows no test, say so and stop; never widen the selection on your own. `@visual`, `@destructive`, `@quarantine`,
    `@a11y-sweep` and `@web-vitals` tests are excluded from the device projects, and `@desktop-only`,
    `@mobile-only` and `@not-webkit` cases from the projects they do not apply to (`projectTagFilter`

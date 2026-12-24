@@ -46,6 +46,7 @@ that does. ADR 0005 gives the layers, ADR 0008 the configuration.
 | `headers-known.json` | known security header gaps (rule, route, cookie for a cookie rule), each with a tracker key and an expiry (`helpers/security-headers.ts`) |
 | `design-tokens.json` | optional: the design system's tokens the pack's design cases compare components with, in the Design Tokens Community Group format (`helpers/design-tokens.ts`, ADR 0015); a unit test refuses a broken one in the gates |
 | `zap-known.json` | accepted ZAP alerts of a local pack (plugin id, name), each with a tracker key, an expiry and a reason (`scripts/zap-lane.mjs`); the pack also needs a disposable `<pack>-scan` service in `docker/compose.yml` for the lane to scan |
+| `faults.json` | optional: runs against behaviour of the application that is wrong on purpose, each with the actor that stands in, the cases that must fail and the ones that must pass (`scripts/lib/faults.mjs`, ADR 0017); `lint-suite` fault-run checks it and `npm run lanes:faults` runs it |
 | `docs/app-map.json` | the app map (`npm run app:map -- --pack <pack> --write`); tracked, never edited by hand. `docs/app-map.<role>.json` is the same walk signed in as a role (`--actor <role>`) |
 | `docs/features/` | feature contracts written at intake |
 | `docs/app-notes.md` | where the application behaves differently from what its pages suggest, with status; repro steps write `<base_url>` (`lint-docs` host-in-notes) |

@@ -1,0 +1,32 @@
+{
+  "runs": [
+    {
+      "name": "sound",
+      "why": "Everything it names exists, so nothing is reported.",
+      "stand_in": { "customer": "slow-customer" },
+      "fails": { "TC-LOGIN-02": "the message says which part was wrong" },
+      "passes": ["TC-LOGIN-01", "TC-LOGIN-05"]
+    },
+    {
+      "name": "ghost-actor",
+      "why": "An actor no environment gives the pack.",
+      "stand_in": { "customer": "ghost" }, "fails": { "TC-LOGIN-02": "expect-finding: fault-run" },
+      "passes": ["TC-LOGIN-01"]
+    },
+    {
+      "name": "no-test",
+      "why": "A case the registry does have, but no spec automates.",
+      "stand_in": { "customer": "slow-customer" },
+      "fails": {
+        "TC-LOGIN-02": "the message says which part was wrong",
+        "TC-LOGIN-03": "expect-finding: fault-run"
+      },
+      "passes": ["TC-LOGIN-01"]
+    },
+    {
+      "name": "no-control", "why": "No case must pass. expect-finding: fault-run",
+      "stand_in": { "customer": "slow-customer" },
+      "fails": { "TC-LOGIN-02": "the message says which part was wrong" }
+    }
+  ]
+}

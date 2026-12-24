@@ -23,7 +23,8 @@
  * The report defaults to $QA_JSON_REPORT, then reports/playwright.json, which every suite run
  * writes. Several `--report`s are read as one run: in CI, the sharded matrix merged by
  * `npm run ci:merge` and the reports of the lanes, all with one QA_RUN_ID. A report is refused when
- * it is not of the latest run (`staleReasons`). `--previous` is the web vitals lane's report of an
+ * it is not of the latest run (`staleReasons`), and when it is a fault run's, whose failures are
+ * expected (`faultRunReasons`, ADR 0017). `--previous` is the web vitals lane's report of an
  * earlier run, or what `npm run ci:previous-vitals` wrote; one that is missing, unreadable or of an
  * older format means no comparison, with the reason, and changes no verdict. `--mutation` alone
  * judges only the mutation score, with no run report: mutation testing runs on demand, apart from
@@ -170,6 +171,17 @@ export function staleReasons(reports, { expectedRunId, newestResultStart } = {})
       `a run started at ${new Date(newestResultStart).toISOString()}, after the report's run ended at ${new Date(lastEnd).toISOString()}: pass that run's report`,
     );
   return reasons;
+}
+
+/**
+ * Why reports are not of the product at all: a fault run (scripts/fault-lane.mjs) signs in accounts
+ * that are wrong on purpose, and playwright.config.ts records them in its report.
+ */
+export function faultRunReasons(reports) {
+  return reports
+    .map((report) => report.config?.metadata?.standIns)
+    .filter(Boolean)
+    .map((standIns) => `it is of a fault run (${standIns}), whose failures are expected`);
 }
 
 /** The start of the newest result of a pack's spec in the Allure results, or null. */
@@ -350,14 +362,17 @@ function main() {
     process.exit(1);
   }
   const reports = reportFiles.map((file) => JSON.parse(readFileSync(file, 'utf8')));
-  const stale = staleReasons(reports, {
-    expectedRunId: process.env.QA_RUN_ID,
-    newestResultStart: newestPackResultStart(
-      resolve(values.results ?? join(root, 'allure-results')),
-    ),
-  });
-  if (stale.length) {
-    for (const reason of stale) console.error(`quality-gate: report refused: ${reason}`);
+  const refused = [
+    ...faultRunReasons(reports),
+    ...staleReasons(reports, {
+      expectedRunId: process.env.QA_RUN_ID,
+      newestResultStart: newestPackResultStart(
+        resolve(values.results ?? join(root, 'allure-results')),
+      ),
+    }),
+  ];
+  if (refused.length) {
+    for (const reason of refused) console.error(`quality-gate: report refused: ${reason}`);
     process.exit(1);
   }
   // Attachments are recorded with absolute paths, so the reports' suites can be read as one.

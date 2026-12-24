@@ -9,6 +9,7 @@ import { generatedPassword, uniqueSuffix, type ActorProvider } from '../../helpe
 import type { AppPack } from '../../helpers/app-pack';
 import type { QaRuntime } from '../../helpers/config';
 import { startFakeApp, type FakeApp } from '../../helpers/__tests__/fake-app';
+import { FAULT_LANE_ENV } from '../../scripts/lib/tags.mjs';
 import { createTest, expect } from '../index';
 
 const ADMIN_USER = 'FAKE_APP_ADMIN_USER';
@@ -178,6 +179,26 @@ test('an existing account, anonymous, and one session per role and worker', asyn
   expect(
     existsSync(join(authDir, 'unit', 'fake-app', `admin-${test.info().workerIndex}.json`)),
   ).toBe(true);
+});
+
+test('in a fault run another account stands in for the role, under its own name', async ({
+  actor,
+  authDir,
+}) => {
+  const folder = join(authDir, 'unit', 'fake-app');
+  process.env[FAULT_LANE_ENV] = 'customer=admin';
+  try {
+    const customer = await actor('customer');
+    await customer.page.goto('/');
+    await expect(customer.page.getByText('Signed in as admin')).toBeVisible();
+    expect(customer.account?.username).toBe('admin');
+    expect(existsSync(join(folder, `admin-${test.info().workerIndex}.json`))).toBe(true);
+    expect((await actor('anonymous')).account).toBeNull();
+  } finally {
+    delete process.env[FAULT_LANE_ENV];
+  }
+  // The role's own session is untouched: without the lane it is the role again.
+  expect((await actor('customer')).account?.username).toMatch(/^customer-/);
 });
 
 test('every context is prepared, and actors get their session storage', async ({

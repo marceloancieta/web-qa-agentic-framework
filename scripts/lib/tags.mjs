@@ -72,6 +72,12 @@ export const A11Y_SWEEP_LANE_ENV = 'QA_A11Y_SWEEP';
 /** Set to `1` by the web vitals lane only: the run selects the `@web-vitals` tests. */
 export const WEB_VITALS_LANE_ENV = 'QA_WEB_VITALS';
 
+/**
+ * Set by the fault lane only, to the stand-ins of its run (`standard=broken`, scripts/lib/faults.mjs):
+ * a spec that asks for the first actor gets the second. It selects no tag; the lane names its cases.
+ */
+export const FAULT_LANE_ENV = 'QA_FAULT_STAND_INS';
+
 // A tag in Playwright's grep text (title path plus tags), not the start of a longer word.
 const anyTag = (tags) => new RegExp(`(?:${tags.join('|')})(?![\\w-])`);
 // Every one of the tags, in any order: one lookahead per tag.

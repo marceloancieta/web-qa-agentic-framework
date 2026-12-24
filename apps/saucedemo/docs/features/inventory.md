@@ -133,8 +133,8 @@ The local tracker has no issue about this application yet; each gap was searched
 ## Out of scope
 
 - "Add to cart", "Remove" and the cart badge: the cart contract owns them.
-- `problem_user` and `error_user`: they show wrong images and broken buttons on purpose; no backlog
-  row asks for them in v0.1.
+- `problem_user` and `error_user`: their list and product pages are broken on purpose. No rule
+  describes them; the fault lane runs these cases as them to prove that they notice (`faults.json`).
 - `visual_user`: the visual lane uses it to prove that a visual difference fails (SD-01c); it is a
   check of the lane, not a rule of the list.
 - `/inventory-long.html` and the `dynamic-catalog-*` pages, which "Dynamic Catalog" in the menu
