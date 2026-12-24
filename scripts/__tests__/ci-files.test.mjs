@@ -493,6 +493,7 @@ test('the triage summary workflow keeps to the limits of a job that calls a mode
   assert.equal(summary.length, 1);
   assert.deepEqual(summary[0].env, {
     QA_SUMMARY_PROVIDER: 'anthropic',
+    QA_SUMMARY_MODEL: 'claude-haiku-5-5',
     [SUMMARY_KEY]: `\${{ secrets.${SUMMARY_KEY} }}`,
   });
   assert.equal(steps.filter((step) => String(step.uses).includes('upload-artifact')).length, 1);

@@ -45,6 +45,7 @@ jobs:
       - run: npm run triage:summary -- --triage reports/latest-main/triage.json
         env:
           QA_SUMMARY_PROVIDER: anthropic
+          QA_SUMMARY_MODEL: claude-haiku-5-5
           QA_SUMMARY_API_KEY: ${{ secrets.QA_SUMMARY_API_KEY }}
       # The summary and the requests that left the machine, and nothing else.
       - if: ${{ always() && !env.ACT }}
