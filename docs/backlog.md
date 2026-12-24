@@ -47,13 +47,10 @@ Released as `v0.3.0` on 2026-11-30. Every item of v0.3.0 is done; each is in **D
 
 ## v0.4.0
 
-A run explained without a model: a failure triage by rules, measured on reports with known answers,
-and an optional advisory summary on top of it. Beside it, more layer checks, a lane that proves the
-suite detects the defects it claims to, and web vitals compared from one run to the next.
-
-| Id | Item | Origin | Status |
-|---|---|---|---|
-| DOC-07 | Second documentation review before the release, read after DOC-06 merged and including the feature contracts and registries in full. Corrected: the home of the device list, the lanes `qa-run` and the architecture name, the hooks added since ADR 0003, the amendments ADRs carry, the optional tracker and test-management variables of `.env.example`, the invitation email of Spree, and known gaps two Juice Shop documents left out. `lint-docs` gains `table-cells`: a table row with more or fewer cells than its header. | plan | in-progress |
+Released as `v0.4.0` on 2026-12-24: a run explained without a model by a failure triage by rules,
+measured on reports with known answers, with an optional advisory summary on top of it; more layer
+checks; a lane that proves the suite detects the defects it claims to; and web vitals compared from
+one run to the next. Every item of v0.4.0 is done; each is in **Done**.
 
 ## Later
 
@@ -177,3 +174,4 @@ Items no release holds yet; one moves into a release when its preconditions hold
 | FUT-18 | Checks on a CI job that calls a model. Precondition: the summary of CORE-21 runs in CI; while it runs only on a machine and on demand, this item is not needed. The job runs only on the schedule of `main`, never on a pull request; no job waits for it and its failure never fails the run; its permissions are read-only; the model key is in the environment of the one step that writes the summary, never of the job or the workflow; its artifact holds the summary and the requests that left the machine. The suites, the gates and the quality gate run without the summary's dependency, and a test proves they give the same result with it missing or with the provider down. Each point is checked over the workflow files in `scripts/__tests__/ci-files.test.mjs`, and the Jenkins pipeline follows the same limits. | `7950ae8` |
 | FUT-19 | List what relies on an app map drift. `npm run app:drift` stays the only judge of what drifted, and its exit code never changes. For each change, a deterministic list of what relies on it: the page objects, components and specs whose locators name the changed route, role, accessible name or form constraint, and the registry rows of those specs. The explanation by a model is FUT-20. | `dede73a` |
 | DOC-06 | Exhaustive documentation review, the last item before the release. Every tracked document is read against the code and the configuration it describes: the root README, the README of each pack, of the hooks, of the ADRs and of `create-web-qa`, the architecture, the guides, the onboarding, the templates, the ADRs, the rules, the skills and the agents. It looks for what is obsolete, for changes of this release that reached the code and not the documents, for facts stated twice that no longer agree, for commands, variables and paths that no longer exist, and for features no document names. The findings are shown first, each with its file and its evidence; then they are fixed, and a kind of finding a script can detect becomes a check. | `45c20e2` |
+| DOC-07 | Second documentation review before the release, read after DOC-06 merged and including the feature contracts and registries in full. Corrected: the home of the device list, the lanes `qa-run` and the architecture name, the hooks added since ADR 0003, the amendments ADRs carry, the optional tracker and test-management variables of `.env.example`, the invitation email of Spree, and known gaps two Juice Shop documents left out. `lint-docs` gains `table-cells`: a table row with more or fewer cells than its header. | `aa95047` |

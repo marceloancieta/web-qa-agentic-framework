@@ -5,6 +5,31 @@ All notable changes to this project are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and each section is generated from the
 commit history by `scripts/changelog.mjs`.
 
+## [0.4.0] - 2026-12-24
+
+### Features
+
+- **ci:** the model summary runs weekly, inside checked limits (#92) (FUT-18) `7950ae8`
+- **core:** npm run triage classifies a run's failures by rules (#85) (PROC-06) `4d19b6a`
+- **core:** measure the triage on a report with known answers (#86) (GATE-17) `6dc628a`
+- **core:** an optional model summary of the triage (#88) (CORE-21) `ee0a6df`
+- **core:** web vitals are compared with the previous run on main (#90) (GATE-19) `a0a8da6`
+- **core:** a lane that proves the suite detects its faults (#91) (GATE-18) `5581b1e`
+- **core:** a drift lists what relies on each change (#93) (FUT-19) `dede73a`
+- **lint:** lint-layers holds fixtures, builders and mocks to their layer (#84) (GATE-16) `415ba4d`
+
+### Other
+
+- **build(deps-dev):** Bump the npm-minor-and-patch group across 1 directory with 12 updates (#89) `a5f656e`
+- **build(deps):** take the fixed releases of the advisories audit:deps reports (#80) (CI-14) `b0b5e96`
+- **ci(deps):** Bump the actions-minor-and-patch group across 1 directory with 3 updates (#82) `1c58d6b`
+- **ci(jenkins):** report the run to allure-report, not Allure TestOps (#83) (CI-15) `86429f6`
+- **docs:** the documents match the code, and checks keep the packs' in step (#94) (DOC-06) `45c20e2`
+- **docs:** a second review corrects the documents, and tables are checked (#95) (DOC-07) `aa95047`
+- **docs(backlog):** is done, proven by the staged release of v0.3.0 (#74) (CI-09) `d28f14e`
+- **docs(backlog):** plan v0.4.0 (#79) (CI-14) `4a83682`
+- **docs(backlog):** are done (#87) (CI-15, GATE-16, PROC-06, GATE-17) `7713eab`
+
 ## [0.3.0] - 2026-11-30
 
 ### Features
