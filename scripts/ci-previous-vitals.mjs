@@ -97,15 +97,20 @@ export function findPrevious({ repository, runNumber }, io) {
   };
 }
 
-/** The search over the machine: `gh` for GitHub, and the report copied to `out`. */
-export function machineIo({ repository, out, run = spawnSync, now = Date.now }) {
-  const deadline = now() + SEARCH_MS;
-  const gh = (args) => {
+/** `gh` as a function of its arguments: its output, or an error that says what it answered. */
+export function ghClient({
+  run = spawnSync,
+  now = Date.now,
+  searchMs = SEARCH_MS,
+  callMs = CALL_MS,
+} = {}) {
+  const deadline = now() + searchMs;
+  return (args) => {
     const left = deadline - now();
-    if (left <= 0) throw new Error(`the search took more than ${SEARCH_MS / 1000} s`);
+    if (left <= 0) throw new Error(`the search took more than ${searchMs / 1000} s`);
     const result = run('gh', args, {
       encoding: 'utf8',
-      timeout: Math.min(CALL_MS, left),
+      timeout: Math.min(callMs, left),
       maxBuffer: 64 * 1024 * 1024,
     });
     if (exitCodeOf(result) !== 0) {
@@ -114,6 +119,11 @@ export function machineIo({ repository, out, run = spawnSync, now = Date.now }) 
     }
     return result.stdout;
   };
+}
+
+/** The search over the machine: `gh` for GitHub, and the report copied to `out`. */
+export function machineIo({ repository, out, run = spawnSync, now = Date.now }) {
+  const gh = ghClient({ run, now });
   return {
     log: (line) => console.log(`ci-previous-vitals: ${line}`),
     api: (path) => JSON.parse(gh(['api', path])),

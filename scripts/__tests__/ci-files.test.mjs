@@ -448,6 +448,112 @@ test('the app map drift workflow reads only, on a schedule, in an environment qa
   }
 });
 
+// A model in CI (FUT-18, ADR 0016). A workflow that runs the triage summary, or names its key, keeps
+// to these limits; each one is a finding when it is broken.
+const SUMMARY_KEY = 'QA_SUMMARY_API_KEY';
+const SUMMARY_RUN = /^npm run triage:summary(?:\s|$)/;
+const SUMMARY_FILES = /^reports\/latest-main\/triage-summary(?:-requests)?\.(?:md|json)$/;
+
+/** What a workflow that calls the summary's model breaks, one line per problem. */
+export function summaryProblems(flow) {
+  const problems = [];
+  const names = (node) => JSON.stringify(node ?? {}).includes(SUMMARY_KEY);
+  if (JSON.stringify(Object.keys(flow.on ?? {})) !== '["schedule"]')
+    problems.push('it runs on more than the schedule');
+  if (JSON.stringify(flow.permissions) !== '{}') problems.push('the workflow has permissions');
+  if (names(flow.env)) problems.push('the key is in the environment of the workflow');
+  for (const [id, job] of Object.entries(flow.jobs ?? {})) {
+    const say = (text) => problems.push(`${id}: ${text}`);
+    const steps = job.steps ?? [];
+    if (job.if !== "github.ref == 'refs/heads/main'") say('it runs on more than main');
+    if (job['continue-on-error'] !== true) say('its failure fails the run');
+    if (job.needs !== undefined) say('a job waits for another');
+    const scopes = Object.entries(job.permissions ?? { all: 'write' });
+    if (scopes.some(([, access]) => access !== 'read')) say('a permission is not read-only');
+    if (names({ ...job, steps: [] })) say('the key is outside a step');
+    for (const step of steps) {
+      if (names(step) && !SUMMARY_RUN.test(step.run ?? '')) say('another step holds the key');
+      if (/^actions\/upload-artifact@/.test(step.uses ?? '')) {
+        const paths = String(step.with?.path ?? '').split('\n');
+        if (!paths.filter(Boolean).every((path) => SUMMARY_FILES.test(path.trim())))
+          say('the artifact holds more than the summary and its requests');
+      }
+    }
+  }
+  return problems;
+}
+
+const summaryFlow = () => parse(readFileSync(join(WORKFLOWS, 'triage-summary.yml'), 'utf8'));
+
+test('the triage summary workflow keeps to the limits of a job that calls a model', () => {
+  const flow = summaryFlow();
+  assert.deepEqual(summaryProblems(flow), []);
+  const steps = Object.values(flow.jobs).flatMap((job) => job.steps);
+  const summary = steps.filter((step) => SUMMARY_RUN.test(step.run ?? ''));
+  assert.equal(summary.length, 1);
+  assert.deepEqual(summary[0].env, {
+    QA_SUMMARY_PROVIDER: 'anthropic',
+    [SUMMARY_KEY]: `\${{ secrets.${SUMMARY_KEY} }}`,
+  });
+  assert.equal(steps.filter((step) => String(step.uses).includes('upload-artifact')).length, 1);
+});
+
+test('each broken limit of the summary workflow is a finding', () => {
+  const findings = (change) => {
+    const flow = summaryFlow();
+    change(flow, flow.jobs.summary);
+    return summaryProblems(flow);
+  };
+  const key = { [SUMMARY_KEY]: 'x' };
+  const upload = (job) => job.steps.find((step) => String(step.uses).includes('upload-artifact'));
+  for (const [change, expected] of [
+    [(flow) => (flow.on.pull_request = null), /more than the schedule/],
+    [(flow) => (flow.on.workflow_dispatch = null), /more than the schedule/],
+    [(flow) => delete flow.permissions, /the workflow has permissions/],
+    [(flow) => (flow.env = key), /environment of the workflow/],
+    [(flow, job) => delete job.if, /more than main/],
+    [(flow, job) => delete job['continue-on-error'], /fails the run/],
+    [(flow, job) => (job.needs = ['other']), /waits/],
+    [(flow, job) => (job.permissions.issues = 'write'), /not read-only/],
+    [(flow, job) => delete job.permissions, /not read-only/],
+    [(flow, job) => (job.env = key), /outside a step/],
+    [(flow, job) => (job.steps[2].env = key), /another step holds the key/],
+    [(flow, job) => (upload(job).with.path = 'reports/'), /artifact holds more/],
+  ]) {
+    const found = findings(change);
+    assert.equal(found.length, 1, `${expected}: ${found}`);
+    assert.match(found[0], expected);
+  }
+  // Look-alike: another variable in another step is not the key.
+  assert.deepEqual(
+    findings((flow, job) => (job.steps[2].env = { QA_SUMMARY_MODEL: 'x' })),
+    [],
+  );
+});
+
+test('no other workflow and no Jenkins build runs the summary or names its key', () => {
+  const others = workflowFiles().filter((name) => name !== 'triage-summary.yml');
+  assert.ok(others.includes('ci.yml'));
+  for (const text of [
+    ...others.map((name) => readFileSync(join(WORKFLOWS, name), 'utf8')),
+    jenkinsfile,
+  ]) {
+    assert.doesNotMatch(text, /triage:summary|QA_SUMMARY_/);
+  }
+});
+
+test('the summary workflow triages every report the quality gate of the run read', () => {
+  const reportsOf = (command) => [...command.matchAll(/--report (\S+)/g)].map(([, file]) => file);
+  const gate = workflowCommands().find((line) => line.startsWith('npm run quality:gate'));
+  const triage = summaryFlow()
+    .jobs.summary.steps.map((step) => step.run ?? '')
+    .find((run) => run.startsWith('npm run triage '));
+  assert.deepEqual(
+    reportsOf(triage),
+    reportsOf(gate).map((file) => `reports/latest-main/${file}`),
+  );
+});
+
 // Cited keys over the network (FUT-17): the gates cannot reach such a tracker, so a scheduled job
 // does. It only reads, has a time limit, takes the variables the adapters read by default, and no
 // check of a change waits for it.

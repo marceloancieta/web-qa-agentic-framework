@@ -1,9 +1,11 @@
 // CORE-21: the optional model summary, against a fake client. No test sends a request.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import {
   allowedFields,
   batches,
@@ -338,6 +340,58 @@ test('one entry point: no adapter is exported, and no gate or result reads the s
   }
   // The SDK is a dynamic import, so everything else runs with it missing.
   assert.doesNotMatch(read('lib/summary-provider.mjs'), /^import .*@anthropic-ai/m);
+});
+
+/** A module that makes the SDK missing for the process that imports it first. */
+const WITHOUT_SDK = `import { registerHooks } from 'node:module';
+registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier.startsWith('@anthropic-ai/')) throw new Error('the SDK is missing');
+    return next(specifier, context);
+  },
+});
+`;
+
+// FUT-18: what decides a run never needs the summary. The one process here that has the summary on
+// has no SDK, so nothing is sent.
+test('the triage and the quality gate say the same with the SDK missing and the provider down', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'summary-missing-'));
+  const hook = join(dir, 'without-sdk.mjs');
+  writeFileSync(hook, WITHOUT_SDK);
+  const run = (script, args, { sdk = true, env = {} } = {}) => {
+    const file = join(import.meta.dirname, '..', script);
+    const load = sdk ? [] : ['--import', pathToFileURL(hook).href];
+    const { status, stdout, stderr } = spawnSync(process.execPath, [...load, file, ...args], {
+      encoding: 'utf8',
+      env: { ...process.env, ...env },
+    });
+    return { status, stdout, stderr };
+  };
+  const report = join(CORPUS, 'report.json');
+  const triageFile = join(dir, 'triage.json');
+  const gateFile = join(dir, 'gate.md');
+  const judge = (options) => ({
+    triage: run('triage.mjs', ['--report', report, '--out', dir], options),
+    gate: run('quality-gate.mjs', ['--report', report, '--summary', gateFile], options),
+    files: [triageFile, gateFile].map((file) => readFileSync(file, 'utf8')),
+  });
+  const before = judge();
+  assert.equal(before.triage.status, 0, before.triage.stderr);
+  assert.match(before.files[1], /FAIL/);
+  assert.deepEqual(judge({ sdk: false }), before);
+
+  const summary = run('triage-summary.mjs', ['--triage', triageFile], { sdk: false, env: ON });
+  assert.equal(summary.status, 0, summary.stderr);
+  assert.match(summary.stdout, /no summary: the SDK is missing/);
+  assert.deepEqual(judge({ sdk: false }), before);
+
+  const { client } = fakeClient(() => {
+    throw new Error('overloaded');
+  });
+  const down = await runSummary({ file: triageFile, env: ON, client });
+  assert.equal(down.code, 0);
+  assert.match(down.line, /no summary: overloaded/);
+  assert.deepEqual(judge(), before);
 });
 
 test('the corpus measures the summary by category, without the titles that give the answer away', async () => {

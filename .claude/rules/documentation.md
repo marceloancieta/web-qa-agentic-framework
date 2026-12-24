@@ -46,6 +46,7 @@ Each fact has one owner. Other files link to it or name it; they never restate i
 | Performance budgets: web vitals per device project, Lighthouse minimum scores and routes | qa-config `app.environments.<env>.packs.<pack>.performance`; why and how in ADR 0012 |
 | How much worse than an earlier run a web vital may get before a REVIEW | qa-config `quality_gate.web_vitals`, applied by `scripts/lib/web-vitals-comparison.mjs`; the decision and its calibration in ADR 0018 |
 | Which run on `main` the web vitals are compared with | `scripts/ci-previous-vitals.mjs` (`npm run ci:previous-vitals`) |
+| Which run the weekly model summary reads, and the limits of a job that calls its model | `scripts/ci-latest-reports.mjs` (`npm run ci:latest-reports`); `summaryProblems` in `scripts/__tests__/ci-files.test.mjs` |
 | The device projects and the default set | `helpers/device-projects.json` (typed by `helpers/devices.ts`, read by `scripts/lib/devices.mjs`); each environment's `projects` in qa-config |
 | The locale projects: what an entry needs and how a project is named | `scripts/lib/locales.mjs`; each environment's `locales` in qa-config |
 | What is built and what is next | `docs/backlog.md` |
