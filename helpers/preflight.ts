@@ -3,6 +3,7 @@
 import type { ActorConfig, QaRuntime } from './config';
 import { redactUnlessVariableName } from '../scripts/lib/env-names.mjs';
 import { productionWriteProblem } from '../scripts/lib/production.mjs';
+import { leftoverSettings, leftoverText, SETTINGS_DIR } from '../scripts/lib/setting-holds.mjs';
 
 /**
  * Why the pack may not write in a production environment, with where qa-config says so, or null
@@ -21,6 +22,22 @@ export function productionRefusal(
     ? null
     : `${qa.source} app.environments.${qa.environment}.packs.${qa.pack}: ${problem}. No case of ` +
         `pack "${qa.pack}" runs.`;
+}
+
+/**
+ * The message for the settings an earlier run changed and nobody put back (CORE-28), or null. Another
+ * run that is changing them now is no problem of this one until both want the same account.
+ */
+export function leftoverSettingsMessage(
+  qa: Pick<QaRuntime, 'pack' | 'environment'>,
+  dir = SETTINGS_DIR,
+): string | null {
+  const left = leftoverSettings(dir, qa);
+  if (left.length === 0) return null;
+  return (
+    `An earlier run of pack "${qa.pack}" in "${qa.environment}" left ${left.length} setting(s) changed:\n` +
+    left.map((record) => `  ${leftoverText(record)}`).join('\n')
+  );
 }
 
 /**

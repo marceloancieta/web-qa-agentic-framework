@@ -21,7 +21,8 @@ const production: Record<string, Partial<NestedOptions>> = {
 
 export default defineConfig<object, NestedOptions>({
   projects: [
-    { name: 'shared', testIgnore: 'production.spec.ts' },
+    { name: 'reads', testMatch: 'write-guard.spec.ts' },
+    { name: 'settings', testMatch: 'settings*.spec.ts', use: { allowWrites: 'declared' } },
     ...Object.entries(production).map(([tag, use]) => ({
       name: tag,
       testMatch: 'production.spec.ts',

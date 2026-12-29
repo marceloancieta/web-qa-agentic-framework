@@ -39,6 +39,7 @@ export const test = createTest(provider).extend<object, NestedOptions>({
   allowWrites: [false, { scope: 'worker', option: true }],
   exception: [undefined, { scope: 'worker', option: true }],
   authDir: [mkdtempSync(join(tmpdir(), 'nested-auth-')), { scope: 'worker' }],
+  settingsDir: [process.env.NESTED_SETTINGS ?? '', { scope: 'worker' }],
   baseURL: `${url}/`,
   qa: [
     async ({ allowWrites, exception }, use) => {

@@ -244,6 +244,13 @@ web-qa-agentic-framework/
 - A production environment takes only `"declared"`, under an exception with its reason, who allowed it
   and its expiry (`scripts/lib/production.mjs`); `config:check`, the preflight and the fixtures refuse
   the rest, and the report names the exception a run used.
+- A case that has to change a setting of an account other people use keeps it with the `settings`
+  fixture (`helpers/shared-settings.ts`): the whole value is saved before the change, and put back and
+  read again after the test, whether it passed, failed or timed out. The pack says how the setting is
+  read and restored. A setting that could not be put back fails the case and stays on record.
+- One process at a time changes settings of an account, and the next run's preflight names a setting
+  an earlier run left changed (`scripts/lib/setting-holds.mjs`). Both work across the checkouts of
+  one machine, not between machines.
 
 ## 5. CI that does not depend on a vendor, and the browser matrix
 

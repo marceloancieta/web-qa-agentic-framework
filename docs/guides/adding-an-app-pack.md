@@ -96,6 +96,44 @@ The two lists are in `apps/<pack>/app.json`, each write with its reason:
   Playwright's `request.newContext`: `lint-layers` (unguarded-context) reports a context the guard
   would not cover.
 
+### Settings of a shared account
+
+A case that changes a setting of an account other people or cases use leaves it as it was. The pack
+describes the setting once, over its `api/` client:
+
+```ts
+export const theme: SharedSetting<Theme> = {
+  name: 'theme',
+  read: ({ api }) => new SettingsClient(api).theme(), // the whole value, not only what cases change
+  restore: ({ api }, saved) => new SettingsClient(api).saveTheme(saved), // may run more than once
+};
+```
+
+and the case keeps it before the change:
+
+```ts
+const saved = await settings.keep(theme, { role: 'editor' });
+```
+
+- The value goes back when the test ends, after a failure and after a timeout too, in a session of
+  its own and in time the test did not use up. It is read again and compared; a restore that does not
+  hold is tried three times. If it still differs, the case fails with the setting and the
+  fields, never their values.
+- `restore` gets a `page` as well, for a setting only the UI can change. Its writes follow the
+  environment's rules: with `"declared"`, the write that restores is on the list like the one that
+  changes.
+- **One case at a time per account.** A second case, worker or run on the same machine is refused
+  with who holds the account, and changes nothing. Run those cases with `--workers=1`, keep them in one
+  file, or give each an account of its own.
+- **A run that was killed is not forgotten.** The setting is on record before it changes, under
+  `.web-qa-agentic-framework/settings/` in your home folder, without its value or the account's name.
+  The next preflight names it. Put the setting back by hand, then delete the file the message names.
+- **Another machine sees none of this.** Two people, or two CI runners, can still change one account at
+  once, and a runner that is thrown away takes its record along. Give CI an account of its own and
+  let one job at a time use it.
+- A case that signs the account out or changes its password cannot keep a setting of it: the restore
+  uses the worker's session.
+
 ### Production
 
 An environment is production when its name starts with `prod`, or when it carries
