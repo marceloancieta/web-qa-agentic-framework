@@ -83,9 +83,10 @@ Sidebar", `settings_navigation` is where the settings change their navigation, a
 | `LOCAL-67` | password reset: the link in the email omits `/dashboard` and answers 404, like `LOCAL-49` (S2) | TC-PWRESET-05 |
 | `LOCAL-68` | reset password page: no heading, and the title does not name the page (S3) | TC-PWRESET-21 |
 | `LOCAL-69` | reset password page: a dead link shows the form and is refused only on submit (S4) | TC-PWRESET-24 |
+| `LOCAL-79` | sidebar: the user menu button is named differently from its text (S3) | the accessibility sweep (`a11y-known.json`) |
 
 ## Accessibility baseline
 
-`a11y-known.json` holds what the axe sweep of the app maps found when it first ran (SP-01): one
+`a11y-known.json` holds what the axe sweep of the app maps found when it first ran (SP-01) and when a rule was added to it: one
 entry per rule and target, each with the key above, the route it applies to (`*` for every route)
 and an expiry. The sweep fails on a violation the file does not list.

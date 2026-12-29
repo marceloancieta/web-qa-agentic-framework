@@ -81,7 +81,7 @@ cases that check them run as known gaps. The registries' Defect column says whic
 | LOCAL-7 (S2) | an order is placed without an address, a delivery method or a payment (REQ-CHECKOUT-11) |
 | LOCAL-8 (S2) | anyone with an order id reads the order without a session (REQ-CHECKOUT-15) |
 | LOCAL-9 (S2) | the checkout's radios have no accessible name |
-| LOCAL-10 (S2) | the checkout's step buttons are named differently from their text |
+| LOCAL-10 (S2) | the checkout's step buttons and Add New Address are named differently from their text |
 | LOCAL-11 (S3) | the order summary and history have no heading for their content |
 | LOCAL-12 (S4) | an address without a State shows an empty slot |
 | LOCAL-13 (S3) | the summary and completion page show 0.00 amounts before their answers |
@@ -120,6 +120,10 @@ cases that check them run as known gaps. The registries' Defect column says whic
 | LOCAL-72 (S3) | the paginator's texts stay English in every language |
 | LOCAL-73 (S2) | accessible names stay English in every language |
 | LOCAL-74 (S3) | prices ignore the chosen language's number format |
+| LOCAL-75 (S2) | the toolbar's home, basket and language buttons are named differently from their text |
+| LOCAL-76 (S2) | every product card has the same accessible name, without the product |
+| LOCAL-77 (S2) | the submit buttons of the forms are named differently from their text |
+| LOCAL-78 (S3) | the deluxe membership button and the terms link of About Us are named differently from their text |
 
 ## Accessibility baseline
 

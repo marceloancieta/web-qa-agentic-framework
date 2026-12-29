@@ -1,5 +1,5 @@
 {
-  "next": 75,
+  "next": 80,
   "issues": {
     "LOCAL-1": {
       "title": "Basket: a customer can read another customer's basket by its id",
@@ -111,7 +111,9 @@
       ],
       "status": "open",
       "category": "open",
-      "comments": []
+      "comments": [
+        "**One more button of the checkout has the same defect.** On `/#/address/select`, the button that shows \"Add New Address\" has the accessible name \"Add a new address\". The visible text is not part of the name, so a speech-input user who says \"click Add New Address\" does not reach it (WCAG 2.1 SC 2.5.3, level A). Element: `.btn-new-address`.\n\nThe accessibility sweep of 2026-12-29 (rule `label-content-name-mismatch`, desktop-chromium and mobile-chrome) reports it together with the four step buttons of this issue: `.btn-next` on `/#/address/select`, `.nextButton` on `/#/delivery-method` and `/#/payment/shop`, and `#checkoutButton` on `/#/order-summary`.\n"
+      ]
     },
     "LOCAL-11": {
       "title": "Checkout: the order summary and the order history have no heading for their content",
@@ -852,6 +854,61 @@
         "ui",
         "severity:S3",
         "i18n"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-75": {
+      "title": "Toolbar: the home, basket and language buttons are named differently from their text",
+      "body": "**What happens.** Three buttons of the toolbar, on every page, have an accessible name that does not contain the text they show:\n\n| Element | Shows | Accessible name |\n|---|---|---|\n| `.nav-home-button` | OWASP Juice Shop | Back to homepage |\n| `button[routerlink=\"/basket\"]` (signed in) | Your Basket, and the number of products | Show the shopping cart |\n| `#navbarLanguageButton` | EN | Language selection menu |\n\n**What should happen.** The accessible name contains the text the control shows (WCAG 2.1 SC 2.5.3 Label in Name, level A), so that a person who uses speech input and says what they read reaches it.\n\n**Steps**\n1. Sign in at `<base_url>/#/login` and open `<base_url>/#/search`.\n2. Compare the text of each button with its name in the accessibility tree.\n\n**Devices.** desktop-chromium and mobile-chrome (local environment, Juice Shop 20.3.0). Reproduced on both.\n\n**Evidence.** The accessibility sweep (`npm run lanes:a11y`) of 2026-12-29, rule `label-content-name-mismatch` of axe with the tag `wcag21a`, and a read-only comparison of the visible text and the accessible name of each control, icons left out. The result stays on the machine, not committed.\n\n**Severity S2**: speech-input users cannot open the basket by the words on its button, on a main path. LOCAL-73 is about the same names staying in English in other languages; it is a different cause.\n",
+      "labels": [
+        "ui",
+        "severity:S2"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-76": {
+      "title": "Catalogue: every product card has the same accessible name, without the product",
+      "body": "**What happens.** Every product card of the catalogue is a button whose accessible name is \"Click for more information about the product\". The product's name, which the card shows, is not part of it, so all the cards have the same name.\n\n**What should happen.** The accessible name contains the text the control shows (WCAG 2.1 SC 2.5.3 Label in Name, level A), so that a person who uses speech input and says what they read reaches it. Each card's name also tells its product from the others.\n\n**Steps**\n1. Open `<base_url>/#/search`.\n2. Read the cards in the accessibility tree: \"Apple Juice (1000ml)\" and every other product are \"Click for more information about the product\". Element: `app-product section[role=\"button\"]`. The same happens on `<base_url>/#/`.\n\n**Devices.** desktop-chromium and mobile-chrome (local environment, Juice Shop 20.3.0). Reproduced on both.\n\n**Evidence.** The accessibility sweep (`npm run lanes:a11y`) of 2026-12-29, rule `label-content-name-mismatch` of axe with the tag `wcag21a`, and a read-only comparison of the visible text and the accessible name of each control, icons left out. The result stays on the machine, not committed.\n\n**Severity S2**: speech-input users cannot open a product by its name, and a screen-reader user who moves from button to button hears the same name for every product.\n",
+      "labels": [
+        "ui",
+        "severity:S2"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-77": {
+      "title": "Forms: the submit buttons are named differently from their text",
+      "body": "**What happens.** The buttons of the forms have an accessible name that does not contain the text they show:\n\n| Route | Element | Shows | Accessible name |\n|---|---|---|---|\n| `/#/login` | `#loginButton` | Log in | Login |\n| `/#/login` | `#loginButtonGoogle` | Log in with Google | Login with Google |\n| `/#/register` | `#registerButton` | Register | Button to complete the registration |\n| `/#/forgot-password` | `#resetButton` | Change | Button to confirm the changes |\n| `/#/contact` | `#submitButton` | Submit | Button to send the review |\n| `/#/complain` | `#submitButton` | Submit | Button to send the complaint |\n| `/#/2fa/enter` | `#totpSubmitButton` | Log in | Button to confirm the input |\n| `/#/privacy-security/two-factor-authentication` | `#setupTwoFactorAuth` | Save | Button to complete the two-factor configuration |\n\n**What should happen.** The accessible name contains the text the control shows (WCAG 2.1 SC 2.5.3 Label in Name, level A), so that a person who uses speech input and says what they read reaches it.\n\n**Steps**\n1. Open each route at `<base_url>` (the last two need an account with a pending two-factor sign-in, and a signed-in one).\n2. Compare the text of the button with its name in the accessibility tree.\n\n**Devices.** desktop-chromium and mobile-chrome (local environment, Juice Shop 20.3.0). Reproduced on both.\n\n**Evidence.** The accessibility sweep (`npm run lanes:a11y`) of 2026-12-29, rule `label-content-name-mismatch` of axe with the tag `wcag21a`, and a read-only comparison of the visible text and the accessible name of each control, icons left out. The result stays on the machine, not committed.\n\n**Severity S2**: speech-input users cannot send a form, the sign-in included, by the words on its button.\n",
+      "labels": [
+        "ui",
+        "severity:S2"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-78": {
+      "title": "Deluxe membership and About Us: a button and a link are named differently from their text",
+      "body": "**What happens.** Two controls have an accessible name that does not contain the text they show:\n\n| Route | Element | Shows | Accessible name |\n|---|---|---|---|\n| `/#/deluxe-membership` (signed in) | `button[aria-label=\"Become deluxe member\"]` | Become a member | Become deluxe member |\n| `/#/about` | `a[href$=\"legal.md\"]` | Check out our boring terms of use if you are interested in such lame stuff. | Link to the Terms of Use |\n\n**What should happen.** The accessible name contains the text the control shows (WCAG 2.1 SC 2.5.3 Label in Name, level A), so that a person who uses speech input and says what they read reaches it.\n\n**Steps**\n1. Sign in at `<base_url>/#/login` and open `<base_url>/#/deluxe-membership`, then `<base_url>/#/about`.\n2. Compare the text of each control with its name in the accessibility tree.\n\n**Devices.** desktop-chromium and mobile-chrome (local environment, Juice Shop 20.3.0). Reproduced on both.\n\n**Evidence.** The accessibility sweep (`npm run lanes:a11y`) of 2026-12-29, rule `label-content-name-mismatch` of axe with the tag `wcag21a`, and a read-only comparison of the visible text and the accessible name of each control, icons left out. The result stays on the machine, not committed.\n\n**Severity S3**: both controls are outside the main paths, and can be reached another way (by keyboard, or by number in speech input).\n",
+      "labels": [
+        "ui",
+        "severity:S3"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-79": {
+      "title": "Spree dashboard: the user menu button is named differently from its text",
+      "body": "**What happens.** The button at the foot of the dashboard's sidebar that opens the user's menu shows the member's initials and name, and its accessible name is \"User menu\". Element: `[data-slot=\"dropdown-menu-trigger\"][aria-label=\"User menu\"]`.\n\n**What should happen.** The accessible name contains the text the control shows (WCAG 2.1 SC 2.5.3 Label in Name, level A), so that a person who uses speech input and says what they read reaches it. For example, the name could be the member's name followed by \"user menu\".\n\n**Steps**\n1. Sign in as an admin on a desktop viewport and open `<base_url>/dashboard/store_<id>/products`.\n2. Compare the text of the button with its name in the accessibility tree.\n\n**Devices.** desktop-chromium (local environment, Spree 6.0.3), on every page that shows the sidebar. On mobile-chrome the sidebar is closed and the sweep does not report it.\n\n**Evidence.** The accessibility sweep (`npm run lanes:a11y`) of 2026-12-29, rule `label-content-name-mismatch` of axe with the tag `wcag21a`, and a read-only comparison of the visible text and the accessible name of each control, icons left out. The result stays on the machine, not committed.\n\n**Severity S3**: the control is not on a main path of a section, and speech input reaches it another way (by number, or as \"User menu\").\n",
+      "labels": [
+        "ui",
+        "severity:S3"
       ],
       "status": "open",
       "category": "open",

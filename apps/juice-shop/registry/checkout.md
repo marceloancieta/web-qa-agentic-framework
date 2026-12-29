@@ -74,7 +74,7 @@ intake, so their cases run as known gaps (LOCAL-3, LOCAL-7 to LOCAL-13).
 | TC-CHECKOUT-26 | the radios of the address, delivery and card tables are named after their rows | REQ-CHECKOUT-05 | use-case | medium | @regression @a11y @known-gap | all | published | specs/checkout/order.spec.ts | LOCAL-9 |
 | TC-CHECKOUT-27 | each step button's accessible name contains the text it shows and names the step it leads to | REQ-CHECKOUT-01 | use-case | medium | @regression @a11y @known-gap | all | published | specs/checkout/order.spec.ts | LOCAL-10 |
 | TC-CHECKOUT-28 | the summary and the order history each have a heading for their content | REQ-CHECKOUT-10 | use-case | low | @regression @a11y @known-gap | all | published | specs/checkout/order.spec.ts | LOCAL-11 |
-| TC-CHECKOUT-29 | the keyboard alone completes the checkout, the focus visible on each control used, no axe violation beyond the baseline | REQ-CHECKOUT-09 | use-case | medium | @regression @a11y | all | published | specs/checkout/order.spec.ts | |
+| TC-CHECKOUT-29 | the keyboard alone completes the checkout, the focus visible on each control used, no axe violation beyond the baseline | REQ-CHECKOUT-09 | use-case | medium | @regression @a11y | all | published | specs/checkout/order.spec.ts | LOCAL-10, LOCAL-75 |
 | TC-CHECKOUT-30 | a slow order answer never shows raw template text or a 0.00¤ total on the completion page | REQ-CHECKOUT-09 | error-guessing | medium | @regression @perf @known-gap | all | published | specs/checkout/order.spec.ts | LOCAL-13 |
 
 Changed at the automate gate (2026-10-26): TC-CHECKOUT-22 covered the summary and the completion page
@@ -104,8 +104,8 @@ title no longer names a mask, approved by the owner.
   basket or the order history back through `api/`.
 - **Known gaps.** -16 (LOCAL-7), -17 (LOCAL-3), -18 (LOCAL-8), -05 (LOCAL-12), -06 (LOCAL-14), -21
   (LOCAL-38), -22 and -30 (LOCAL-13), -26 (LOCAL-9), -27 (LOCAL-10) and -28 (LOCAL-11) arm
-  `knownGap` right before the action that fails. The axe scans of -29 meet LOCAL-9, LOCAL-34 and
-  LOCAL-35; their violations are in `a11y-known.json` with those keys and an expiry, so -29 checks
+  `knownGap` right before the action that fails. The axe scans of -29 meet LOCAL-9, LOCAL-10,
+  LOCAL-34, LOCAL-35 and LOCAL-75; their violations are in `a11y-known.json` with those keys and an expiry, so -29 checks
   everything else.
 - **Loading and error.** -22 holds the real basket answer with `delay` and lets it through, so it is
   not `@mocked`; -23 replaces the address answer with `failWith` and is, and REQ-CHECKOUT-04 is also

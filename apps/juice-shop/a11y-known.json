@@ -145,5 +145,145 @@
     "route": "/#/register",
     "key": "LOCAL-39",
     "expires": "2027-02-04"
+  },
+  {
+    "rule": "label-content-name-mismatch",
+    "target": ".btn-next",
+    "route": "/#/address/select",
+    "key": "LOCAL-10",
+    "expires": "2027-03-29"
+  },
+  {
+    "rule": "label-content-name-mismatch",
+    "target": ".btn-new-address",
+    "route": "/#/address/select",
+    "key": "LOCAL-10",
+    "expires": "2027-03-29"
+  },
+  {
+    "rule": "label-content-name-mismatch",
+    "target": ".nextButton",
+    "route": "/#/delivery-method",
+    "key": "LOCAL-10",
+    "expires": "2027-03-29"
+  },
+  {
+    "rule": "label-content-name-mismatch",
+    "target": ".nextButton",
+    "route": "/#/payment/shop",
+    "key": "LOCAL-10",
+    "expires": "2027-03-29"
+  },
+  {
+    "rule": "label-content-name-mismatch",
+    "target": "#checkoutButton",
+    "route": "/#/order-summary",
+    "key": "LOCAL-10",
+    "expires": "2027-03-29"
+  },
+  {
+    "rule": "label-content-name-mismatch",
+    "target": ".nav-home-button",
+    "route": "*",
+    "key": "LOCAL-75",
+    "expires": "2027-03-29"
+  },
+  {
+    "rule": "label-content-name-mismatch",
+    "target": "button[routerlink=\"/basket\"]",
+    "route": "*",
+    "key": "LOCAL-75",
+    "expires": "2027-03-29"
+  },
+  {
+    "rule": "label-content-name-mismatch",
+    "target": "#navbarLanguageButton",
+    "route": "*",
+    "key": "LOCAL-75",
+    "expires": "2027-03-29"
+  },
+  {
+    "rule": "label-content-name-mismatch",
+    "target": "app-product section[role=\"button\"]",
+    "route": "/#/",
+    "key": "LOCAL-76",
+    "expires": "2027-03-29"
+  },
+  {
+    "rule": "label-content-name-mismatch",
+    "target": "app-product section[role=\"button\"]",
+    "route": "/#/search",
+    "key": "LOCAL-76",
+    "expires": "2027-03-29"
+  },
+  {
+    "rule": "label-content-name-mismatch",
+    "target": "#loginButton",
+    "route": "/#/login",
+    "key": "LOCAL-77",
+    "expires": "2027-03-29"
+  },
+  {
+    "rule": "label-content-name-mismatch",
+    "target": "#loginButtonGoogle",
+    "route": "/#/login",
+    "key": "LOCAL-77",
+    "expires": "2027-03-29"
+  },
+  {
+    "rule": "label-content-name-mismatch",
+    "target": "#registerButton",
+    "route": "/#/register",
+    "key": "LOCAL-77",
+    "expires": "2027-03-29"
+  },
+  {
+    "rule": "label-content-name-mismatch",
+    "target": "#resetButton",
+    "route": "/#/forgot-password",
+    "key": "LOCAL-77",
+    "expires": "2027-03-29"
+  },
+  {
+    "rule": "label-content-name-mismatch",
+    "target": "#submitButton",
+    "route": "/#/contact",
+    "key": "LOCAL-77",
+    "expires": "2027-03-29"
+  },
+  {
+    "rule": "label-content-name-mismatch",
+    "target": "#submitButton",
+    "route": "/#/complain",
+    "key": "LOCAL-77",
+    "expires": "2027-03-29"
+  },
+  {
+    "rule": "label-content-name-mismatch",
+    "target": "#totpSubmitButton",
+    "route": "/#/2fa/enter",
+    "key": "LOCAL-77",
+    "expires": "2027-03-29"
+  },
+  {
+    "rule": "label-content-name-mismatch",
+    "target": "#setupTwoFactorAuth",
+    "route": "/#/privacy-security/two-factor-authentication",
+    "key": "LOCAL-77",
+    "expires": "2027-03-29"
+  },
+  {
+    "rule": "label-content-name-mismatch",
+    "target": "button[aria-label=\"Become deluxe member\"]",
+    "route": "/#/deluxe-membership",
+    "key": "LOCAL-78",
+    "expires": "2027-03-29"
+  },
+  {
+    "rule": "label-content-name-mismatch",
+    "target": "a[href$=\"legal.md\"]",
+    "route": "/#/about",
+    "key": "LOCAL-78",
+    "expires": "2027-03-29"
   }
 ]

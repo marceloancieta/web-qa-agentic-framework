@@ -54,5 +54,12 @@
     "route": "/dashboard/store_UkLWZg9DAJ/settings/api-keys",
     "key": "LOCAL-58",
     "expires": "2027-02-16"
+  },
+  {
+    "rule": "label-content-name-mismatch",
+    "target": "[data-slot=\"dropdown-menu-trigger\"][aria-label=\"User menu\"]",
+    "route": "*",
+    "key": "LOCAL-79",
+    "expires": "2027-03-29"
   }
 ]
