@@ -30,10 +30,31 @@ export interface PageHealthOptions {
    * excused here is excused in the console lines the browser adds about it too.
    */
   allowRequests?: readonly (string | RegExp)[];
+  /**
+   * Uncaught errors that are expected, each with the reason: a third party's widget that throws in
+   * its own frame. What it excused is noted in the report with that reason.
+   */
+  allowErrors?: readonly AllowedError[];
 }
 
+/**
+ * An uncaught error a case expects. The message is all that is matched: it does not say which script
+ * threw, so an error of the application with the same message is excused too, and `match` should hold
+ * words only the third party writes. WebKit puts the error's name before the message of a promise
+ * rejected with nobody to catch it (`Error: <message>`), so a pattern is not anchored at its start.
+ */
+export interface AllowedError {
+  /** Text the message holds, or a pattern it matches. */
+  match: string | RegExp;
+  /** Why the error is not the application's; an empty reason is refused. */
+  reason: string;
+}
+
+const matchesOne = (text: string, entry: string | RegExp) =>
+  typeof entry === 'string' ? text.includes(entry) : text.search(entry) !== -1;
+
 const matches = (text: string, allowed: readonly (string | RegExp)[] = []) =>
-  allowed.some((entry) => (typeof entry === 'string' ? text.includes(entry) : entry.test(text)));
+  allowed.some((entry) => matchesOne(text, entry));
 
 function sameOrigin(url: string, pageUrl: string): boolean {
   try {
@@ -128,7 +149,7 @@ export function reportOnlyPolicy(text: string): boolean {
 
 /** Something the guard saw that fails no test, kept in the report for whoever reads it. */
 export interface HealthNote {
-  kind: 'report-only-policy';
+  kind: 'report-only-policy' | 'allowed-error';
   detail: string;
 }
 
@@ -271,6 +292,11 @@ export function watchPageHealth(page: Page, options: PageHealthOptions = {}): Pa
   });
   page.on('pageerror', (error) => {
     if (cutOffSameOriginFetch(error.message, page.url())) return;
+    const allowed = options.allowErrors?.find(({ match }) => matchesOne(error.message, match));
+    if (allowed) {
+      note({ kind: 'allowed-error', detail: `${error.message} (${allowed.reason})` });
+      return;
+    }
     seen.push({ kind: 'uncaught-error', detail: error.message });
   });
   page.on('requestfailed', (request) => {
@@ -334,7 +360,7 @@ export function healthReport(problems: readonly HealthProblem[]): string | null 
   const lines = problems.map((problem) => `  ${problem.kind}: ${problem.detail}`);
   return (
     `The page health guard found ${problems.length} problem(s):\n${lines.join('\n')}\n` +
-    'Fix the page, allow an expected one (allowConsole, allowRequests), or switch the guard off ' +
+    'Fix the page, allow an expected one (allowConsole, allowRequests, allowErrors), or switch the guard off ' +
     "for this test with a reason: test.use({ pageHealth: { off: '<why>' } })."
   );
 }
@@ -376,9 +402,17 @@ export function healthVerdict(
   return test.status === 'passed' ? 'fail' : 'none';
 }
 
-/** Refuse an opt-out without a reason. */
+/** Refuse an opt-out or an allowed error without a reason, and an allowance that matches anything. */
 export function checkOptions(options: PageHealthOptions): void {
   if (options.off !== undefined && !options.off.trim()) {
     throw new Error('pageHealth.off needs a reason: say why this test cannot keep the guard on.');
+  }
+  for (const { match, reason } of options.allowErrors ?? []) {
+    if (!reason?.trim())
+      throw new Error(
+        `pageHealth.allowErrors needs a reason for ${String(match)}: say whose error it is.`,
+      );
+    if (matchesOne('', match))
+      throw new Error('pageHealth.allowErrors has a match that excuses every error.');
   }
 }

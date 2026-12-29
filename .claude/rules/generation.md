@@ -77,7 +77,10 @@ changed in review.
    `@known-gap` in the title and no `expect.soft` above the arm (soft-before-arm). The key is written
    in the call, where `cited-status` reads it (dynamic-key).
 8. **The page health guard stays on.** Switching it off takes a reason
-   (`test.use({ pageHealth: { off: '<why>' } })`). On a case armed with `knownGap` it never fails
+   (`test.use({ pageHealth: { off: '<why>' } })`). A failure the case expects is allowed one by one
+   instead: `allowRequests` for a URL, `allowConsole` for a console error, and `allowErrors`
+   (`[{ match, reason }]`) for an uncaught error of a third party, with words only that party
+   writes, since the message does not say who threw it. On a case armed with `knownGap` it never fails
    the case, so a fixed gap shows as an unexpected pass; it notes its report, and
    `lanes:known-gap` lists those cases.
 9. **Steps** (`test.step`) are optional; a step's name says what it does to the page.

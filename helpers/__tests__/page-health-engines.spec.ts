@@ -237,6 +237,43 @@ for (const engine of ENGINES) {
       expect(notes).toEqual([]);
     });
 
+    test("a third party's uncaught error can be allowed with a reason; the application's still counts", async () => {
+      const widget = await started(() => ({
+        body: html(
+          '',
+          `<script>
+            Promise.reject(new Error('captcha widget: no answer'));
+            setTimeout(() => { throw new Error('captcha widget: timed out'); }, 0);
+          </script>`,
+        ),
+      }));
+      const url = await started((path) =>
+        path === '/'
+          ? {
+              body: html(
+                '',
+                `<iframe title="Captcha" src="${widget}/"></iframe><script>
+                  setTimeout(() => { throw new Error('basket is undefined'); }, 0);
+                  window.addEventListener('load', () => setTimeout(() => ${DONE}, 100));
+                </script>`,
+              ),
+            }
+          : undefined,
+      );
+      const all = await guarded(url);
+      expect(all.problems.map((p) => p.kind)).toEqual(Array(3).fill('uncaught-error'));
+      expect(all.notes).toEqual([]);
+
+      for (const match of ['captcha widget:', /captcha widget: \w+/g]) {
+        const reason = 'the captcha throws in its own frame';
+        const { problems, notes } = await guarded(url, { allowErrors: [{ match, reason }] });
+        expect(problems).toEqual([{ kind: 'uncaught-error', detail: 'basket is undefined' }]);
+        expect(notes.map((n) => n.kind)).toEqual(['allowed-error', 'allowed-error']);
+        for (const { detail } of notes)
+          expect(detail).toMatch(/captcha widget: .* \(the captcha throws in its own frame\)$/);
+      }
+    });
+
     test('a route that answers 404 with a working page is not a missing file', async () => {
       const url = await started((path) =>
         path === '/inventory.html'
