@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { lintDocs } from '../lint-docs.mjs';
 import { lintFile as lintHarness } from '../lint-harness.mjs';
 import { lintFile } from '../lint-layers.mjs';
 import {
@@ -100,6 +101,23 @@ test('the pack skill is the template example with the pack filled in', () => {
   assert.match(skill, /`apps\/book-store\/docs\/app-notes\.md`/);
   assert.doesNotMatch(skill, /<pack>|<application title>|```/i);
   assert.throws(() => packSkill(plan, '# A template\n\nNo example.\n'), /no ```markdown example/);
+});
+
+test('a new pack passes lint-docs with no app map, with only a map of a role, and with both', () => {
+  const root = mkdtempSync(join(tmpdir(), 'scaffold-docs-'));
+  writeScaffold(plan, root);
+  assert.deepEqual(lintDocs(root), [], 'no map yet');
+  writeFileSync(join(root, 'apps/book-store/docs/app-map.customer.json'), '{}\n');
+  assert.deepEqual(lintDocs(root), [], 'only a map signed in');
+  writeFileSync(join(root, 'apps/book-store/docs/app-map.json'), '{}\n');
+  assert.deepEqual(lintDocs(root), [], 'the anonymous map too');
+  // The skill is still read: a file it names that nothing will write is reported.
+  const skill = join(root, '.claude/skills/book-store-ui/SKILL.md');
+  writeFileSync(skill, `${readFileSync(skill, 'utf8')}\nSee \`apps/book-store/docs/notes.md\`.\n`);
+  assert.deepEqual(
+    lintDocs(root).map(({ rule, file }) => `${rule} ${file}`),
+    ['broken-reference .claude/skills/book-store-ui/SKILL.md'],
+  );
 });
 
 test('the qa-config entry names variables, never values, and starts read-only', () => {
