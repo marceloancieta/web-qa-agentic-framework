@@ -2,6 +2,26 @@
 
 import type { ActorConfig, QaRuntime } from './config';
 import { redactUnlessVariableName } from '../scripts/lib/env-names.mjs';
+import { productionWriteProblem } from '../scripts/lib/production.mjs';
+
+/**
+ * Why the pack may not write in a production environment, with where qa-config says so, or null
+ * (GATE-31). The preflight reports it once, and the write guard's fixture refuses every case by it,
+ * so `--no-deps` does not get around it.
+ */
+export function productionRefusal(
+  qa: Pick<
+    QaRuntime,
+    'pack' | 'source' | 'environment' | 'production' | 'writes' | 'productionException'
+  >,
+  today?: string,
+): string | null {
+  const problem = productionWriteProblem({ ...qa, exception: qa.productionException }, today);
+  return problem === null
+    ? null
+    : `${qa.source} app.environments.${qa.environment}.packs.${qa.pack}: ${problem}. No case of ` +
+        `pack "${qa.pack}" runs.`;
+}
 
 /**
  * The message for the variables the pack's actors need and the environment does not set, each

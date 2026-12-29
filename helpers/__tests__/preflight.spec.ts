@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { missingEnvVars, requiredEnvVars, type ActorConfig } from '../config';
-import { missingActorVariables } from '../preflight';
+import { missingActorVariables, productionRefusal } from '../preflight';
 
 const qa = {
   pack: 'shop',
@@ -27,6 +27,25 @@ test('each missing variable is named once with every actor that needs it, and wh
       'app.environments.local.packs.shop.actors. Set them in the shell, the CI secret store or ' +
       'the local .env file.',
   );
+});
+
+test('a production environment that would be written to is refused with where qa-config says so', () => {
+  const live = {
+    ...qa,
+    environment: 'live',
+    production: true,
+    writes: 'declared' as const,
+    productionException: { reason: 'one account', allowed_by: 'the owner', expires: '2027-01-31' },
+  };
+  expect(productionRefusal(live, '2027-01-31')).toBeNull();
+  expect(productionRefusal(live, '2027-02-01')).toMatch(
+    /^qa-config\.json app\.environments\.live\.packs\.shop: its production_exception expired on 2027-01-31/,
+  );
+  expect(productionRefusal({ ...live, writes: 'all', productionException: null })).toContain(
+    'has no production_exception',
+  );
+  expect(productionRefusal({ ...live, writes: 'none', productionException: null })).toBeNull();
+  expect(productionRefusal({ ...live, production: false, writes: 'all' })).toBeNull();
 });
 
 test('a value pasted where a variable name belongs is never printed', () => {

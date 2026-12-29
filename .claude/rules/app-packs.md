@@ -22,8 +22,9 @@ that does. ADR 0005 gives the layers, ADR 0008 the configuration.
   machine; without it, `qa-config.example.json` applies.
 - **Writes** are held by the run itself (ADR 0019): with `allow_writes` `false` only the pack's
   `writes.always` pass, with `"declared"` also its `writes.declared`, with `true` everything. Any
-  other write is aborted and fails its case. Never widen a list or `allow_writes` to make a case
-  pass without asking.
+  other write is aborted and fails its case. In production, writing also needs the entry's
+  `production_exception`. Never widen a list or `allow_writes`, or write an exception, without the
+  user asking for it.
 - **Accounts** are named by the pack's `actors`: `provisioned` accounts are created during the run
   through the pack's API, one per worker, or one per test with `actor(role, { fresh: true })` for a
   case that changes what its account holds; `existing` accounts name the variables that hold their

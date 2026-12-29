@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import type { ActorProvider } from '../../../helpers/actors';
 import type { AppPack } from '../../../helpers/app-pack';
 import type { QaRuntime } from '../../../helpers/config';
+import type { ProductionException } from '../../../scripts/lib/production.mjs';
 import { writeMode } from '../../../scripts/lib/write-policy.mjs';
 import { createTest } from '../../index';
 
@@ -28,15 +29,24 @@ const existing = {
   password_env: 'NESTED_PASSWORD',
 } as const;
 
-export const test = createTest(provider).extend<object, { allowWrites: boolean | 'declared' }>({
+export interface NestedOptions {
+  allowWrites: boolean | 'declared';
+  /** Set, the environment is production; null for one without an exception. */
+  exception: ProductionException | null | undefined;
+}
+
+export const test = createTest(provider).extend<object, NestedOptions>({
   allowWrites: [false, { scope: 'worker', option: true }],
+  exception: [undefined, { scope: 'worker', option: true }],
   authDir: [mkdtempSync(join(tmpdir(), 'nested-auth-')), { scope: 'worker' }],
   baseURL: `${url}/`,
   qa: [
-    async ({ allowWrites }, use) => {
+    async ({ allowWrites, exception }, use) => {
       const qa: QaRuntime = {
         source: 'nested',
         environment: 'shared',
+        production: exception !== undefined,
+        productionException: exception ?? null,
         devices: ['desktop-chromium'],
         pairwise: false,
         locales: [],

@@ -68,6 +68,8 @@ const test = createTest(provider).extend<object, { fakeApp: FakeApp & { close():
         const qa: QaRuntime = {
           source: 'test',
           environment: 'unit',
+          production: false,
+          productionException: null,
           devices: ['desktop-chromium'],
           pairwise: false,
           locales: [],

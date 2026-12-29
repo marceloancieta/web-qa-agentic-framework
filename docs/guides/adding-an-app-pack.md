@@ -96,6 +96,26 @@ The two lists are in `apps/<pack>/app.json`, each write with its reason:
   Playwright's `request.newContext`: `lint-layers` (unguarded-context) reports a context the guard
   would not cover.
 
+### Production
+
+An environment is production when its name starts with `prod`, or when it carries
+`"production": true` for one with another name. The suite may read there. `config:check`, the preflight
+and every case refuse to write unless the pack's entry records an exception:
+
+```json
+"allow_writes": "declared",
+"production_exception": {
+  "reason": "the account exists only for these cases",
+  "allowed_by": "<ROLE OR TEAM>",
+  "expires": "<YYYY-MM-DD>"
+}
+```
+
+`expires` is the last day it holds. No exception covers `allow_writes: true`: what a run may change in
+production is always a list. Each case that ran under an exception carries it as a
+`production-writes` annotation, and the quality gate's summary repeats it. Exploratory sessions and
+the Lighthouse lane never run in production, with or without one.
+
 ## 5. Map it
 
 ```sh

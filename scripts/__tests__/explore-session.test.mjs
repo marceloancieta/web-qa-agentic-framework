@@ -85,8 +85,10 @@ test('a session never runs where qa-config does not name the target', () => {
   const production = { ...ENVIRONMENT, name: 'prod-eu' };
   assert.match(
     plan({ environment: 'prod-eu' }, { environment: production }).refusal,
-    /looks like production/,
+    /is production; a session never/,
   );
+  const marked = { ...ENVIRONMENT, production: true };
+  assert.match(plan({}, { environment: marked }).refusal, /is production; a session never/);
   assert.match(plan({ environment: 'staging' }).refusal, /set QA_ENV=staging/);
   assert.match(plan({ pack: 'other' }).refusal, /no app.environments.local.packs.other/);
   const moved = { env: { QA_SHOP_BASE_URL: 'http://shop.example.com' } };

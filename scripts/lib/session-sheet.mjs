@@ -6,7 +6,7 @@
 // Charter keys:
 //   mission       what the session looks for, one sentence
 //   pack          the pack the sheet's folder belongs to
-//   environment   a qa-config environment; never one whose name starts with "prod"
+//   environment   a qa-config environment; never a production one (production.mjs)
 //   routes        the routes the session starts from, each starting with "/"
 //   role          an actor of the pack in that environment, or "anonymous"; one per session
 //   device        a device project
@@ -23,6 +23,7 @@
 // `## Questions`. A writing session also lists what it created under `## Data created`.
 
 import { parse as parseYaml } from 'yaml';
+import { isProduction } from './production.mjs';
 
 export const SESSIONS_DIR = /^apps\/([^/]+)\/docs\/sessions\/([^/]+)\.md$/;
 const SHEET_NAME = /^\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -86,7 +87,8 @@ function charterProblems(charter, pack, problem, at, title) {
   if (charter.environment !== undefined) {
     if (!NAME.test(String(charter.environment)))
       problem(at('environment'), '`environment` names a qa-config environment');
-    else if (/^prod/i.test(charter.environment))
+    // Only the name: whether qa-config marks it as production is asked when the session opens.
+    else if (isProduction(charter.environment))
       problem(at('environment'), '`environment` looks like production; a session never runs there');
   }
   if (charter.routes !== undefined) {

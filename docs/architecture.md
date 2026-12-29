@@ -136,7 +136,9 @@ web-qa-agentic-framework/
 
 - `app.default_environment`, and `app.accessibility.tags` for axe
 - `app.environments.<env>.projects`: the device projects the environment runs
-- `app.environments.<env>.packs.<pack>`: `base_url`, `allow_writes`,
+- `app.environments.<env>.production`: marks a production environment whose name does not start with
+  `prod`
+- `app.environments.<env>.packs.<pack>`: `base_url`, `allow_writes`, `production_exception`,
   `recovery{command, ready_timeout_s}`, `actors{<role>: {account, ...}}`, `default_actor`, and
   `performance{web_vitals, lighthouse}`, the budgets of the performance lanes
   ([ADR 0012](adr/0012-performance-lanes.md))
@@ -239,6 +241,9 @@ web-qa-agentic-framework/
   and the case fails naming the method and the path, whatever it expected.
 - `"declared"` is the middle value, for an account or an environment other people use: the pack's
   declared changes pass and nothing else does.
+- A production environment takes only `"declared"`, under an exception with its reason, who allowed it
+  and its expiry (`scripts/lib/production.mjs`); `config:check`, the preflight and the fixtures refuse
+  the rest, and the report names the exception a run used.
 
 ## 5. CI that does not depend on a vendor, and the browser matrix
 

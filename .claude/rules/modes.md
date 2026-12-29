@@ -63,7 +63,7 @@ Why:
 A session's limits are checks, not sentences (ADR 0013):
 
 - **`npm run explore -- open <sheet>`** refuses a charter whose target qa-config does not name,
-  one named like production, or a time box past its limit; it starts the browser, signs the role in
+  a production one, or a time box past its limit; it starts the browser, signs the role in
   from a spec run's state, and records the session under `reports/explore/<session>/`. The guard on
   the browser's context aborts other origins, and the writes of a session without them.
 - **`explore-guard`** keeps an agent, while a session is open, to the `explore-browser` server of

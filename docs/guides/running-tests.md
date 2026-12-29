@@ -21,7 +21,9 @@ QA_JUICE_SHOP_BASE_URL=http://localhost:3001 npx playwright test --project='juic
 A case that fails with `Write guard:` sent a write the environment does not allow, and nothing was
 changed unless the line says it was sent. Either the case does not belong there and skips, or the
 pack declares the write
-([what a run may write](adding-an-app-pack.md#what-a-run-may-write)).
+([what a run may write](adding-an-app-pack.md#what-a-run-may-write)). In a production environment a run
+that would write is refused without a
+[recorded exception](adding-an-app-pack.md#production).
 
 ## Choosing projects and cases
 

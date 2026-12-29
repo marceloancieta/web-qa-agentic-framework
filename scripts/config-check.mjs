@@ -21,6 +21,7 @@ import { defaultProjects, deviceProjects } from './lib/devices.mjs';
 import { localeProblems } from './lib/locales.mjs';
 import { projectGaps } from './lib/run-matrix.mjs';
 import { packWriteErrors, packWrites } from './lib/pack-writes.mjs';
+import { isProduction, productionWriteProblem } from './lib/production.mjs';
 import { writeMode } from './lib/write-policy.mjs';
 
 export const SCHEMA_PATH = join(REPO_ROOT, 'schemas', 'qa-config.schema.json');
@@ -87,6 +88,20 @@ function packErrors(at, pack) {
   return errors;
 }
 
+/** Writes in production need an exception, and an exception anywhere else protects nothing. */
+function productionErrors(at, production, pack, today) {
+  const exception = pack.production_exception;
+  if (exception && !production)
+    return [
+      `${at}.production_exception is set but the environment is not production: mark it \`production: true\` or remove the exception`,
+    ];
+  const problem = productionWriteProblem(
+    { production, writes: writeMode(pack.allow_writes), exception },
+    today,
+  );
+  return problem ? [`${at}: ${problem}`] : [];
+}
+
 /** The rules that span fields, as messages; `root` holds the packs in `apps/`. */
 export function semanticErrors(config, root = REPO_ROOT) {
   const errors = [];
@@ -102,6 +117,7 @@ export function semanticErrors(config, root = REPO_ROOT) {
       const at = `app.environments.${name}.packs.${pack}`;
       errors.push(...packErrors(at, entry ?? {}));
       errors.push(...packWriteErrors(at, pack, entry ?? {}, packWrites(root, pack)));
+      errors.push(...productionErrors(at, isProduction(name, environment), entry ?? {}));
     }
     // A pairwise environment stands for the whole catalog: its projects realize every browser ×
     // form factor pair, and `npm run pairwise` spreads the roles over them.

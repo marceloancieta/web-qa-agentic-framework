@@ -85,9 +85,11 @@ import { newApiContext, type ApiContextOptions } from '../helpers/api-context';
 import { MailCatcher } from '../helpers/mail-catcher';
 import { applyCaseMeta } from '../helpers/case-meta';
 import { rememberSecret } from '../helpers/run-secrets';
+import { productionRefusal } from '../helpers/preflight';
 import { failRegardless } from '../helpers/test-verdict';
 import { BlockedWriteError, WriteGuard } from '../helpers/write-guard';
 import { standInFor } from '../scripts/lib/faults.mjs';
+import { PRODUCTION_ANNOTATION, productionWriteNote } from '../scripts/lib/production.mjs';
 import { FAULT_LANE_ENV } from '../scripts/lib/tags.mjs';
 import { allowedWrites } from '../scripts/lib/write-policy.mjs';
 import {
@@ -121,7 +123,10 @@ export interface Actor {
 export interface CoreTestFixtures {
   /** Automatic: the case identity and labels of the results (helpers/case-meta.ts). */
   caseMeta: void;
-  /** Automatic: fails the test for the writes the guard stopped, after every other fixture closed. */
+  /**
+   * Automatic: fails the test for the writes the guard stopped, after every other fixture closed. In
+   * production it also notes on the test the exception its writes run under (GATE-31).
+   */
   stoppedWrites: void;
   actor: (role?: string, options?: ActorOptions) => Promise<Actor>;
   pageHealth: PageHealthOptions;
@@ -277,6 +282,8 @@ export function createTest(provider: ActorProvider) {
     authDir: [join(REPO_ROOT, '.auth'), { scope: 'worker', option: true }],
     writeGuard: [
       async ({ qa, app }, use) => {
+        const refusal = productionRefusal(qa);
+        if (refusal) throw new Error(refusal);
         const guard = new WriteGuard({
           allowed: allowedWrites(qa.writes, app.writes),
           mode: qa.writes,
@@ -291,7 +298,9 @@ export function createTest(provider: ActorProvider) {
       { scope: 'worker' },
     ],
     stoppedWrites: [
-      async ({ writeGuard }, use, testInfo) => {
+      async ({ writeGuard, qa }, use, testInfo) => {
+        const note = productionWriteNote({ ...qa, exception: qa.productionException });
+        if (note) testInfo.annotations.push({ type: PRODUCTION_ANNOTATION, description: note });
         await use();
         const report = writeGuard.takeReport();
         if (report) failRegardless(testInfo, report);

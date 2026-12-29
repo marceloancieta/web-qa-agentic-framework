@@ -398,6 +398,10 @@
             "$ref": "#/$defs/device"
           }
         },
+        "production": {
+          "description": "The environment is production whatever its name; one whose name starts with \"prod\" already is, and nothing says it is not. The suite writes there only under a pack's `production_exception`, and exploratory sessions and the Lighthouse lane never run there (scripts/lib/production.mjs).",
+          "const": true
+        },
         "pairwise": {
           "description": "The environment stands for the whole device catalog through pairwise coverage: its projects must realize every browser x form factor pair of the catalog (config:check), and `npm run pairwise` gives each project the roles that cover every pair with each pack's roles.",
           "type": "boolean"
@@ -469,6 +473,29 @@
           "description": "What the pack's runs may write here (ADR 0019). false, the default: nothing but the `writes.always` list of the pack's app.json, and cases that change data skip. \"declared\": also its `writes.declared` list, for an environment or an account other people use. true: everything, with no guard. A write that is not allowed is aborted and fails its case.",
           "enum": [true, false, "declared"],
           "default": false
+        },
+        "production_exception": {
+          "description": "Lets the pack write in a production environment, with allow_writes \"declared\" and nothing wider. Without it, or once it expired, config:check and the preflight refuse the run; the report of a run that used it says so.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["reason", "allowed_by", "expires"],
+          "properties": {
+            "reason": {
+              "description": "Why the cases have to write in production.",
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "allowed_by": {
+              "description": "Who allowed it, as a role or a team: the file may be shared.",
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "expires": {
+              "description": "The last day it holds, YYYY-MM-DD.",
+              "type": "string",
+              "format": "date"
+            }
+          }
         },
         "recovery": {
           "description": "How the destructive lane brings the application back after its run of the @destructive cases, whether the run passed or not: a shell command, run from the repository root (for a local container, a restart), and how long to wait for the base URL to answer again (scripts/lanes.mjs).",

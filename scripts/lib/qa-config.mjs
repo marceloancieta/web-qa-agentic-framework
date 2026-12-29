@@ -4,6 +4,7 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isProduction } from './production.mjs';
 
 /** `QA_JUICE_SHOP_BASE_URL` for `juice-shop`. */
 export function packVariable(pack, setting) {
@@ -19,7 +20,7 @@ export function readConfig(root) {
   return { source, config: JSON.parse(readFileSync(join(root, source), 'utf8')) };
 }
 
-/** The active environment: `{ source, name, packs }`. */
+/** The active environment: `{ source, name, production, packs }`. */
 export function activeEnvironment(root, env = process.env) {
   const source = ['qa-config.json', 'qa-config.example.json'].find((file) =>
     existsSync(join(root, file)),
@@ -29,7 +30,12 @@ export function activeEnvironment(root, env = process.env) {
   const name = env.QA_ENV || app.default_environment;
   const environment = app.environments?.[name];
   if (!environment) throw new Error(`${source}: environment "${name}" is not defined.`);
-  return { source, name, packs: environment.packs ?? {} };
+  return {
+    source,
+    name,
+    production: isProduction(name, environment),
+    packs: environment.packs ?? {},
+  };
 }
 
 /** One pack's entry in the active environment, with its base URL after the override. */

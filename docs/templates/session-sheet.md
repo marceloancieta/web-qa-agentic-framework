@@ -16,7 +16,7 @@ mission gets a charter of its own; the lead goes under **Proposed charters**, no
 |---|---|
 | `mission` | what the session looks for, in one sentence |
 | `pack` | the pack whose folder holds the sheet |
-| `environment` | a qa-config environment, the one `QA_ENV` selects when the session opens; never one named like production |
+| `environment` | a qa-config environment, the one `QA_ENV` selects when the session opens; never a production one |
 | `routes` | the routes the session starts from; the browser opens on the first |
 | `role` | one actor of the pack in that environment, signed in from the newest state a spec run wrote, or `anonymous` |
 | `device` | a device project that runs on Chromium, since an agent attaches over CDP |
