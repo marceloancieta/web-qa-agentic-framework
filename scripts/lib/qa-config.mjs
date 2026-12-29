@@ -20,6 +20,23 @@ export function readConfig(root) {
   return { source, config: JSON.parse(readFileSync(join(root, source), 'utf8')) };
 }
 
+/** The checks of the quality gate a configuration gives thresholds for, by key. */
+export const gateChecks = (config) =>
+  Object.entries(config?.quality_gate ?? {})
+    .filter(([, thresholds]) => thresholds)
+    .map(([name]) => name);
+
+/**
+ * The thresholds a configuration without any starts from: every case passes or a person looks, no
+ * new critical or serious accessibility violation, no visual difference. The example holds the same
+ * values (`scripts/__tests__/quality-gate.test.mjs`).
+ */
+export const STARTER_GATE = {
+  pass_rate: { fail_below_pct: 90, review_below_pct: 100 },
+  accessibility: { fail_above: { critical: 0, serious: 0 }, review_above: { moderate: 0 } },
+  visual: { fail_above: 0 },
+};
+
 /** The active environment: `{ source, name, production, packs }`. */
 export function activeEnvironment(root, env = process.env) {
   const source = ['qa-config.json', 'qa-config.example.json'].find((file) =>

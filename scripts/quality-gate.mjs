@@ -2,7 +2,9 @@
 /**
  * The quality gate: one verdict for a run, from Playwright's JSON report and the thresholds of
  * qa-config `quality_gate`. Each configured check yields PASS, REVIEW (keep the build green and
- * publish the evidence for a person to look at) or FAIL; a check without data is SKIPPED.
+ * publish the evidence for a person to look at) or FAIL; a check without data is SKIPPED. A gate
+ * that judged nothing never passes: with every check skipped the verdict is SKIPPED, and with no
+ * check configured there is no verdict at all, only the key to add.
  *
  *   pass_rate      passed cases over executed cases, in percent; a flaky case (failed, then passed
  *                  on a retry) counts as passed and is listed.
@@ -31,7 +33,8 @@
  * earlier run, or what `npm run ci:previous-vitals` wrote; one that is missing, unreadable or of an
  * older format means no comparison, with the reason, and changes no verdict. `--mutation` alone
  * judges only the mutation score, with no run report: mutation testing runs on demand, apart from
- * the suite. Exit codes: 0 PASS or REVIEW; 1 FAIL, no report or a refused report; 2 usage error.
+ * the suite. Exit codes: 0 PASS or REVIEW; 1 FAIL, SKIPPED (every check), no report or a refused
+ * report; 2 usage error, or a qa-config without `quality_gate` thresholds.
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -40,7 +43,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { REPO_ROOT } from './lib/cli.mjs';
 import { PRODUCTION_ANNOTATION } from './lib/production.mjs';
-import { readConfig } from './lib/qa-config.mjs';
+import { gateChecks, readConfig } from './lib/qa-config.mjs';
 import { readResultFiles } from './lib/results.mjs';
 import { VISUAL_TAG } from './lib/tags.mjs';
 import { measurementsOf, vitalsCheck } from './lib/web-vitals-comparison.mjs';
@@ -250,9 +253,9 @@ function mutationCheck(mutation, threshold) {
 }
 
 /**
- * The checks of the gate for a parsed report: `[{ name, verdict, detail }]` and the overall.
- * `mutation` is Stryker's parsed JSON reports, one per run, judged as one score; `previous` is
- * `readPrevious`'s result.
+ * The checks of the gate for a parsed report: `[{ name, verdict, detail }]` and the overall, which
+ * is SKIPPED when no check had anything to judge. `mutation` is Stryker's parsed JSON reports, one
+ * per run, judged as one score; `previous` is `readPrevious`'s result.
  */
 export function evaluate(
   report,
@@ -318,10 +321,12 @@ export function evaluate(
   if (gate.web_vitals)
     checks.push(vitalsCheck(vitalsOf(tests, reportDir).measurements, previous, gate.web_vitals));
   if (gate.mutation) checks.push(mutationCheck(mutation, gate.mutation));
-  const overall = checks.reduce(
-    (worst, check) => (RANK[check.verdict] > RANK[worst] ? check.verdict : worst),
-    'PASS',
-  );
+  const overall = checks.every((check) => check.verdict === 'SKIPPED')
+    ? 'SKIPPED'
+    : checks.reduce(
+        (worst, check) => (RANK[check.verdict] > RANK[worst] ? check.verdict : worst),
+        'PASS',
+      );
   return { checks, overall, notes: productionNotes(tests) };
 }
 
@@ -357,7 +362,8 @@ function main() {
     process.exit(2);
   }
   const root = resolve(values.root ?? REPO_ROOT);
-  const gate = readConfig(root).config.quality_gate ?? {};
+  const { source, config } = readConfig(root);
+  const gate = config.quality_gate ?? {};
   const mutation = (values.mutation ?? []).map(readMutation);
   if (mutation.length > 0 && !values.report) {
     if (!gate.mutation) {
@@ -366,6 +372,13 @@ function main() {
     }
     finish(evaluate({ suites: [] }, { mutation: gate.mutation }, '.', { mutation }), values);
     return;
+  }
+  if (gateChecks(config).length === 0) {
+    console.error(
+      `quality-gate: ${source} has no thresholds, so there is nothing to judge the run by: add ` +
+        '`quality_gate`, with at least `quality_gate.pass_rate` (qa-config.example.json has an example).',
+    );
+    process.exit(2);
   }
   const reportFiles = (
     values.report ?? [process.env.QA_JSON_REPORT || join(root, 'reports', 'playwright.json')]
@@ -422,11 +435,13 @@ function finish(result, values) {
     );
   for (const note of result.notes) console.log(`quality-gate: production exception used: ${note}`);
   console.log(`quality-gate: ${result.overall}`);
+  if (result.overall === 'SKIPPED')
+    console.error('quality-gate: every check was skipped, so nothing was judged: not a PASS.');
   if (values.summary) {
     mkdirSync(dirname(resolve(values.summary)), { recursive: true });
     writeFileSync(resolve(values.summary), summary(result));
   }
-  process.exitCode = result.overall === 'FAIL' ? 1 : 0;
+  process.exitCode = ['PASS', 'REVIEW'].includes(result.overall) ? 0 : 1;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main();

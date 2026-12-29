@@ -2,7 +2,8 @@
 /**
  * Checks qa-config against schemas/qa-config.schema.json and then the rules that span several
  * fields, which a JSON Schema cannot state. Every problem is listed at once, so a typo is reported
- * here instead of surfacing later as an unrelated runtime error. Without a file it also checks the
+ * here instead of surfacing later as an unrelated runtime error. A valid file can still get a
+ * warning, which does not change the exit code. Without a file it also checks the
  * `evidence_patterns` of every pack's app.json (scripts/lib/evidence-pattern-check.mjs).
  *
  *   node scripts/config-check.mjs            qa-config.json when present, else the example
@@ -21,6 +22,7 @@ import { REPO_ROOT } from './lib/cli.mjs';
 import { defaultProjects, deviceProjects } from './lib/devices.mjs';
 import { manifestPatternErrors } from './lib/evidence-pattern-check.mjs';
 import { localeProblems } from './lib/locales.mjs';
+import { gateChecks } from './lib/qa-config.mjs';
 import { projectGaps } from './lib/run-matrix.mjs';
 import { packWriteErrors, packWrites } from './lib/pack-writes.mjs';
 import { isProduction, productionWriteProblem } from './lib/production.mjs';
@@ -161,14 +163,22 @@ export function configErrors(config, root = REPO_ROOT) {
   return schemaErrors.length > 0 ? schemaErrors : semanticErrors(config, root);
 }
 
+/** What a valid configuration leaves out that a command will miss later, as messages. */
+export function configWarnings(config) {
+  const warnings = [];
+  if (gateChecks(config).length === 0)
+    warnings.push('quality_gate has no thresholds, so npm run quality:gate refuses to judge a run');
+  return warnings;
+}
+
 function checkFile(file) {
   let config;
   try {
     config = JSON.parse(readFileSync(file, 'utf8'));
   } catch (error) {
-    return [`cannot be read: ${error.message}`];
+    return { errors: [`cannot be read: ${error.message}`], warnings: [] };
   }
-  return configErrors(config);
+  return { errors: configErrors(config), warnings: configWarnings(config) };
 }
 
 /** The files a run checks, from its arguments. */
@@ -190,7 +200,8 @@ function main() {
     for (const error of patterns) console.error(`  - ${error}`);
   }
   for (const file of filesToCheck(process.argv.slice(2))) {
-    const errors = checkFile(file);
+    const { errors, warnings } = checkFile(file);
+    for (const warning of warnings) console.warn(`config-check: warning: ${file}: ${warning}.`);
     if (errors.length === 0) {
       console.log(`config-check: ${file} is valid.`);
       continue;

@@ -256,7 +256,7 @@
       }
     },
     "quality_gate": {
-      "description": "Thresholds of the quality gate. Every check is optional; each one yields PASS, REVIEW (publish the artifact, keep the build green) or FAIL.",
+      "description": "Thresholds of the quality gate. Each check is optional and yields PASS, REVIEW (publish the artifact, keep the build green) or FAIL; with none, the gate refuses to judge a run and config:check warns.",
       "type": "object",
       "additionalProperties": false,
       "properties": {

@@ -170,6 +170,8 @@ setting.
 The quality gate gives a run one verdict, PASS, REVIEW or FAIL, from the pass rate, new
 accessibility violations by impact, failed visual cases and, with `--previous`, the web vitals of an
 [earlier run](#web-vitals-against-an-earlier-run); its thresholds are qa-config `quality_gate`.
+A gate that judged nothing does not pass: without thresholds it exits 2 and names the key to add,
+and when every check was skipped its verdict is SKIPPED, with exit 1.
 `npm run triage` sorts every failed, flaky or unexpectedly passing case of the run
 into a category by fixed rules (the header of `scripts/triage.mjs` lists them), with the rule that
 fired and its evidence; it changes no result and no verdict. `npm run triage:corpus` measures those

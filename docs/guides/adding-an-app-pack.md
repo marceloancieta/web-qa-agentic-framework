@@ -17,9 +17,10 @@ production. A public demo is tested read-only unless its owner says otherwise.
 npm run scaffold:app -- --name <pack> --base-url <url> --title "<Title>"
 ```
 
-It writes nothing yet. It prints the files it would create and the qa-config entry to add. Further
-options set the version, the test id attribute of the application and the login path; the full
-usage is at the top of [`scripts/scaffold-app.mjs`](../../scripts/scaffold-app.mjs).
+It writes nothing yet. It prints the files it would create and the qa-config entry to add, with the
+quality gate thresholds to start from when the configuration has none. Further options set the
+version, the test id attribute of the application and the login path; the full usage is at the top
+of [`scripts/scaffold-app.mjs`](../../scripts/scaffold-app.mjs).
 
 ## 3. Write it
 
