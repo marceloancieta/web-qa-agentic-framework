@@ -36,7 +36,7 @@ The copies take later releases from the `v<x.y.z>` tags, so every release is tag
 
   | Check | Workflow | Proves |
   |---|---|---|
-  | `required` | [`ci.yml`](../.github/workflows/ci.yml) | every job of the change succeeded: the gates, each shard of the suite, each lane and the report |
+  | `required` | [`ci.yml`](../.github/workflows/ci.yml) | every job of the change succeeded: the gates, each shard of the suite, each lane, the check of a new project and the report |
   | `title` | [`pr-title.yml`](../.github/workflows/pr-title.yml) | the title follows `type(scope): <BACKLOG-ID> summary` (ADR 0006) |
   | `CodeQL` | [`codeql.yml`](../.github/workflows/codeql.yml) | the change adds no code scanning alert of the severities that fail the check |
 
@@ -95,7 +95,8 @@ until the repository has the secret `QA_SUMMARY_API_KEY`.
 ## Publishing
 
 [`publish.yml`](../.github/workflows/publish.yml) publishes `create-web-qa` when a `vX.Y.Z` tag is
-pushed ([releasing](../CONTRIBUTING.md#releasing)). It uses npm trusted publishing: npm trusts that
+pushed ([releasing](../CONTRIBUTING.md#releasing)) and a project made from the package has passed its
+gates. It uses npm trusted publishing: npm trusts that
 workflow file through GitHub's OIDC token, so no npm token is stored, and each version carries a
 provenance statement naming the repository, the workflow and the tagged commit. The workflow only
 stages the version (`npm stage publish`); it reaches the registry when the owner approves it on npm
@@ -128,7 +129,7 @@ once:
   run.
 - The job installs a pinned npm (staged publishing needs 11.15.0 or later; Node 22 bundles 10).
   Dependabot does not read that pin: update it by hand to a release at least two weeks old, with the
-  command the test in `scripts/__tests__/create-publish.test.mjs` expects.
+  command the test in `packages/create-web-qa/__tests__/create-publish.test.mjs` expects.
 
 A repository created from the framework keeps the workflow, but the job runs only in the repository
 the package names, so a copy's tags skip it and GitHub never creates the environment there.

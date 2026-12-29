@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 /**
- * `npm run test:scripts`: every suite in scripts/__tests__ in one `node --test` run, under a decoy
+ * `npm run test:scripts`: every suite of the scripts, and of the packages when the repository has any,
+ * in one `node --test` run, under a decoy
  * of the variables a git hook exports (GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE), and the decoy
  * repository must come out unchanged. A pre-push hook started from a linked worktree
  * passes those variables to the gates, so a suite whose git commands do not drop them (`gitEnv` in
  * scripts/lib/git.mjs) would work on the repository being pushed. Running every suite once under
  * the decoy replaces a second run of the git suites inside a test.
  *
- *   node scripts/test-scripts.mjs [<test file>...]     (default: scripts/__tests__/*.test.mjs)
+ *   node scripts/test-scripts.mjs [<test file>...]     (default: the suites of scripts/__tests__
+ *                                                 and of each packages/<name>/__tests__)
  *
  * Exit codes: 0 every suite passed and the decoy is unchanged; 1 a suite failed, the run was killed
  * or could not start, or a git command worked on the decoy; 2 the runner itself could not
@@ -16,7 +18,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -26,10 +28,17 @@ import { describeExit, exitCodeOf } from './lib/spawn.mjs';
 
 /** The suites `npm run test:scripts` runs when no file is given. */
 export function defaultSuites(root = REPO_ROOT) {
-  return readdirSync(join(root, 'scripts', '__tests__'))
-    .filter((name) => name.endsWith('.test.mjs'))
-    .sort()
-    .map((name) => join('scripts', '__tests__', name));
+  const packages = join(root, 'packages');
+  const owners = existsSync(packages) ? readdirSync(packages).sort() : [];
+  return [
+    join('scripts', '__tests__'),
+    ...owners.map((name) => join('packages', name, '__tests__')),
+  ].flatMap((dir) =>
+    (existsSync(join(root, dir)) ? readdirSync(join(root, dir)) : [])
+      .filter((name) => name.endsWith('.test.mjs'))
+      .sort()
+      .map((name) => join(dir, name)),
+  );
 }
 
 function git(dir, ...args) {

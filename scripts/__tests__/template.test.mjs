@@ -15,7 +15,12 @@ import {
 } from '../framework-update.mjs';
 import { REPO_ROOT } from '../lib/cli.mjs';
 import { gitEnv } from '../lib/git.mjs';
-import { DEVELOPMENT_RECORDS, isAdopterOwned, isUnder } from '../lib/product.mjs';
+import {
+  DEVELOPMENT_RECORDS,
+  FRAMEWORK_REPOSITORY,
+  isAdopterOwned,
+  isUnder,
+} from '../lib/product.mjs';
 import { configWithout, coreReaders, markdownWithout, removeApp } from '../remove-app.mjs';
 
 function git(dir, ...args) {
@@ -70,6 +75,9 @@ test('product, development records and adopter-owned paths are told apart', () =
   assert.ok(isUpdated('scripts/lib/tags.mjs'));
   assert.ok(!isUpdated('docs/backlog.md'));
   assert.ok(!isUpdated('apps/shop/specs/a.spec.ts'));
+  // The source of the package stays with the framework; a package of the project's own does not.
+  assert.ok(!isUpdated('packages/create-web-qa/index.mjs'));
+  assert.ok(isUpdated('packages/create-web-qa-tools/index.mjs'));
 });
 
 test('releases are v<x.y.z> tags compared by number', () => {
@@ -161,6 +169,85 @@ test('an update applies the product changes, keeps the project changes and recor
   const again = frameworkUpdate(copy, { to: 'v0.2.0' });
   assert.equal(again.code, 1);
   assert.match(again.lines[0], /v0\.2\.0 is not later than v0\.2\.0/);
+});
+
+/**
+ * The framework at v0.4.0 and v0.5.0, and the project `npm create web-qa@0.4.0` made: without the
+ * package's source and the records, under its own name, with its documents linked to the records the
+ * way that release wrote them (a link inside a link, FUT-22).
+ */
+function upstreamAndGenerated() {
+  const manifest = (version, extra = {}) =>
+    `${JSON.stringify({ name: 'framework', version, ...extra }, null, 2)}\n`;
+  const lock = (version, a, name = 'framework') =>
+    `${JSON.stringify({ name, version, packages: { '': { name, version }, 'node_modules/a': { version: a } } }, null, 2)}\n`;
+  const guide = '# Guide\n\nSee [`docs/backlog.md`](backlog.md) and [adr](adr/0001-a.md).\n';
+  const upstream = repoWith(
+    {
+      'package.json': manifest('0.4.0'),
+      'package-lock.json': lock('0.4.0', '1.0.0'),
+      'packages/create-web-qa/package.json': manifest('0.4.0'),
+      'scripts/__tests__/create-package.test.mjs': 'import "../../packages/create-web-qa/i.mjs";\n',
+      'docs/guide.md': guide,
+      'docs/backlog.md': '# Backlog\n',
+    },
+    'framework-',
+  );
+  git(upstream, 'tag', 'v0.4.0');
+  write(upstream, {
+    'package.json': manifest('0.5.0', { scripts: { gates: 'new' } }),
+    'package-lock.json': lock('0.5.0', '1.1.0'),
+    'packages/create-web-qa/package.json': manifest('0.5.0'),
+    'packages/create-web-qa/__tests__/create-package.test.mjs': 'import "../i.mjs";\n',
+    'scripts/__tests__/create-package.test.mjs': null,
+    'docs/guide.md': `${guide}\nNew, with [a decision](adr/0002-b.md).\n`,
+  });
+  commitAll(upstream, 'v0.5.0');
+  git(upstream, 'tag', 'v0.5.0');
+  const at = (path) => `${FRAMEWORK_REPOSITORY}/blob/v0.4.0/${path}`;
+  const project = repoWith(
+    {
+      'package.json': manifest('0.0.0').replace('framework', 'shop-qa'),
+      'package-lock.json': lock('0.0.0', '1.0.0', 'shop-qa'),
+      'scripts/__tests__/create-package.test.mjs': 'import "../../packages/create-web-qa/i.mjs";\n',
+      'docs/guide.md': `# Guide\n\nSee [[docs/backlog.md](${at('docs/backlog.md')})](${at('docs/backlog.md')}) and [adr](${at('docs/adr/0001-a.md')}).\n`,
+      '.web-qa.json': `${JSON.stringify({ repository: upstream, release: 'v0.4.0' })}\n`,
+    },
+    'generated-',
+  );
+  return { project };
+}
+
+test('a generated project takes a release without a conflict over its name, links or the package', () => {
+  const { project } = upstreamAndGenerated();
+  const { code, lines } = frameworkUpdate(project, { to: 'v0.5.0', write: true });
+  assert.equal(code, 0, lines.join('\n'));
+  assert.deepEqual(lines.slice(1, -1), [
+    '  M docs/guide.md',
+    '  M package-lock.json',
+    '  M package.json',
+    '  D scripts/__tests__/create-package.test.mjs',
+  ]);
+  const read = (path) => readFileSync(join(project, path), 'utf8');
+  assert.deepEqual(JSON.parse(read('package.json')), {
+    name: 'shop-qa',
+    version: '0.0.0',
+    scripts: { gates: 'new' },
+  });
+  const lock = JSON.parse(read('package-lock.json'));
+  assert.deepEqual(lock.packages, {
+    '': { name: 'shop-qa', version: '0.0.0' },
+    'node_modules/a': { version: '1.1.0' },
+  });
+  // The suite of a package the project does not have is gone, and nothing of the package came.
+  assert.ok(!existsSync(join(project, 'scripts/__tests__/create-package.test.mjs')));
+  assert.ok(!existsSync(join(project, 'packages')));
+  const at = (path) => `${FRAMEWORK_REPOSITORY}/blob/v0.5.0/${path}`;
+  assert.equal(
+    read('docs/guide.md'),
+    `# Guide\n\nSee [\`docs/backlog.md\`](${at('docs/backlog.md')}) and [adr](${at('docs/adr/0001-a.md')}).\n` +
+      `\nNew, with [a decision](${at('docs/adr/0002-b.md')}).\n`,
+  );
 });
 
 test('a change to the same lines is left as a conflict to resolve', () => {

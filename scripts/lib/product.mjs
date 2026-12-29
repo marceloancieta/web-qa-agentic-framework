@@ -6,6 +6,10 @@
 //                        decisions, community files and the test of those files. A project that
 //                        adopts the framework keeps its own instead; none of them is shipped.
 //                        The repository settings are product: the CI needs them in any copy.
+//   the package          packages/create-web-qa/, the source of `create-web-qa` with its tests: only
+//                        the framework publishes it, so it is not shipped and not updated. What
+//                        tests it stays in that folder, since a suite outside it that imports it
+//                        fails in every generated project (FUT-21).
 //   adopter-owned        the example packs and their skills: shipped so the project starts with
 //                        a worked example, then the project's own to change or remove
 //                        (`npm run remove:app`), so a framework update never touches them.
@@ -27,9 +31,16 @@ export const DEVELOPMENT_RECORDS = [
   'scripts/__tests__/community-files.test.mjs',
 ];
 
+/** The source of the package that makes a project, where the framework keeps it. */
+export const PACKAGE_DIR = 'packages/create-web-qa';
+
 /** True when `path` (repository-relative, `/`-separated) is under one of `prefixes`. */
 export const isUnder = (path, prefixes) =>
   prefixes.some((prefix) => (prefix.endsWith('/') ? path.startsWith(prefix) : path === prefix));
+
+/** True when `path` is product: neither a development record nor the package's source. */
+export const isProduct = (path) =>
+  !isUnder(path, DEVELOPMENT_RECORDS) && !isUnder(path, [`${PACKAGE_DIR}/`]);
 
 /** A pack's files and its skill: `apps/<pack>/` and `.claude/skills/<pack>-ui/`. */
 export function packPaths(pack) {

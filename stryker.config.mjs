@@ -38,6 +38,6 @@ export default {
   mutate: ['scripts/lib/**/*.mjs'],
   testRunner: 'tap',
   plugins: ['@stryker-mutator/tap-runner'],
-  tap: { testFiles: ['scripts/__tests__/*.test.mjs'] },
+  tap: { testFiles: ['scripts/__tests__/*.test.mjs', 'packages/*/__tests__/*.test.mjs'] },
   coverageAnalysis: 'perTest',
 };

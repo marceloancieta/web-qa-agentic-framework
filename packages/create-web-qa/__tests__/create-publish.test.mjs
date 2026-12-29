@@ -8,11 +8,11 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { parse } from 'yaml';
-import { publishProblems } from '../../packages/create-web-qa/prepublish.mjs';
-import { PACKAGE_DIR, releaseProblems } from '../create-package.mjs';
-import { byHand, DEFAULT_MINUTES, readBack } from '../create-readback.mjs';
-import { REPO_ROOT } from '../lib/cli.mjs';
-import { FRAMEWORK_REPOSITORY } from '../lib/product.mjs';
+import { publishProblems } from '../prepublish.mjs';
+import { releaseProblems } from '../../../scripts/create-package.mjs';
+import { byHand, DEFAULT_MINUTES, readBack } from '../../../scripts/create-readback.mjs';
+import { REPO_ROOT } from '../../../scripts/lib/cli.mjs';
+import { FRAMEWORK_REPOSITORY, PACKAGE_DIR } from '../../../scripts/lib/product.mjs';
 
 const WORKFLOWS = join(REPO_ROOT, '.github', 'workflows');
 const readJson = (path) => JSON.parse(readFileSync(join(REPO_ROOT, path), 'utf8'));
@@ -90,7 +90,7 @@ test('the package is published from a release tag of its own repository, with no
   const workflow = parse(text);
   assert.deepEqual(workflow.on, { push: { tags: ['v[0-9]+.[0-9]+.[0-9]+'] } });
   assert.deepEqual(workflow.permissions, {});
-  assert.deepEqual(Object.keys(workflow.jobs), ['create-web-qa', 'github-release']);
+  assert.deepEqual(Object.keys(workflow.jobs), ['new-project', 'create-web-qa', 'github-release']);
   const job = workflow.jobs['create-web-qa'];
   const slug = new URL(FRAMEWORK_REPOSITORY).pathname.slice(1);
   assert.equal(readJson(`${PACKAGE_DIR}/package.json`).repository.url, FRAMEWORK_REPOSITORY);
@@ -118,6 +118,19 @@ test('the package is published from a release tag of its own repository, with no
     readJson('package.json').scripts['create:publish'],
     'npm stage publish reports/create-web-qa/package --access public --provenance',
   );
+
+  // A new project of the tag passes its gates first (FUT-21), in a job that installs dependencies
+  // and so holds no publish credential. ci.yml runs the same check on every change.
+  assert.equal(job.needs, 'new-project');
+  const check = workflow.jobs['new-project'];
+  assert.equal(check.if, job.if);
+  assert.equal(check.environment, undefined);
+  assert.deepEqual(check.permissions, { contents: 'read' });
+  assert.equal(check.steps.at(-1).run, 'npm run create:check');
+  const ci = parse(readFileSync(join(WORKFLOWS, 'ci.yml'), 'utf8'));
+  assert.equal(check.env.GITLEAKS_VERSION, ci.env.GITLEAKS_VERSION);
+  assert.equal(ci.jobs['new-project'].steps.at(-1).run, 'npm run create:check');
+  assert.ok(ci.jobs['new-project'].env.FRAMEWORK.includes(`'${slug}'`));
 
   // The GitHub release follows the publish, and can neither publish nor wait in its environment.
   const release = workflow.jobs['github-release'];

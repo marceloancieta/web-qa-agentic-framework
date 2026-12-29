@@ -460,6 +460,15 @@ test('every job of the GitHub workflow has a time limit', () => {
   }
 });
 
+// `required` counts a skipped job as red, so a job that is only the framework's skips its steps in a
+// project's repository and never itself (FUT-21).
+test('the check of a new project runs in the framework only, and is green elsewhere', () => {
+  const job = workflow.jobs['new-project'];
+  assert.equal(job.if, undefined);
+  assert.match(job.env.FRAMEWORK, /^\$\{\{ github\.repository == '[\w-]+\/[\w-]+' \}\}$/);
+  for (const step of job.steps) assert.match(step.if, /^(?:\$\{\{ )?env\.FRAMEWORK == 'true'/);
+});
+
 test('the required job depends on every other job of the change', () => {
   const { jobs } = workflow;
   // The weekly jobs (flake, performance) run on the schedule and on demand, never for a change.

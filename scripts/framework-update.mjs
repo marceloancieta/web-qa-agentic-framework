@@ -5,7 +5,13 @@
  * by `npm create web-qa`. Such a project shares no history with the framework, so the update is a
  * patch: the difference between the release the project holds and the one asked for, over the
  * product files only (scripts/lib/product.mjs), applied with a three-way merge so the project's own
- * changes stay. The framework's development records and the app packs are never touched.
+ * changes stay. The framework's development records, the source of the package that makes a project
+ * and the app packs are never touched.
+ *
+ * What the project was given is not the release byte for byte: its package.json and lockfile carry
+ * its own name and version, and in a project of `npm create web-qa` the documents link to the
+ * framework's records. Both releases are read as the project would have received them, so none of
+ * that is taken for a change of the project's own (FUT-21).
  *
  *   node scripts/framework-update.mjs --to <tag> [--from <tag>] [--repository <url>] [--write]
  *
@@ -21,7 +27,8 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -31,12 +38,18 @@ import {
   DEVELOPMENT_RECORDS,
   FRAMEWORK_REPOSITORY,
   isAdopterOwned,
+  isProduct,
   isUnder,
+  linkRecords,
 } from './lib/product.mjs';
 
 export const RECORD_FILE = '.web-qa.json';
 const TAG = /^v(\d+)\.(\d+)\.(\d+)$/;
 const REF_PREFIX = 'refs/web-qa/';
+/** The files that carry the name and version of the project. */
+const MANIFESTS = ['package.json', 'package-lock.json'];
+/** The last release whose documents had a link inside a link (FUT-22). */
+const LAST_NESTED = 'v0.4.0';
 
 /** `[major, minor, patch]` of a release tag, or null when it is not `v<x.y.z>`. */
 export function releaseOf(tag) {
@@ -52,7 +65,7 @@ export function isLater(a, b) {
 }
 
 /** True when a path changed between releases belongs to the update. */
-export const isUpdated = (path) => !isUnder(path, DEVELOPMENT_RECORDS) && !isAdopterOwned(path);
+export const isUpdated = (path) => isProduct(path) && !isAdopterOwned(path);
 
 /** The record of the release a project holds, or `{}` when it has none. */
 export function readRecord(root) {
@@ -60,25 +73,84 @@ export function readRecord(root) {
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
 }
 
-function git(root, args, input) {
-  const run = spawnSync('git', args, { cwd: root, env: gitEnv(), encoding: 'utf8', input });
+function git(root, args, input, env = {}) {
+  const run = spawnSync('git', args, {
+    cwd: root,
+    env: { ...gitEnv(), ...env },
+    encoding: 'utf8',
+    input,
+    maxBuffer: 256 * 1024 * 1024, // the patch of a release holds every file it changes
+  });
   return { ok: run.status === 0, stdout: run.stdout ?? '', stderr: (run.stderr ?? '').trim() };
 }
 
+/** The output of a git command that must succeed. */
+function must(root, args, input, env) {
+  const run = git(root, args, input, env);
+  if (!run.ok) throw new Error(`git ${args[0]} failed: ${run.stderr}`);
+  return run.stdout;
+}
+
+/** A release's package.json or lockfile (`text`) under the name and version of the project's own. */
+function withOwnName(text, own) {
+  const json = JSON.parse(text);
+  const pairs = [[json, own]];
+  if (json.packages?.[''] && own.packages?.['']) pairs.push([json.packages[''], own.packages['']]);
+  for (const [released, project] of pairs)
+    for (const key of ['name', 'version'])
+      if (key in released && key in project) released[key] = project[key];
+  return `${JSON.stringify(json, null, 2)}\n`;
+}
+
+/** A release's document as `npm create web-qa` of that release wrote it. */
+function withRecordLinks(text, path, tag) {
+  const linked = linkRecords(text, path, tag);
+  if (isLater(tag, LAST_NESTED)) return linked;
+  return linked.replace(/`([\w./-]+\.md)`/g, (whole, record) =>
+    isUnder(record, DEVELOPMENT_RECORDS)
+      ? `[${record}](${FRAMEWORK_REPOSITORY}/blob/${tag}/${record})`
+      : whole,
+  );
+}
+
+/** True when the project's documents link to the records at `tag`: `npm create web-qa` made it. */
+function isGenerated(root, tag) {
+  const link = `${FRAMEWORK_REPOSITORY}/blob/${tag}/`;
+  return git(root, ['grep', '-q', '-F', '-e', link, '--', '*.md']).ok;
+}
+
+/** The tree of a fetched release as the project received it, or would have: its object id. */
+function receivedTree(root, tag, generated) {
+  const dir = mkdtempSync(join(tmpdir(), 'web-qa-update-'));
+  const index = { GIT_INDEX_FILE: join(dir, 'index') };
+  try {
+    must(root, ['read-tree', `${REF_PREFIX}${tag}`], undefined, index);
+    const entries = must(root, ['ls-files', '--stage', '-z'], undefined, index);
+    for (const entry of entries.split('\0').filter(Boolean)) {
+      const [info, path] = entry.split('\t');
+      const [mode, object] = info.split(' ');
+      const own = MANIFESTS.includes(path) && existsSync(join(root, path));
+      if (!own && !(generated && path.endsWith('.md') && isUpdated(path))) continue;
+      const text = must(root, ['cat-file', 'blob', object]);
+      const received = own
+        ? withOwnName(text, JSON.parse(readFileSync(join(root, path), 'utf8')))
+        : withRecordLinks(text, path, tag);
+      if (received === text) continue;
+      const written = must(root, ['hash-object', '-w', '--stdin'], received).trim();
+      must(root, ['update-index', '--cacheinfo', `${mode},${written},${path}`], undefined, index);
+    }
+    return must(root, ['write-tree'], undefined, index).trim();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 /**
- * The changes between two fetched releases that the update takes: `[{ status, path }]`, with
- * status A (added), M (modified) or D (deleted); a rename is a deletion and an addition.
+ * The changes between two trees that the update takes: `[{ status, path }]`, with status A (added),
+ * M (modified) or D (deleted); a rename is a deletion and an addition.
  */
-export function plannedChanges(root, from, to) {
-  const diff = git(root, [
-    'diff',
-    '--no-renames',
-    '--name-status',
-    `${REF_PREFIX}${from}`,
-    `${REF_PREFIX}${to}`,
-  ]);
-  if (!diff.ok) throw new Error(`git diff failed: ${diff.stderr}`);
-  return diff.stdout
+function plannedChanges(root, from, to) {
+  return must(root, ['diff', '--no-renames', '--name-status', from, to])
     .split('\n')
     .filter(Boolean)
     .map((line) => {
@@ -98,17 +170,8 @@ function fetchReleases(root, repository, tags) {
 
 /** Apply the planned changes with a three-way merge; the paths left with conflicts. */
 function applyChanges(root, from, to, paths) {
-  const patch = git(root, [
-    'diff',
-    '--no-renames',
-    '--binary',
-    `${REF_PREFIX}${from}`,
-    `${REF_PREFIX}${to}`,
-    '--',
-    ...paths,
-  ]);
-  if (!patch.ok) throw new Error(`git diff failed: ${patch.stderr}`);
-  const applied = git(root, ['apply', '--3way', '--index', '--whitespace=nowarn'], patch.stdout);
+  const patch = must(root, ['diff', '--no-renames', '--binary', from, to, '--', ...paths]);
+  const applied = git(root, ['apply', '--3way', '--index', '--whitespace=nowarn'], patch);
   if (applied.ok) return [];
   const unmerged = git(root, ['diff', '--name-only', '--diff-filter=U']);
   const conflicts = unmerged.stdout.split('\n').filter(Boolean);
@@ -146,7 +209,9 @@ export function frameworkUpdate(root, { to, from, repository, write = false }) {
     };
 
   fetchReleases(root, source.repository, [source.from, to]);
-  const changes = plannedChanges(root, source.from, to);
+  const generated = isGenerated(root, source.from);
+  const [fromTree, toTree] = [source.from, to].map((tag) => receivedTree(root, tag, generated));
+  const changes = plannedChanges(root, fromTree, toTree);
   const lines = [
     `${source.from} -> ${to}: ${changes.length} product file(s) change`,
     ...changes.map((change) => `  ${change.status} ${change.path}`),
@@ -157,8 +222,8 @@ export function frameworkUpdate(root, { to, from, repository, write = false }) {
 
   const conflicts = applyChanges(
     root,
-    source.from,
-    to,
+    fromTree,
+    toTree,
     changes.map((change) => change.path),
   );
   writeFileSync(

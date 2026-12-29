@@ -6,11 +6,16 @@ import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { create, GITIGNORE, projectName } from '../../packages/create-web-qa/index.mjs';
-import { buildPackage, PACKAGE_DIR, shippedFiles } from '../create-package.mjs';
-import { REPO_ROOT } from '../lib/cli.mjs';
-import { gitEnv } from '../lib/git.mjs';
-import { FRAMEWORK_REPOSITORY, linkRecords, nestedLinks } from '../lib/product.mjs';
+import { create, GITIGNORE, projectName } from '../index.mjs';
+import { buildPackage, shippedFiles } from '../../../scripts/create-package.mjs';
+import { REPO_ROOT } from '../../../scripts/lib/cli.mjs';
+import { gitEnv } from '../../../scripts/lib/git.mjs';
+import {
+  FRAMEWORK_REPOSITORY,
+  linkRecords,
+  nestedLinks,
+  PACKAGE_DIR,
+} from '../../../scripts/lib/product.mjs';
 
 const readJson = (path) => JSON.parse(readFileSync(join(REPO_ROOT, path), 'utf8'));
 
@@ -108,6 +113,17 @@ test(
       assert.ok(!files.has(file), `${file} is the framework's own`);
   },
 );
+
+test('no suite that ships imports the package, which does not ship', SHIPPED, () => {
+  const importing = shippedFiles().filter(
+    (file) =>
+      /\.(?:mjs|js|ts|mts)$/.test(file) &&
+      /(?:from|import\()\s*'[^']*packages\/create-web-qa\//.test(
+        readFileSync(join(REPO_ROOT, file), 'utf8'),
+      ),
+  );
+  assert.deepEqual(importing, []);
+});
 
 test('links and paths into a development record point at the framework at the release tag', () => {
   const at = (path) => `${FRAMEWORK_REPOSITORY}/blob/v1.2.3/${path}`;
@@ -215,6 +231,18 @@ function template() {
     join(dir, 'package.json'),
     JSON.stringify({ name: 'web-qa-agentic-framework', version: '9.9.9', scripts: { gates: 'x' } }),
   );
+  writeFileSync(
+    join(dir, 'package-lock.json'),
+    JSON.stringify({
+      name: 'web-qa-agentic-framework',
+      version: '9.9.9',
+      lockfileVersion: 3,
+      packages: {
+        '': { name: 'web-qa-agentic-framework', version: '9.9.9', license: 'x' },
+        'node_modules/a': { version: '1.0.0' },
+      },
+    }),
+  );
   writeFileSync(join(dir, GITIGNORE), 'node_modules/\n');
   mkdirSync(join(dir, 'docs'));
   writeFileSync(join(dir, 'docs', 'a.md'), '# A\n');
@@ -236,6 +264,16 @@ test('a project is created from the template, named after its folder, with its r
     version: '0.0.0',
     scripts: { gates: 'x' },
     private: true,
+  });
+  // The lockfile names the project too, so the first install leaves it as it was committed.
+  assert.deepEqual(JSON.parse(readFileSync(join(target, 'package-lock.json'), 'utf8')), {
+    name: 'shop-qa',
+    version: '0.0.0',
+    lockfileVersion: 3,
+    packages: {
+      '': { name: 'shop-qa', version: '0.0.0', license: 'x' },
+      'node_modules/a': { version: '1.0.0' },
+    },
   });
   assert.deepEqual(JSON.parse(readFileSync(join(target, '.web-qa.json'), 'utf8')), {
     repository: FRAMEWORK_REPOSITORY,

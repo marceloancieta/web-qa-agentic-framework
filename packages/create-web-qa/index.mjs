@@ -41,6 +41,15 @@ export function projectName(dir) {
   return name.slice(0, end) || 'web-qa-project';
 }
 
+/** `json` (a package.json, or a lockfile with its root package) under the project's own name. */
+function named(json, name) {
+  const own = { name, version: '0.0.0' };
+  const packages = json.packages?.['']
+    ? { packages: { ...json.packages, '': { ...json.packages[''], ...own } } }
+    : {};
+  return { ...json, ...own, ...packages };
+}
+
 /**
  * Create the project in `target` from the template folder `template`: `{ code, lines }`, the exit
  * code and what to print.
@@ -52,12 +61,14 @@ export function create(template, target, { version, repository }) {
   cpSync(template, target, { recursive: true });
   if (existsSync(join(target, GITIGNORE)))
     renameSync(join(target, GITIGNORE), join(target, '.gitignore'));
-  const manifestFile = join(target, 'package.json');
-  const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
-  writeFileSync(
-    manifestFile,
-    `${JSON.stringify({ ...manifest, name: projectName(target), version: '0.0.0', private: true }, null, 2)}\n`,
-  );
+  // The lockfile too, or the first npm command would change it.
+  for (const file of ['package.json', 'package-lock.json']) {
+    const path = join(target, file);
+    if (!existsSync(path)) continue;
+    const json = named(JSON.parse(readFileSync(path, 'utf8')), projectName(target));
+    if (file === 'package.json') json.private = true;
+    writeFileSync(path, `${JSON.stringify(json, null, 2)}\n`);
+  }
   writeFileSync(
     join(target, '.web-qa.json'),
     `${JSON.stringify({ repository, release: `v${version}` }, null, 2)}\n`,

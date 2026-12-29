@@ -9,6 +9,7 @@
 #         → destructive lane       │
 #         → web vitals lane        ┘
 #         → zap lane: ZAP baseline scans of a disposable Juice Shop and Spree, judged by themselves
+#         → new project: one made from the package of this checkout passes its own gates (FUT-21)
 #   required: one verdict over all of the above, the check branch protection requires
 #   flake lane: weekly and on demand only
 #   performance: the Lighthouse lane, weekly and on demand only
@@ -235,6 +236,43 @@ jobs:
           path: reports/zap/
           retention-days: 14
 
+  # A project made by `npm create web-qa` passes its gates before anything in it changes (FUT-21):
+  # the package is built from this checkout, and a project made from it runs its own gates. Only the
+  # framework publishes the package, so in any other repository every step is skipped; the job still
+  # succeeds, as `required` needs (publish.yml runs the same check before it stages a version).
+  new-project:
+    needs: gates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      FRAMEWORK: ${{ github.repository == 'marceloancieta/web-qa-agentic-framework' }}
+    steps:
+      - if: env.FRAMEWORK == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: env.FRAMEWORK == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install gitleaks
+        if: env.FRAMEWORK == 'true'
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz -C /usr/local/bin gitleaks
+      - if: env.FRAMEWORK == 'true'
+        run: npm ci --ignore-scripts
+      - if: ${{ env.FRAMEWORK == 'true' && !env.ACT }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/qa-apt-packages
+          key: apt-packages-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: apt-packages-${{ runner.os }}-
+      - if: env.FRAMEWORK == 'true'
+        run: npm run ci:browsers
+        env:
+          QA_APT_CACHE: '1'
+      - if: env.FRAMEWORK == 'true'
+        run: npm run create:check
+
   report:
     needs: [gates, suite, spree, lane]
     # It also runs when a shard or a lane failed, to report the failures; not when the run was
@@ -287,7 +325,7 @@ jobs:
   # only when every job of the change succeeded. It runs even when one failed, since a required
   # check that is skipped counts as passed.
   required:
-    needs: [gates, suite, spree, lane, zap, report]
+    needs: [gates, suite, spree, lane, zap, new-project, report]
     if: ${{ always() && github.event_name != 'schedule' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5

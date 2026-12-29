@@ -28,10 +28,9 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { REPO_ROOT } from './lib/cli.mjs';
 import { gitEnv } from './lib/git.mjs';
-import { DEVELOPMENT_RECORDS, isUnder, linkRecords, nestedLinks } from './lib/product.mjs';
+import { isProduct, linkRecords, nestedLinks, PACKAGE_DIR } from './lib/product.mjs';
 import { spawnFailure } from './lib/spawn.mjs';
 
-export const PACKAGE_DIR = 'packages/create-web-qa';
 /** The files of the package's source folder that the build copies; `files` decides what ships. */
 const SOURCE_FILES = ['package.json', 'index.mjs', 'README.md', 'prepublish.mjs'];
 const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
@@ -40,10 +39,7 @@ const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
 export function shippedFiles(root = REPO_ROOT) {
   const run = spawnSync('git', ['ls-files', '-z'], { cwd: root, env: gitEnv(), encoding: 'utf8' });
   if (run.status !== 0) throw new Error(`git ls-files failed: ${run.stderr}`);
-  return run.stdout
-    .split('\0')
-    .filter(Boolean)
-    .filter((file) => !isUnder(file, DEVELOPMENT_RECORDS) && !file.startsWith(`${PACKAGE_DIR}/`));
+  return run.stdout.split('\0').filter(Boolean).filter(isProduct);
 }
 
 /**
@@ -101,6 +97,20 @@ export function buildPackage(
   return { dir, files };
 }
 
+/** Pack the folder `buildPackage` made with `npm pack`, beside it: the tarball's file name. */
+export function packPackage(dir) {
+  // A fixed command through the shell, as lanes.mjs does, so `npm` resolves to npm.cmd on Windows;
+  // the destination is the folder above the package, so no path goes into the command.
+  const pack = spawnSync('npm pack --pack-destination ..', {
+    cwd: dir,
+    encoding: 'utf8',
+    shell: true,
+  });
+  if (pack.status !== 0)
+    throw new Error(`npm pack failed: ${spawnFailure(pack) ?? pack.stderr.trim()}`);
+  return pack.stdout.trim().split('\n').at(-1);
+}
+
 function main() {
   const { values } = parseArgs({ options: { out: { type: 'string' }, tag: { type: 'string' } } });
   const out = resolve(values.out ?? join(REPO_ROOT, 'reports', 'create-web-qa'));
@@ -114,18 +124,7 @@ function main() {
     if (problems.length > 0) throw new Error(`not a release: ${problems.join('; ')}`);
   }
   const { dir, files } = buildPackage(REPO_ROOT, out, { tag: values.tag ?? null });
-  // A fixed command through the shell, as lanes.mjs does, so `npm` resolves to npm.cmd on Windows;
-  // the destination is the folder above the package, so no path goes into the command.
-  const pack = spawnSync('npm pack --pack-destination ..', {
-    cwd: dir,
-    encoding: 'utf8',
-    shell: true,
-  });
-  if (pack.status !== 0)
-    throw new Error(`npm pack failed: ${spawnFailure(pack) ?? pack.stderr.trim()}`);
-  console.log(
-    `create-package: ${files.length} template files; ${join(out, pack.stdout.trim().split('\n').at(-1))}`,
-  );
+  console.log(`create-package: ${files.length} template files; ${join(out, packPackage(dir))}`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

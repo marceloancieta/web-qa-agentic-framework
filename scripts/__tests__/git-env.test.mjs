@@ -6,7 +6,7 @@
 // git command lands in the decoy, one that fails.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gitEnv } from '../lib/git.mjs';
@@ -27,10 +27,29 @@ test('gitEnv drops every variable of git, in any case, and keeps the others', ()
   assert.deepEqual(gitEnv({}), {});
 });
 
-test('the default suites are every test file of scripts/__tests__, this one included', () => {
+test('the default suites are those of the scripts and of each package, this one included', () => {
   const suites = defaultSuites().map((file) => file.replaceAll('\\', '/'));
   assert.ok(suites.includes('scripts/__tests__/git-env.test.mjs'));
-  assert.ok(suites.every((file) => /^scripts\/__tests__\/[^/]+\.test\.mjs$/.test(file)));
+  const suitePath = /^(?:scripts|packages\/[\w-]+)\/__tests__\/[^/]+\.test\.mjs$/;
+  assert.ok(suites.every((file) => suitePath.test(file)));
+});
+
+test('a project with no packages, or a package with no suites, has the suites of the scripts', () => {
+  const root = mkdtempSync(join(tmpdir(), 'suites-'));
+  const add = (dir, name) => {
+    mkdirSync(join(root, dir), { recursive: true });
+    if (name) writeFileSync(join(root, dir, name), '');
+  };
+  const suites = () => defaultSuites(root).map((file) => file.replaceAll('\\', '/'));
+  add('scripts/__tests__', 'a.test.mjs');
+  assert.deepEqual(suites(), ['scripts/__tests__/a.test.mjs']);
+  add('packages/bare');
+  add('packages/made/__tests__', 'b.test.mjs');
+  add('packages/made/__tests__', 'helper.mjs');
+  assert.deepEqual(suites(), [
+    'scripts/__tests__/a.test.mjs',
+    'packages/made/__tests__/b.test.mjs',
+  ]);
 });
 
 /** A suite file in `dir` whose single test runs `body`; `marker` is written when it ran. */

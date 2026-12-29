@@ -125,7 +125,7 @@ web-qa-agentic-framework/
   helpers/  fixtures/        core
   scripts/  lib/ tm/ tracker/ lint-*.mjs app-map.mjs scaffold-app.mjs ...
   docker/                    pinned Playwright image, compose files for the local packs
-  packages/create-web-qa/    the npm package that starts a project
+  packages/create-web-qa/    the npm package that starts a project, with its tests
   docs/  adr/ guides/ templates/ tracker/ architecture.md backlog.md onboarding.md
          repository-settings.md test-management.md
   schemas/qa-config.schema.json
@@ -289,7 +289,8 @@ web-qa-agentic-framework/
   [`.github/workflows/publish.yml`](../.github/workflows/publish.yml) with npm trusted publishing
   and provenance, after the owner approves it; the version is only staged, and reaches the registry
   when the owner approves it again on npm with two-factor authentication. The job installs no
-  dependency.
+  dependency. It waits for one that makes a project from the package and runs the project's gates
+  (`npm run create:check`), which the CI also runs on every change.
 - Advisory review: on each pull request with the `ANTHROPIC_API_KEY` secret, Claude reads the diff
   against [`.github/pr-review-rubric.md`](../.github/pr-review-rubric.md), which leaves out what the
   gates check, and posts one comment (`npm run review:pr`,
