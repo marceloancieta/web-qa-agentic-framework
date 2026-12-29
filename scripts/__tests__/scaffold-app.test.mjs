@@ -153,10 +153,13 @@ test('an existing pack skill is never overwritten either', () => {
 });
 
 test('the CLI plans without writing, and refuses bad options with exit 2', () => {
+  // A project may have a pack of this very name, so its folder is compared, not expected missing.
+  const folder = join(import.meta.dirname, '..', '..', 'apps', 'book-store');
+  const before = existsSync(folder);
   const planned = run('--name', 'book-store', '--base-url', 'http://localhost:8080');
   assert.equal(planned.status, 0);
   assert.match(planned.stdout, /nothing written; add --write/);
   assert.match(planned.stdout, /apps\/book-store\/specs\/smoke\/home\.spec\.ts/);
-  assert.equal(existsSync(join(import.meta.dirname, '..', '..', 'apps', 'book-store')), false);
+  assert.equal(existsSync(folder), before);
   assert.equal(run('--name', 'Bad').status, 2);
 });
