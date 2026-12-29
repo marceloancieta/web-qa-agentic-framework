@@ -3,14 +3,14 @@
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { create, GITIGNORE, projectName } from '../../packages/create-web-qa/index.mjs';
-import { linkRecords, PACKAGE_DIR, shippedFiles } from '../create-package.mjs';
+import { buildPackage, PACKAGE_DIR, shippedFiles } from '../create-package.mjs';
 import { REPO_ROOT } from '../lib/cli.mjs';
 import { gitEnv } from '../lib/git.mjs';
-import { FRAMEWORK_REPOSITORY } from '../lib/product.mjs';
+import { FRAMEWORK_REPOSITORY, linkRecords, nestedLinks } from '../lib/product.mjs';
 
 const readJson = (path) => JSON.parse(readFileSync(join(REPO_ROOT, path), 'utf8'));
 
@@ -129,6 +129,73 @@ test('links and paths into a development record point at the framework at the re
     linkRecords('[backlog](docs/backlog.md#v020)', 'AGENTS.md', 'v1.2.3'),
     `[backlog](${at('docs/backlog.md')}#v020)`,
   );
+});
+
+test('a path that is the text of a link stays as text, and the link leads to the record', () => {
+  const at = (path) => `${FRAMEWORK_REPOSITORY}/blob/v1.2.3/${path}`;
+  const linked = (text, file = 'AGENTS.md') => linkRecords(text, file, 'v1.2.3');
+  assert.equal(
+    linked('[`docs/backlog.md`](docs/backlog.md), [the `CHANGELOG.md` of it](CHANGELOG.md#v1)'),
+    `[\`docs/backlog.md\`](${at('docs/backlog.md')}), [the \`CHANGELOG.md\` of it](${at('CHANGELOG.md')}#v1)`,
+  );
+  assert.equal(
+    linked('[`CONTRIBUTING.md`](../CONTRIBUTING.md)', 'docs/repository-settings.md'),
+    `[\`CONTRIBUTING.md\`](${at('CONTRIBUTING.md')})`,
+  );
+  // The text of a link that is not a record, an anchor of the page and a site.
+  for (const same of [
+    '[`docs/backlog.md`](docs/architecture.md)',
+    '[`docs/backlog.md`](#open-work)',
+    '[`docs/backlog.md`](https://example.com/x)',
+  ])
+    assert.equal(linked(same), same);
+  // Brackets that are not a link do not protect the path in them.
+  assert.equal(linked('[see `SECURITY.md`]'), `[see [SECURITY.md](${at('SECURITY.md')})]`);
+});
+
+test('a link inside a link is found; an image in a link, code and separate links are not', () => {
+  const nested = '[[docs/backlog.md](https://x.test/a)](https://x.test/a)';
+  assert.deepEqual(nestedLinks(`See ${nested} now.`), [nested]);
+  assert.equal(nestedLinks('[see [a](b) and more](c)').length, 1);
+  for (const fine of [
+    '[![CI](https://x.test/badge.svg)](https://x.test/runs)',
+    '[a](b) and [c](d)',
+    '[[1] note](c)',
+    '- [ ] a task with [a](b)',
+    '`[[a](b)](c)`',
+    '```md\n[[a](b)](c)\n```\n',
+  ])
+    assert.deepEqual(nestedLinks(fine), [], fine);
+});
+
+/** A repository of its own with the package's source and `files`, for the build to read. */
+function frameworkWith(files) {
+  const root = mkdtempSync(join(tmpdir(), 'framework-'));
+  cpSync(join(REPO_ROOT, PACKAGE_DIR), join(root, PACKAGE_DIR), { recursive: true });
+  for (const [file, text] of Object.entries(files)) writeFileSync(join(root, file), text);
+  for (const args of [
+    ['init', '-q'],
+    ['add', '-A'],
+  ])
+    assert.equal(spawnSync('git', args, { cwd: root, env: gitEnv() }).status, 0);
+  return root;
+}
+
+test('the build refuses a document with a link inside a link, and links the records of the rest', () => {
+  const out = () => mkdtempSync(join(tmpdir(), 'built-'));
+  const good = frameworkWith({ 'README.md': 'See [`CHANGELOG.md`](CHANGELOG.md).\n' });
+  const { dir } = buildPackage(good, out());
+  assert.match(
+    readFileSync(join(dir, 'template', 'README.md'), 'utf8'),
+    /^See \[`CHANGELOG\.md`\]\(https:\/\/\S+\/CHANGELOG\.md\)\.\n$/,
+  );
+  const bad = frameworkWith({ 'README.md': 'See [the [guide](a.md)](b.md).\n' });
+  assert.throws(() => buildPackage(bad, out()), /inside a link:\n {2}README\.md: \[the \[guide/);
+});
+
+test('the product has no link inside a link once its records are linked', SHIPPED, () => {
+  const built = buildPackage(REPO_ROOT, mkdtempSync(join(tmpdir(), 'built-')));
+  assert.ok(built.files.length > 0);
 });
 
 test('the package is the framework release: same version, its repository, its bin and files', () => {

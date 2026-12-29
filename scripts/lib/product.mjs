@@ -11,6 +11,8 @@
 //                        (`npm run remove:app`), so a framework update never touches them.
 //   product              every other tracked file.
 
+import { posix } from 'node:path';
+
 /** Where the framework's releases are published, as `v<x.y.z>` tags. */
 export const FRAMEWORK_REPOSITORY = 'https://github.com/marceloancieta/web-qa-agentic-framework';
 
@@ -37,4 +39,39 @@ export function packPaths(pack) {
 /** True when `path` belongs to an app pack or a pack skill rather than to the framework. */
 export function isAdopterOwned(path) {
   return /^apps\/[^/]+\//.test(path) || /^\.claude\/skills\/[^/]+-ui\//.test(path);
+}
+
+// The text of a link: anything but brackets, or one pair of them (an image), within a paragraph.
+const LINK_TEXT = String.raw`\[(?:(?!\r?\n\r?\n)[^[\]]|\[[^[\]]*\])*\]`;
+// A whole link, or a Markdown path in inline code outside one: a link is read first, so a path that
+// is already its text is never read on its own.
+const LINK_OR_PATH = new RegExp(
+  `(${LINK_TEXT}\\()([^)\\s#]*)(#[^)\\s]*)?([^)]*\\))|\`([\\w./-]+\\.md)\``,
+  'g',
+);
+
+/**
+ * A Markdown file of the product with each reference to a development record turned into a link to
+ * that record in the framework's repository at `tag`: a relative link, and a path written as inline
+ * code (from the repository root, as lint-docs reads it), which becomes a plain link unless it is
+ * the text of a link already.
+ */
+export function linkRecords(text, file, tag) {
+  const url = (path) => `${FRAMEWORK_REPOSITORY}/blob/${tag}/${path}`;
+  return text.replace(LINK_OR_PATH, (whole, open, target, anchor = '', close, path) => {
+    if (path) return isUnder(path, DEVELOPMENT_RECORDS) ? `[${path}](${url(path)})` : whole;
+    if (/^[a-z]+:/i.test(target)) return whole;
+    const record = posix.normalize(posix.join(posix.dirname(file), target));
+    return isUnder(record, DEVELOPMENT_RECORDS) ? `${open}${url(record)}${anchor}${close}` : whole;
+  });
+}
+
+const LINK = new RegExp(`${LINK_TEXT}\\([^)]*\\)`, 'g');
+
+/** The links of a Markdown text that hold another link in their text; an image there is fine. */
+export function nestedLinks(markdown) {
+  const prose = markdown.replace(/^ *(```|~~~)[\s\S]*?^ *\1/gm, '').replace(/`[^`\n]*`/g, '');
+  return [...prose.matchAll(LINK)]
+    .map(([link]) => link)
+    .filter((link) => /(?<!!)\[[^[\]]*\]\([^)]*\)/.test(link.slice(1)));
 }
