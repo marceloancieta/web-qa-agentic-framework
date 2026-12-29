@@ -4,7 +4,7 @@
 
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Browser } from '@playwright/test';
 import { isStaticFile, watchPageHealth, type PageHealthOptions } from '../page-health';
 
 const ENGINES = ['chromium', 'firefox', 'webkit'] as const;
@@ -49,31 +49,28 @@ for (const engine of ENGINES) {
       }
     });
 
-    /** Open `url` in the engine under a guard, wait for `ready`, and return what the guard says. */
-    const guarded = async (
-      launch: { launch(): Promise<import('@playwright/test').Browser> },
-      url: string,
-      options: PageHealthOptions,
-      ready: (page: Page) => Promise<void>,
-    ) => {
-      const browser = await launch.launch();
+    let browser: Browser;
+    test.beforeAll(async ({ playwright }) => {
+      browser = await playwright[engine].launch();
+    });
+    test.afterAll(() => browser.close());
+
+    /** Open `url` in the engine under a guard, wait for the page's end, and return what it found. */
+    const guarded = async (url: string, options: PageHealthOptions = {}) => {
+      const page = await browser.newPage();
       try {
-        const page = await browser.newPage();
         const guard = watchPageHealth(page, options);
         await page.goto(url);
-        await ready(page);
-        return { problems: await guard.problems(), guard };
+        await expect(page.locator('html')).toHaveAttribute('data-done', 'yes');
+        // The browser writes its console lines about a resource after the page has seen it fail.
+        await page.waitForTimeout(300);
+        return { problems: await guard.problems(), notes: guard.notes() };
       } finally {
-        await browser.close();
+        await page.close();
       }
     };
 
     /** The page's own script marks the end of what it loads. */
-    const settled = async (page: Page) => {
-      await expect(page.locator('html')).toHaveAttribute('data-done', 'yes');
-      // The browser writes its own console lines about a resource after the page has seen it fail.
-      await page.waitForTimeout(300);
-    };
     const DONE = "document.documentElement.setAttribute('data-done', 'yes')";
 
     for (const nosniff of [false, true]) {
@@ -100,11 +97,9 @@ for (const engine of ENGINES) {
         return { status: 404, type: 'text/html', headers, body: 'not found' };
       };
 
-      test(`a missing stylesheet and a missing JSON file are failed requests, a refused API call is not${nosniff ? ' (nosniff)' : ''}`, async ({
-        playwright,
-      }) => {
+      test(`a missing stylesheet and a missing JSON file are failed requests, a refused API call is not${nosniff ? ' (nosniff)' : ''}`, async () => {
         const url = await started(routes);
-        const { problems } = await guarded(playwright[engine], url, {}, settled);
+        const { problems } = await guarded(url);
         const found = problems.map(
           (p) => `${p.kind} ${/\/[\w/]+\.\w+/.exec(p.detail.replaceAll(url, ''))?.[0]}`,
         );
@@ -115,21 +110,17 @@ for (const engine of ENGINES) {
         ]);
       });
 
-      test(`allowRequests excuses a missing file, with the lines the browser adds about it${nosniff ? ' (nosniff)' : ''}`, async ({
-        playwright,
-      }) => {
+      test(`allowRequests excuses a missing file, with the lines the browser adds about it${nosniff ? ' (nosniff)' : ''}`, async () => {
         const url = await started(routes);
         const options = { allowRequests: ['/theme.css', /\/logo\.png$/] };
-        const { problems } = await guarded(playwright[engine], url, options, settled);
+        const { problems } = await guarded(url, options);
         expect(problems).toEqual([
           { kind: 'failed-request', detail: `GET ${url}/i18n/en.json: 404` },
         ]);
       });
     }
 
-    test('a missing script, font and background image are reported once each', async ({
-      playwright,
-    }) => {
+    test('a missing script, font and background image are reported once each', async () => {
       const url = await started((path) =>
         path === '/'
           ? {
@@ -142,7 +133,7 @@ for (const engine of ENGINES) {
             }
           : undefined,
       );
-      const { problems } = await guarded(playwright[engine], url, {}, settled);
+      const { problems } = await guarded(url);
       expect(problems.map((p) => `${p.kind} ${p.detail.replace(url, '')}`).sort()).toEqual([
         'failed-request GET /app.js: 404',
         'failed-request GET /brand.woff2: 404',
@@ -150,15 +141,109 @@ for (const engine of ENGINES) {
       ]);
     });
 
-    test('a route that answers 404 with a working page is not a missing file', async ({
-      playwright,
-    }) => {
+    /**
+     * A page that breaks `default-src 'self'` with a style, an image, a frame, a request and a form
+     * sent to another origin, and a framed page that breaks its own `frame-ancestors`. `header`
+     * carries both policies.
+     */
+    const policyBreaker = async (header: string, policy = '') => {
+      const other = await started((path) => {
+        if (path === '/logo.svg')
+          return {
+            type: 'image/svg+xml',
+            body: '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"></svg>',
+          };
+        if (path === '/framed')
+          return { headers: { [header]: "frame-ancestors 'none'" }, body: html('') };
+        if (path === '/widget' || path === '/form') return { body: html('') };
+        return { type: 'application/json', headers: { 'access-control-allow-origin': '*' } };
+      });
+      return started((path) => {
+        if (path === '/')
+          return {
+            headers: { [header]: `default-src 'self'; form-action 'self'${policy}` },
+            body: html(
+              '<style>h1 { color: navy }</style>',
+              `<img src="${other}/logo.svg" alt="Logo"><iframe title="Widget" src="${other}/widget"></iframe>
+               <iframe title="Sent" name="sent"></iframe>
+               <form action="${other}/form" method="post" target="sent"></form><script src="/page.js"></script>`,
+            ),
+          };
+        if (path === '/framing')
+          return {
+            body: html(
+              '',
+              `<iframe title="Framed" src="${other}/framed"></iframe><script src="/done.js"></script>`,
+            ),
+          };
+        if (path === '/done.js')
+          return {
+            type: 'text/javascript',
+            body: `window.addEventListener('load', () => ${DONE});`,
+          };
+        if (path === '/page.js')
+          return {
+            type: 'text/javascript',
+            // In Firefox, submit() throws when the policy blocks the form.
+            body: `try { document.forms[0].submit(); } catch { /* blocked */ }
+              fetch('${other}/data').catch(() => undefined).then(() => setTimeout(() => ${DONE}, 300));`,
+          };
+        return undefined;
+      });
+    };
+
+    test('a report-only policy is noted and is no problem', async () => {
+      // `sandbox` is one of the directives a report-only policy cannot hold, which is logged too.
+      const url = await policyBreaker('content-security-policy-report-only', '; sandbox');
+      const page = await guarded(url);
+      expect(page.problems).toEqual([]);
+      const notes = page.notes;
+      expect(new Set(notes.map((n) => n.kind))).toEqual(new Set(['report-only-policy']));
+      expect(notes.some((n) => /fram(?:e-src|ing)/i.test(n.detail))).toBe(true);
+      expect(notes.some((n) => n.detail.includes('form-action'))).toBe(true);
+      expect(new Set(notes.map((n) => n.detail)).size).toBe(notes.length);
+
+      const framing = await guarded(`${url}/framing`);
+      expect(framing.problems).toEqual([]);
+      expect(framing.notes.some((n) => n.detail.includes('frame-ancestors'))).toBe(true);
+    });
+
+    test('a violation of an enforced policy is still a problem', async () => {
+      const url = await policyBreaker('content-security-policy');
+      const page = await guarded(url);
+      const details = page.problems.filter((p) => p.kind === 'console-error').map((p) => p.detail);
+      for (const blocked of [/styl/i, /\/logo\.svg/, /fram(?:e-src|ing)/i, /\/data/, /form-action/])
+        expect(
+          details.some((detail) => blocked.test(detail)),
+          String(blocked),
+        ).toBe(true);
+      expect(page.notes).toEqual([]);
+
+      const framing = await guarded(`${url}/framing`);
+      expect(framing.problems.map((p) => p.detail).join('\n')).toContain('frame-ancestors');
+      expect(framing.notes).toEqual([]);
+    });
+
+    test('an error the application logs about a report-only policy is its own error', async () => {
+      const quoted =
+        'CSP monitor: Framing \'x\' violates the following report-only Content Security Policy directive: "frame-src"';
+      const url = await started((path) =>
+        path === '/'
+          ? { body: html('', `<script>console.error(${JSON.stringify(quoted)}); ${DONE}</script>`) }
+          : undefined,
+      );
+      const { problems, notes } = await guarded(url);
+      expect(problems).toEqual([{ kind: 'console-error', detail: quoted }]);
+      expect(notes).toEqual([]);
+    });
+
+    test('a route that answers 404 with a working page is not a missing file', async () => {
       const url = await started((path) =>
         path === '/inventory.html'
           ? { status: 404, body: html('', `<script>${DONE}</script>`) }
           : undefined,
       );
-      const { problems } = await guarded(playwright[engine], `${url}/inventory.html`, {}, settled);
+      const { problems } = await guarded(`${url}/inventory.html`);
       expect(problems).toEqual([]);
     });
   });

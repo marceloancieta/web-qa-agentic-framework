@@ -327,6 +327,34 @@ test.describe('the page health guard', () => {
     });
   });
 
+  // Set up before the page and torn down after it, so it sees what the guard wrote at the end.
+  const noted = test.extend<{ guardNotes: { expected?: RegExp } }>({
+    guardNotes: async ({}, use, testInfo) => {
+      const notes: { expected?: RegExp } = {};
+      await use(notes);
+      const written = testInfo.annotations.filter((a) => a.type === 'page-health-notes');
+      expect(written.map((a) => a.description)).toEqual([expect.stringMatching(notes.expected!)]);
+    },
+  });
+
+  noted(
+    'notes a report-only policy on a case that passes',
+    async ({ guardNotes, page, fakeApp }) => {
+      guardNotes.expected =
+        /noted 1 thing\(s\) that fail no test:\n {2}report-only-policy: Framing /;
+      await page.route(`${fakeApp.url}/policy`, (route) =>
+        route.fulfill({
+          contentType: 'text/html',
+          headers: { 'content-security-policy-report-only': "frame-src 'none'" },
+          body: '<!doctype html><html lang="en"><title>t</title><h1>Policy</h1><iframe title="Shop" src="/"></iframe></html>',
+        }),
+      );
+      const logged = page.waitForEvent('console', (m) => m.text().includes('report-only'));
+      await page.goto(`${fakeApp.url}/policy`);
+      await logged;
+    },
+  );
+
   test('also watches the pages of actors', async ({ actor }) => {
     test.fail(true, 'the actor page is broken too');
     const customer = await actor();

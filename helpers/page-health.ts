@@ -6,6 +6,8 @@
 //                    static file of the application that answered 4xx (`isStaticFile` says which
 //                    requests are files; a refused API call is not one, since a case may expect it)
 //   broken-image     an <img> that finished loading without an image
+// A violation of a report-only Content Security Policy blocks nothing, so it is noted in the report
+// and fails no test (`reportOnlyPolicy`); one of an enforced policy is a console-error.
 // The core fixtures attach a guard to every page they open; a test opts out with a reason.
 
 import type { Page } from '@playwright/test';
@@ -101,9 +103,40 @@ export function refusedFile(text: string): string | null {
   return null;
 }
 
+/**
+ * Whether a console line is the browser's word on a report-only Content Security Policy, which
+ * blocks nothing. Chromium logs an error for a frame or a form and a plain message for the rest;
+ * Firefox and WebKit log an error for every directive. Chromium and WebKit also complain about the
+ * policy itself (a directive it ignores, no `report-to`). The start of the line is matched, so an
+ * application that logs an error of its own quoting one stays a problem, and the line of an
+ * enforced policy has none of these forms. `Unrecognized Content-Security-Policy directive` does not say
+ * which kind of policy it is about, so it stays a problem too.
+ */
+export function reportOnlyPolicy(text: string): boolean {
+  return [
+    // Chromium
+    /^(?:Framing|Sending form data to) '[^'\n]*' violates the following report-only Content Security Policy directive: /,
+    // Firefox
+    /^\[JavaScript Error: "Content-Security-Policy: \(Report-Only policy\) /,
+    // WebKit
+    /^\[Report Only\] /,
+    /^The Content Security Policy '.*' was delivered in report-only mode, /s,
+    // Chromium and WebKit
+    /^The Content Security Policy directive '[^']*' is ignored when delivered in a report-only policy\./,
+  ].some((pattern) => pattern.test(text));
+}
+
+/** Something the guard saw that fails no test, kept in the report for whoever reads it. */
+export interface HealthNote {
+  kind: 'report-only-policy';
+  detail: string;
+}
+
 export interface PageHealthGuard {
   /** Every problem seen so far, plus broken images on the page as it is now. */
   problems(): Promise<HealthProblem[]>;
+  /** What was seen and fails nothing, each once. */
+  notes(): HealthNote[];
 }
 
 /**
@@ -195,6 +228,9 @@ export function describeErrorObjects(): void {
 /** Start watching a page. Call before navigating, so early problems are not missed. */
 export function watchPageHealth(page: Page, options: PageHealthOptions = {}): PageHealthGuard {
   const seen: HealthProblem[] = [];
+  // A policy is broken by every load of the page, so a note is kept once.
+  const noted = new Map<string, HealthNote>();
+  const note = (entry: HealthNote) => noted.set(`${entry.kind} ${entry.detail}`, entry);
   // A request the page cancels is not a problem, and neither is the error a framework logs for it
   // (Angular in Firefox: an HttpErrorResponse with status 0 when a reload cuts its request). The
   // two events come in either order, so the console error is excused when problems are read.
@@ -215,6 +251,10 @@ export function watchPageHealth(page: Page, options: PageHealthOptions = {}): Pa
     // already judge (and would flag third-party hosts a mock blocked on purpose).
     if (message.text().startsWith('Failed to load resource')) return;
     if (message.type() === 'error' && !matches(message.text(), options.allowConsole)) {
+      if (reportOnlyPolicy(message.text())) {
+        note({ kind: 'report-only-policy', detail: message.text().trim() });
+        return;
+      }
       const problem: HealthProblem = { kind: 'console-error', detail: message.text() };
       const urls = unansweredRequestUrls(message.text(), page.url());
       if (urls) blamed.set(problem, urls);
@@ -265,6 +305,7 @@ export function watchPageHealth(page: Page, options: PageHealthOptions = {}): Pa
   });
 
   return {
+    notes: () => [...noted.values()],
     async problems() {
       const kept = seen.filter((problem) => !excused(problem));
       if (page.isClosed()) return kept;
@@ -298,8 +339,18 @@ export function healthReport(problems: readonly HealthProblem[]): string | null 
   );
 }
 
+/** The notes as text for the report, or null when there are none. */
+export function healthNotes(notes: readonly HealthNote[]): string | null {
+  if (notes.length === 0) return null;
+  const lines = notes.map((note) => `  ${note.kind}: ${note.detail}`);
+  return `The page health guard noted ${notes.length} thing(s) that fail no test:\n${lines.join('\n')}`;
+}
+
 /** The annotation that carries the guard's report on a case armed with `knownGap`. */
 export const HEALTH_ANNOTATION = 'page-health';
+
+/** The annotation that carries the guard's notes, on any case. */
+export const HEALTH_NOTES_ANNOTATION = 'page-health-notes';
 
 /** The parts of a finished test that decide what the guard's report does. */
 export interface HealthVerdictInput {
