@@ -94,6 +94,7 @@ import { productionRefusal } from '../helpers/preflight';
 import { FIXTURE_TIMEOUT_MS, SettingKeeper, type SharedSetting } from '../helpers/shared-settings';
 import { failRegardless } from '../helpers/test-verdict';
 import { BlockedWriteError, WriteGuard } from '../helpers/write-guard';
+import { rememberSession } from '../helpers/storage-secrets';
 import { standInFor } from '../scripts/lib/faults.mjs';
 import { PRODUCTION_ANNOTATION, productionWriteNote } from '../scripts/lib/production.mjs';
 import { RUN_ID_VARIABLE } from '../scripts/lib/log.mjs';
@@ -449,6 +450,7 @@ export function createTest(provider: ActorProvider) {
             // The redaction reporter removes them from Playwright's own artifacts after the run.
             for (const secret of secrets) rememberSecret(secret);
           },
+          learnSession: (signedIn) => rememberSession(signedIn, redaction),
           write(role, signedIn) {
             const file = storageStatePath(authDir, qa, role, workerInfo.workerIndex);
             mkdirSync(dirname(file), { recursive: true });

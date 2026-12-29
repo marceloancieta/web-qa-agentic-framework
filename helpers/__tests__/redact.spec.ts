@@ -41,6 +41,73 @@ test('secrets are masked by key at any depth, identities become stable pseudonym
   expect(value.user['password']).toBe(PASS);
 });
 
+test('a { name, value } pair is treated by its name, at any depth and inside JSON', () => {
+  const profile = JSON.stringify({ email: 'ana@example.test', theme: 'dark' });
+  const state = {
+    cookies: [{ name: 'session', value: 'c1', domain: 'shop.test' }],
+    origins: [
+      {
+        origin: 'http://shop.test',
+        localStorage: [
+          { name: 'token', value: 'l1' },
+          { name: 'email', value: 'ana@example.test' },
+          { name: 'profile', value: profile },
+          { name: 'theme', value: '{ "dark": true }' },
+        ],
+      },
+    ],
+  };
+  const out = redact(state, policy) as typeof state;
+  // `cookies` is a secret key itself, so nothing of it is kept.
+  expect(out.cookies).toBe(MASK);
+  const [token, email, inner, theme] = out.origins[0]?.localStorage ?? [];
+  expect(token).toEqual({ name: 'token', value: MASK });
+  expect(email).toEqual({ name: 'email', value: pseudonym('ana@example.test') });
+  expect(JSON.parse(inner?.value ?? '')).toEqual({
+    email: pseudonym('ana@example.test'),
+    theme: 'dark',
+  });
+  // Look-alikes: JSON with nothing to hide keeps its layout, and a name with no value is no pair.
+  expect(theme?.value).toBe('{ "dark": true }');
+  expect(redact({ name: 'token', label: 'Token' }, policy)).toEqual({
+    name: 'token',
+    label: 'Token',
+  });
+  // A key that is secret on its own stays so, whatever the pair is named.
+  expect(redact({ name: 'theme', value: 'x', password: PASS }, policy)).toEqual({
+    name: 'theme',
+    value: 'x',
+    password: MASK,
+  });
+});
+
+test('a pattern of the pack masks its matches with its name, in text and in numbers', () => {
+  const patterns = [{ name: 'member', pattern: '\\bM?\\d{8}\\b', flags: 'i' }];
+  expect(redactText('M48213377 and m48213378, order 1042', { patterns })).toBe(
+    '***member*** and ***member***, order 1042',
+  );
+  expect(redact({ id: 48213377, total: 1042, note: 'for 48213377' }, { patterns })).toEqual({
+    id: '***member***',
+    total: 1042,
+    note: 'for ***member***',
+  });
+});
+
+test('a pattern finds a value anywhere in a long text, in time that does not grow with its square', () => {
+  const patterns = [{ name: 'email', pattern: '[\\w.+-]+@[\\w-]+\\.[a-z]{2,}' }];
+  const mail = ['ana', 'shop.test'].join('@');
+  const words = 'some ordinary words, '.repeat(200);
+  // Across the edges of the windows the text is read in, wherever they fall.
+  for (let shift = 0; shift < 300; shift += 7) {
+    const text = `${words.slice(shift)}${mail} ${words}`;
+    expect(redactText(text, { patterns }), String(shift)).not.toContain(mail);
+  }
+  const started = Date.now();
+  redactText('a'.repeat(3_000_000), { patterns });
+  redactText('ab.cd-'.repeat(150) + ' ' + 'x_y '.repeat(500_000), { patterns });
+  expect(Date.now() - started).toBeLessThan(5_000);
+});
+
 test('free text loses every known secret, longest first, and short values are left alone', () => {
   const text = `typed ${PASS} then got ${TOKEN}; pin 42`;
   expect(redactText(text, { knownSecrets: [...policy.knownSecrets, '42'] })).toBe(

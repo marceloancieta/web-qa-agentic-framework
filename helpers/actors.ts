@@ -32,7 +32,11 @@ export interface SignedIn {
   storageState: StorageState;
   /** Headers the pack's API client needs for the same session, such as a bearer token. */
   apiHeaders?: Record<string, string>;
-  /** Secret values this session produced (tokens), removed from every piece of evidence. */
+  /**
+   * Secret values this session produced, removed from every piece of evidence. The core adds those
+   * the state, the session storage and the headers keep under a secret or an identity key
+   * (helpers/storage-secrets.ts), so only a secret kept nowhere there has to be named.
+   */
   secrets?: string[];
   /**
    * Session storage the application expects, per origin. Playwright's saved state does not keep
