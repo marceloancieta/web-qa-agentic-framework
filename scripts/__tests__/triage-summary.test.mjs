@@ -72,7 +72,11 @@ function setup(entries = [entry()]) {
   mkdirSync(join(root, 'reports'));
   writeFileSync(
     join(root, 'apps', 'shop', 'app.json'),
-    JSON.stringify({ secret_keys: ['bid'], identity_fields: ['postcode'] }),
+    JSON.stringify({
+      secret_keys: ['bid'],
+      identity_fields: ['postcode'],
+      evidence_patterns: [{ name: 'member', pattern: 'M-\\d{6}' }],
+    }),
   );
   writeFileSync(
     join(root, 'qa-config.json'),
@@ -160,10 +164,19 @@ test('a secret the configuration names is masked before anything leaves', async 
     secretKeys: ['bid'],
     identityFields: ['postcode'],
     knownSecrets: [secret],
+    patterns: [{ name: 'member', pattern: 'M-\\d{6}' }],
   });
   const { sent, client } = fakeClient();
   await runSummary({ file, env, root, client });
   assert.equal(JSON.parse(sent[0].messages[0].content)[0].title, 'TC-CART-01 signs in with ***');
+});
+
+test('what a pack hides from its evidence is masked before anything leaves', async () => {
+  const { root, file } = setup([entry({ title: 'TC-CART-01 greets M-482133 in 1200 ms' })]);
+  const { sent, client } = fakeClient();
+  await runSummary({ file, env: ON, root, client });
+  const { title } = JSON.parse(sent[0].messages[0].content)[0];
+  assert.equal(title, 'TC-CART-01 greets ***member*** in 1200 ms');
 });
 
 test('the scan refuses the whole run when a credential, a token or an email remains', async () => {

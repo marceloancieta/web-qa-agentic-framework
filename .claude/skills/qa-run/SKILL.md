@@ -57,7 +57,8 @@ description: >-
    the run would use at the data gate, and never write or renew one yourself.
 3. **Data gate.** Say what data the selection needs and which cases will skip without it (the
    registry `test_data`, the skip reasons). For a selection that writes, show the environment and
-   wait for "go".
+   wait for "go". When the environment holds data of real people, run with `QA_PAGE_EVIDENCE=off`
+   ([running tests](../../../docs/guides/running-tests.md#on-an-application-with-real-data)).
 4. **Run**: set `QA_RUN_ID` once, then `npx playwright test <selection>`, or the lane's script,
    with it; every step of the run (lanes, `tm:report`, the gate) uses the same id. Never pass
    `--reporter`: the run stops, since it would drop the redaction. The JSON report the gate reads

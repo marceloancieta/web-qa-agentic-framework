@@ -3,6 +3,7 @@
 // redacted on the way in; screenshots mask the fields that show what was typed.
 
 import type { Locator, Page, TestInfo } from '@playwright/test';
+import { keepsPageEvidence } from './page-evidence';
 import { redact, redactText, type RedactionPolicy } from './redact';
 
 /** Attach a value as JSON, redacted. */
@@ -18,7 +19,7 @@ export async function attachJson(
   });
 }
 
-/** Attach free text, scrubbed of the known secrets. */
+/** Attach free text, scrubbed of the known secrets and of what the pack's patterns match. */
 export async function attachText(
   testInfo: TestInfo,
   name: string,
@@ -41,13 +42,17 @@ export function sensitiveFields(page: Page): Locator[] {
   ];
 }
 
-/** Attach a screenshot of the page with the sensitive fields masked. */
+/**
+ * Attach a screenshot of the page with the sensitive fields masked. Takes none when the run keeps
+ * no copy of its pages (`QA_PAGE_EVIDENCE=off`, helpers/page-evidence.ts).
+ */
 export async function attachScreenshot(
   testInfo: TestInfo,
   page: Page,
   name: string,
   extraMask: Locator[] = [],
 ): Promise<void> {
+  if (!keepsPageEvidence()) return;
   const body = await page.screenshot({ mask: [...sensitiveFields(page), ...extraMask] });
   await testInfo.attach(name, { body, contentType: 'image/png' });
 }

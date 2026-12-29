@@ -140,8 +140,31 @@ touches.
 | Failure triage | `reports/triage.md`, `reports/triage.json` | `npm run triage`, with the gate's `--report`s |
 | Triage summary, optional | `reports/triage-summary.md`, `reports/triage-summary-requests.json` | `npm run triage:summary`, after the triage |
 
-Every artifact is redacted after the run: the run's secrets are removed from traces, the HTML
-report and the Allure results by the last reporter.
+Every artifact is redacted after the run by the last reporter: the run's secrets, what a saved
+session keeps under a secret or an identity key, and what the pack's
+[`evidence_patterns`](adding-an-app-pack.md#hide-personal-data-from-the-evidence) match are removed
+from traces, the failure context and every report. A value that is also an ordinary text, such as
+`true`, is hidden only beside its key (`helpers/storage-secrets.ts` gives the rule).
+
+Do not pass `--reporter`: it replaces the configured reporters, the redaction among them, so the run
+stops before its first case. Add a report through `QA_JSON_REPORT=<file>`, `QA_JUNIT_REPORT=<file>`
+or `QA_BLOB_REPORT=1`. `--list` and the editor extension work as usual.
+
+### On an application with real data
+
+```sh
+QA_PAGE_EVIDENCE=off npx playwright test --project='<pack>-*'
+```
+
+Redaction reads text: it cannot clean a picture, and it does not know a name nobody declared. On an
+environment that holds data of real people, set `QA_PAGE_EVIDENCE=off`, in the command or in `.env`.
+The run then keeps no copy of a page at all: no screenshot, trace or video, and not the page snapshot
+Playwright adds to `error-context.md` for every failure, an armed known gap included. `QA_TRACE=off`
+alone turns off the trace only. A case that asks for a recording (`--trace on`, the editor's trace
+setting, `test.use`) fails with the reason, and visual checks are skipped. A failure is left with its
+steps and its error message, which still quotes the values it compared, so declare the pack's
+`evidence_patterns` as well. An exploratory session keeps its own evidence and does not read this
+setting.
 
 The quality gate gives a run one verdict, PASS, REVIEW or FAIL, from the pass rate, new
 accessibility violations by impact, failed visual cases and, with `--previous`, the web vitals of an

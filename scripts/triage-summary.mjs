@@ -51,6 +51,7 @@ export function redactionPolicy(root = REPO_ROOT, env = process.env) {
   return {
     secretKeys: manifests.flatMap((manifest) => manifest.secret_keys ?? []),
     identityFields: manifests.flatMap((manifest) => manifest.identity_fields ?? []),
+    patterns: manifests.flatMap((manifest) => manifest.evidence_patterns ?? []),
     knownSecrets: secretVariables(readConfig(root).config)
       .map((name) => env[name]?.trim())
       .filter(Boolean),

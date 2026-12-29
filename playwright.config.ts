@@ -7,6 +7,7 @@ import {
 import { appPacks, loadAppPack } from './helpers/app-pack';
 import { configuredPacks, loadLocalEnvFile, loadRuntime, loadSettings } from './helpers/config';
 import { DEVICE_PROJECTS, deviceUse, type DeviceName } from './helpers/devices';
+import { pageRecording } from './helpers/page-evidence';
 import {
   faultRunMetadata,
   jsonReportFile,
@@ -72,14 +73,6 @@ function retries(): number {
     throw new Error(`QA_RETRIES must be a whole number of at least 0, got "${raw}".`);
   }
   return value;
-}
-
-// Traces record what is typed and every response. The redaction reporter removes the run's known
-// secrets from them after the run (CORE-18); QA_TRACE=off keeps traces out of artifacts entirely.
-function traceMode(): 'off' | 'on' | 'retain-on-failure' {
-  const raw = process.env.QA_TRACE ?? 'retain-on-failure';
-  if (raw === 'off' || raw === 'on' || raw === 'retain-on-failure') return raw;
-  throw new Error(`QA_TRACE must be off, on or retain-on-failure, got "${raw}".`);
 }
 
 // One preflight project per pack, then one project per device the environment runs, named
@@ -155,8 +148,8 @@ export default defineConfig({
         ['./helpers/redact-reporter.ts'],
       ],
   use: {
-    trace: traceMode(),
-    screenshot: 'only-on-failure',
+    // The trace, the screenshots and the video, or none of them: QA_PAGE_EVIDENCE and QA_TRACE.
+    ...pageRecording(),
     ...(slowMo > 0 ? { launchOptions: { slowMo } } : {}),
   },
   projects: [

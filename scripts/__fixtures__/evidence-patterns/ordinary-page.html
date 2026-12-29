@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- A page with the words, prices, dates and numbers any application shows and nothing personal.
+     `npm run config:check` refuses an evidence pattern that matches anything here. -->
+<html lang="en">
+  <head>
+    <title>Orders - Example shop</title>
+  </head>
+  <body>
+    <header>
+      <a href="/">Home</a> <a href="/orders">Orders</a> <a href="/help">Help and contact</a>
+      <button>Sign out</button>
+    </header>
+    <main>
+      <h1>Your orders</h1>
+      <p>Welcome back. You have 3 orders and 12 saved items.</p>
+      <p>Last updated on 2026-12-29 at 10:45:30. Next delivery: Tuesday, 5 January 2027.</p>
+      <table>
+        <tr>
+          <th>Order</th>
+          <th>Product</th>
+          <th>Quantity</th>
+          <th>Total</th>
+          <th>Status</th>
+        </tr>
+        <tr>
+          <td>No. 1042</td>
+          <td>Apple juice (1000 ml)</td>
+          <td>2</td>
+          <td>$1,299.00</td>
+          <td>Not started</td>
+        </tr>
+        <tr>
+          <td>No. 1043</td>
+          <td>T-shirt, size XL</td>
+          <td>1</td>
+          <td>15,50 EUR</td>
+          <td>Delivered</td>
+        </tr>
+      </table>
+      <p>Subtotal 1,314.50. Tax 21%. Free delivery on orders over 50.</p>
+      <label>Email <input type="email" placeholder="Type your email" /></label>
+      <label>Phone number <input type="tel" /></label>
+      <button>Save changes</button> <button>Cancel</button>
+      <p role="status">Your changes were saved.</p>
+      <p role="alert">Error 404: the page was not found. Try again in 30 seconds.</p>
+      <p>Items 1-20 of 148. Page 1 of 8. Show 10, 20 or 50 per page.</p>
+    </main>
+    <footer>Version 6.0.3, 1280 x 720. Copyright 2026 Example shop. Terms and privacy.</footer>
+  </body>
+</html>

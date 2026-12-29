@@ -2,7 +2,8 @@
 /**
  * Checks qa-config against schemas/qa-config.schema.json and then the rules that span several
  * fields, which a JSON Schema cannot state. Every problem is listed at once, so a typo is reported
- * here instead of surfacing later as an unrelated runtime error.
+ * here instead of surfacing later as an unrelated runtime error. Without a file it also checks the
+ * `evidence_patterns` of every pack's app.json (scripts/lib/evidence-pattern-check.mjs).
  *
  *   node scripts/config-check.mjs            qa-config.json when present, else the example
  *   node scripts/config-check.mjs <file>...  the files given
@@ -18,6 +19,7 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { REPO_ROOT } from './lib/cli.mjs';
 import { defaultProjects, deviceProjects } from './lib/devices.mjs';
+import { manifestPatternErrors } from './lib/evidence-pattern-check.mjs';
 import { localeProblems } from './lib/locales.mjs';
 import { projectGaps } from './lib/run-matrix.mjs';
 import { packWriteErrors, packWrites } from './lib/pack-writes.mjs';
@@ -179,6 +181,14 @@ export function filesToCheck(args, root = REPO_ROOT) {
 
 function main() {
   let failed = false;
+  // The packs' evidence patterns are checked with any run on the repository's own configuration.
+  const given = process.argv.slice(2).filter((arg) => arg !== '--all');
+  const patterns = given.length > 0 ? [] : manifestPatternErrors(REPO_ROOT);
+  if (patterns.length > 0) {
+    failed = true;
+    console.error(`config-check: ${patterns.length} problem(s) in the packs' evidence patterns:`);
+    for (const error of patterns) console.error(`  - ${error}`);
+  }
   for (const file of filesToCheck(process.argv.slice(2))) {
     const errors = checkFile(file);
     if (errors.length === 0) {

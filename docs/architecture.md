@@ -304,7 +304,8 @@ web-qa-agentic-framework/
 
 Demo credentials, public or not, come from `.env`: each actor in qa-config names its variables
 (`username_env`, `password_env`), a missing one fails by name before the run, and the values never
-appear in specs or docs. `app.json` `secret_keys` names the fields redaction masks.
+appear in specs or docs. `app.json` `secret_keys` and `identity_fields` name the fields redaction
+hides, and `evidence_patterns` the formats.
 
 ## 6b. UI quality dimensions
 

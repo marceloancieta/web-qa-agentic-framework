@@ -5,6 +5,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeListProblems, type PackWrites } from '../scripts/lib/write-policy.mjs';
+import { patternShapeProblems } from '../scripts/lib/evidence-patterns.mjs';
+import type { EvidencePattern } from './redact';
 
 /** How the accessibility sweep reads that a route is ready (helpers/a11y-sweep.ts). */
 export type SweepReadyFrom = 'map' | 'headings';
@@ -29,6 +31,12 @@ export interface AppManifest {
   secret_keys?: string[];
   /** Keys whose values identify a person; pseudonymized in evidence. */
   identity_fields?: string[];
+  /**
+   * Formats of personal data hidden wherever the evidence shows them, whoever they belong to; the
+   * mask shows the `name`. `npm run config:check` refuses one that matches ordinary words
+   * (scripts/lib/evidence-pattern-check.mjs).
+   */
+  evidence_patterns?: EvidencePattern[];
   /** The most workers that may run the pack's specs at once. Unset: no limit. */
   workers?: number;
   /** Visual comparison settings: the share of pixels that may differ, and a stylesheet (relative to
@@ -150,6 +158,7 @@ export function manifestProblems(manifest: Partial<AppManifest>, dirName: string
       problems.push(`app_map.exclude has "${pattern}", which is not a regular expression`);
     }
   }
+  problems.push(...patternShapeProblems(manifest.evidence_patterns));
   const ratio = manifest.visual?.maxDiffPixelRatio;
   if (ratio !== undefined && !(typeof ratio === 'number' && ratio >= 0 && ratio <= 1)) {
     problems.push('visual.maxDiffPixelRatio must be a number from 0 to 1');

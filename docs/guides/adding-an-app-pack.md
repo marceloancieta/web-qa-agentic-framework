@@ -40,8 +40,8 @@ health guard, and the skill `.claude/skills/<pack>-ui/SKILL.md` from
    runs may change there ([what a run may write](#what-a-run-may-write)); give a local application
    a `recovery` if destructive cases will run against it.
 2. Fill in `apps/<pack>/app.json`: the breakpoints the layout changes at, the third-party hosts to
-   block, the cookies every context starts with (consent banners, a fixed language), the keys and
-   fields to redact, and where the app map starts.
+   block, the cookies every context starts with (consent banners, a fixed language), what the
+   evidence must hide ([below](#hide-personal-data-from-the-evidence)), and where the app map starts.
 3. Add the pack's actors. An actor with an existing account reads its user name and password from
    the variables its qa-config entry names; add those names to `.env.example`, with where their
    values come from, and the values to your `.env`. An actor whose accounts are created during the
@@ -153,6 +153,42 @@ and every case refuse to write unless the pack's entry records an exception:
 production is always a list. Each case that ran under an exception carries it as a
 `production-writes` annotation, and the quality gate's summary repeats it. Exploratory sessions and
 the Lighthouse lane never run in production, with or without one.
+
+### Hide personal data from the evidence
+
+Three declarations say what no trace, report or attachment of the pack may show:
+
+- **By key**, in `app.json`: `secret_keys` and `identity_fields`. They hold for what a case attaches
+  and for what a saved session keeps in cookies, local storage and session storage.
+- **By format**, in `app.json` `evidence_patterns`: whatever has the shape is hidden, whoever it
+  belongs to, and the mask shows the name (`***telephone***`). The core has no format of its own,
+  since each country and application writes them differently. These are examples to adapt:
+
+  ```json
+  {
+    "evidence_patterns": [
+      { "name": "email", "pattern": "[\\w.+-]+@[\\w-]+\\.[\\w.-]*\\w" },
+      { "name": "identity-document", "pattern": "\\b\\d{2}\\.?\\d{3}\\.?\\d{3}-?[A-Z]\\b" },
+      { "name": "account-number", "pattern": "\\b[A-Z]{2}\\d{2}(?: ?\\d{4}){4}\\b" },
+      { "name": "telephone", "pattern": "\\+\\d{2}(?: ?\\d{3}){3}\\b" }
+    ]
+  }
+  ```
+
+  `flags` takes `i`, `m`, `s` or `u`. `npm run config:check` refuses a pattern that matches the empty
+  text or the ordinary words of a page, and one that takes too long on a text that almost matches.
+- **By value**, in code: `rememberSecret(value)` (`helpers/run-secrets.ts`) hides one value the run
+  learned. When the application also writes it another way, give the other forms:
+
+  ```ts
+  rememberSecret(document, {
+    forms: (value) => [value.toLowerCase(), value.replace(/^(\d{2})(\d{3})(\d{3})/, '$1.$2.$3-')],
+  });
+  ```
+
+None of them reads a picture or knows a person's name. On an environment with data of real people,
+run with `QA_PAGE_EVIDENCE=off`, which keeps no copy of a page
+([running tests](running-tests.md#on-an-application-with-real-data)).
 
 ## 5. Map it
 
