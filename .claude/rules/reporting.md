@@ -46,7 +46,8 @@ the state the page was in are what make it reviewable.
   Fix the target or publish; never treat a report that sent nothing as done.
 - `npm run tm:publish` sends only `automated` and `published` cases; `--case <id>` repairs one case
   without touching the others.
-- Do not pass `--reporter` to Playwright; it replaces the configured reporters. Every run writes
+- Do not pass `--reporter` to Playwright; it replaces the configured reporters, the redaction among
+  them, so `helpers/require-redaction.ts` stops the run. Every run writes
   its JSON report (`reports/playwright.json`, a lane's to `reports/lanes/<lane>.json`; another
   file through `QA_JSON_REPORT`), and its id goes into the report's metadata. Add JUnit through
   `QA_JUNIT_REPORT`, and the blob report of a CI shard through `QA_BLOB_REPORT=1`

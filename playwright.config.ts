@@ -40,9 +40,10 @@ const isListing = process.argv.includes('--list');
 const unitOnly = process.argv.includes('--project=unit');
 
 // Machine-readable reports are added through variables, never `--reporter`, which would replace the
-// configured reporters and drop the evidence. The JSON report the quality gate reads is always
-// written, to reports/playwright.json unless QA_JSON_REPORT names another file; QA_BLOB_REPORT=1
-// adds the blob report each shard of a CI run writes and `npm run ci:merge` joins.
+// configured reporters and drop the redaction: helpers/require-redaction.ts stops such a run.
+// The JSON report the quality gate reads is always written, to reports/playwright.json unless
+// QA_JSON_REPORT names another file; QA_BLOB_REPORT=1 adds the blob report each shard of a CI run
+// writes and `npm run ci:merge` joins.
 const extraReporters: ReporterDescription[] = [
   ...(unitOnly ? [] : [['json', { outputFile: jsonReportFile() }] as ReporterDescription]),
   ...(process.env.QA_BLOB_REPORT === '1'
@@ -133,6 +134,7 @@ export default defineConfig({
   // Spec files are spread over the workers; inside a file the cases keep their order on one worker,
   // and a failure does not stop the cases after it.
   fullyParallel: false,
+  globalSetup: './helpers/require-redaction.ts',
   forbidOnly: !!process.env.CI,
   metadata: { runId: run, ...faultRunMetadata() },
   retries: retries(),

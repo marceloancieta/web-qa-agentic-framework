@@ -60,7 +60,8 @@ description: >-
    wait for "go".
 4. **Run**: set `QA_RUN_ID` once, then `npx playwright test <selection>`, or the lane's script,
    with it; every step of the run (lanes, `tm:report`, the gate) uses the same id. Never pass
-   `--reporter`. The JSON report the gate reads is written to `reports/playwright.json`, each
+   `--reporter`: the run stops, since it would drop the redaction. The JSON report the gate reads
+   is written to `reports/playwright.json`, each
    lane's to `reports/lanes/<lane>.json`; `QA_JSON_REPORT` names another file, `QA_JUNIT_REPORT`
    adds JUnit. Each pack's `preflight-<pack>` project checks its configuration and its host first.
 5. **Report**: `npm run tm:report -- --pack <pack>` with the same `QA_RUN_ID`. It lists the results
