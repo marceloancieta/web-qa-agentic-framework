@@ -35,7 +35,8 @@ export const CATEGORY_MEANING = {
   visual: 'a screenshot differs from its baseline',
   accessibility: 'an accessibility scan found new violations',
   'known-gap-passes': 'a case armed with a known issue passed, so the issue may be fixed',
-  'defect-candidate': 'an assertion failed on a page that loaded; the application may be wrong',
+  'defect-candidate':
+    'an assertion failed on a page that loaded, or a check of the page itself (its console, its requests, its headers, its speed) did; the application may be wrong',
   undetermined: 'the facts given do not tell which of the others it is',
 };
 

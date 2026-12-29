@@ -107,6 +107,31 @@ test('test error: several elements, a locator never found, a fixture or a hook',
   assert.equal(category({ results: [inCoreFixture] }), 'test-error/fixture-or-hook');
 });
 
+test("a core check's report is read before the fixture rule; any other error there is a fixture's", () => {
+  const location = { file: '/repo/fixtures/index.ts', line: 9, column: 1 };
+  const health = failure(
+    'Error: The page health guard found 1 problem(s):\n  console-error: strict mode violation, ECONNREFUSED',
+    { location },
+  );
+  // What the page logged is quoted, not read as an error of the run.
+  assert.equal(category({ results: [health] }), 'defect-candidate/page-health');
+  assert.equal(
+    classify(shape({ results: [health] })).why,
+    'console-error',
+    'the kinds the report lists',
+  );
+  const both = { ...health, errors: [{ message: 'connect ECONNREFUSED ::1' }, ...health.errors] };
+  assert.equal(category({ results: [both] }), 'environment/connection');
+  const screenshot = failure('Error: expect(page).toHaveScreenshot(expected) failed', { location });
+  assert.equal(category({ results: [screenshot] }), 'visual/screenshot-differs');
+  // The findings are attached, and the fixture that broke is what failed the case.
+  const broken = {
+    ...failure('Error: The anonymous actor has no account.', { location }),
+    attachments: [axe([{ id: 'color-contrast' }]), { name: 'page-health', body: 'W10=' }],
+  };
+  assert.equal(category({ results: [broken] }), 'test-error/fixture-or-hook');
+});
+
 test('a known gap that passes, and an expected failure that passes with no gap', () => {
   const passed = [{ status: 'passed', errors: [], attachments: [] }];
   assert.equal(

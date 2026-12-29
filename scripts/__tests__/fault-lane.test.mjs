@@ -239,6 +239,11 @@ test('a failure that is not an assertion of the case proves nothing', () => {
     locator: { message: 'TimeoutError: locator.click: Timeout 1000ms exceeded.' },
     fixture: { message: ASSERTION, file: 'fixtures/index.ts' },
     unknown: { message: 'Error: something else' },
+    // A defect candidate of the triage, and still not an assertion the case makes.
+    health: {
+      message: 'Error: The page health guard found 1 problem(s):\n  console-error: boom',
+      file: 'fixtures/index.ts',
+    },
   };
   for (const [name, options] of Object.entries(failures)) {
     const verdict = judge(reportOf(control, ran('TC-CART-04', 'failed', options)));

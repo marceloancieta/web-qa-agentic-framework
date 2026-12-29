@@ -14,8 +14,14 @@
  *   accessibility       an axe scan found violations the pack's baseline does not hold.
  *   known-gap-passes    a case armed with knownGap passed: its issue may be fixed.
  *   defect-candidate    an assertion of the case failed on a page that loaded, an element the
- *                       case expects and the page does not show included.
+ *                       case expects and the page does not show included; or a check of the core
+ *                       found something: the page health guard, the security headers, the web vitals
+ *                       budget (rules page-health, security-headers and web-vitals).
  *   undetermined        no rule applies, such as a test timeout with nothing else to go on.
+ *
+ * The core's own checks, the accessibility scan included, throw from fixtures/index.ts, so their
+ * reports (scripts/lib/check-reports.mjs) are read before the rule that takes an error in a fixture
+ * for a test error, and a screenshot that differs is never one. Any other error there is.
  *
  * A flaky case is classified by its failed attempt. Each entry names the case, its project, its
  * registry row, the rule that fired, the error's first line and place, and the evidence
@@ -36,6 +42,7 @@ import { isAbsolute, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs, stripVTControlCharacters } from 'node:util';
 import { REPO_ROOT } from './lib/cli.mjs';
+import { checkOf, reported } from './lib/check-reports.mjs';
 import { classifyCall, ts } from './lib/corpus.mjs';
 import { loadRegistries } from './lib/registry.mjs';
 
@@ -174,7 +181,10 @@ const issueKeys = (test) =>
  */
 export function classify(test, { root = REPO_ROOT } = {}) {
   const attempt = judgedAttempt(test);
-  const errors = errorsOf(attempt);
+  // The report of a core check quotes what the page said, so the rules that search for a phrase read
+  // only the other errors.
+  const all = errorsOf(attempt);
+  const errors = all.filter((e) => !checkOf(e.message));
   const text = errors.map((e) => e.message).join('\n');
   const first = (pattern) => text.match(pattern)?.[0];
   const hit = (category, rule, why) => ({ category, rule, why });
@@ -188,9 +198,21 @@ export function classify(test, { root = REPO_ROOT } = {}) {
   if (STRICT_MODE.test(text)) return hit('test-error', 'strict-mode', first(STRICT_MODE));
   if (ACTION_TIMEOUT.test(text))
     return hit('test-error', 'locator-never-found', first(ACTION_TIMEOUT));
+
+  // The core's checks throw from fixtures/index.ts, so they are read before the fixture rule.
+  for (const { message } of all) {
+    const check = checkOf(message);
+    if (!check) continue;
+    const why = reported(check, message).join(', ');
+    return check === 'accessibility'
+      ? hit('accessibility', 'new-violations', why)
+      : hit('defect-candidate', check, why);
+  }
   if (FIXTURE_TIMEOUT.test(text))
     return hit('test-error', 'fixture-or-hook', first(FIXTURE_TIMEOUT));
-  const inFixture = errors.find((e) => e.file && FIXTURE_FILE.test(e.file));
+  const inFixture = errors.find(
+    (e) => e.file && FIXTURE_FILE.test(e.file) && !SCREENSHOT.test(e.message),
+  );
   if (inFixture) return hit('test-error', 'fixture-or-hook', `the error is in ${inFixture.file}`);
   for (const error of errors.filter((e) => e.file)) {
     const hook = hookAt(error.file, error.line, root);

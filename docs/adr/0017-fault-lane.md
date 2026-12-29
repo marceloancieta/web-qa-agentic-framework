@@ -27,7 +27,8 @@ exactly the declared cases fail, each by an assertion of its own.**
   assertion of every case fails, which looks like detection; a control that fails too shows that it
   is not. Each device project needs a control of its own.
 - **Only an assertion counts.** The triage (`scripts/triage.mjs`) classifies each failure, and only
-  `defect-candidate` is detection. A connection, a fixture, a locator an action never found, a timeout,
+  its rule `assertion-failed` is detection. A finding of the core's own checks (page health,
+  security headers), a connection, a fixture, a locator an action never found, a timeout,
   a skipped case or an error outside any test means the run proves nothing, and the lane fails.
   There are no retries.
 - **Each failing case says what it must notice.** The lane prints that sentence beside the assertion
