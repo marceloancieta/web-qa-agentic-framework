@@ -54,7 +54,7 @@
                 "type": "string",
                 "pattern": "^[a-z0-9.-]+$"
               },
-              "default": ["wcag2a", "wcag2aa", "wcag21aa"]
+              "default": ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]
             }
           }
         }

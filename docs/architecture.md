@@ -196,7 +196,7 @@ web-qa-agentic-framework/
 **Accessibility in the core workflow**
 
 - An `a11y` fixture on `@axe-core/playwright`: `expectNoNewViolations(page, { include, exclude })`
-  with the WCAG tags from qa-config (default `wcag2a`, `wcag2aa`, `wcag21aa`).
+  with the WCAG tags from qa-config (default `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`).
 - **Per-pack baseline** (`a11y-known.json`): rule, target, tracker key, expiry. A new violation fails;
   a known one that disappeared is reported so it leaves the baseline. Juice Shop has real violations,
   so the baseline is demonstrated on real data.

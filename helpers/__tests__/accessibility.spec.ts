@@ -14,6 +14,7 @@ import {
   type FoundViolation,
   type KnownViolation,
 } from '../accessibility';
+import { DEFAULT_A11Y_TAGS } from '../config';
 
 const found = (rule: string, target: string, route = '/#/login'): FoundViolation => ({
   rule,
@@ -121,6 +122,23 @@ test('a scan finds seeded violations and include narrows it', async ({ page }) =
   expect(rules).toEqual(['button-name .icon', 'image-alt img']);
   const good = await scan(page, { tags: ['wcag2a'], include: ['#good'] });
   expect(good.violations).toEqual([]);
+});
+
+test('the default tags cover WCAG 2.1 level A: a name without its visible label is reported', async ({
+  page,
+}) => {
+  // 2.5.3 Label in Name: someone who says "click Save changes" must reach the button. The first name
+  // does not hold the visible text; the look-alikes hold it, or repeat it exactly.
+  await page.setContent(`<!doctype html><html lang="en"><head><title>Names</title></head><body><main>
+    <h1>Names</h1><button id="bad" aria-label="Submit">Save changes</button>
+    <button id="longer" aria-label="Save changes to your profile">Save changes</button>
+    <button id="same" aria-label="Save changes">Save changes</button><button id="plain">Save changes</button>
+    </main></body></html>`);
+  const scanned = async (tags: string[]) =>
+    (await scan(page, { tags })).violations.map((v) => `${v.rule} ${v.target}`);
+  expect(await scanned(DEFAULT_A11Y_TAGS)).toEqual(['label-content-name-mismatch #bad']);
+  // The tag is what brings the rule in.
+  expect(await scanned(DEFAULT_A11Y_TAGS.filter((tag) => tag !== 'wcag21a'))).toEqual([]);
 });
 
 // Dark text on a light panel that fades in, like a notification after a save: its final colours pass
