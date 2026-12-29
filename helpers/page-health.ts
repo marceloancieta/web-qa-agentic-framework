@@ -2,7 +2,9 @@
 // a page for the whole test and reports, at the end:
 //   console-error    a console message of type error, with the fields of any error object it logged
 //   uncaught-error   an exception no page script caught
-//   failed-request   a same-origin request that failed at the network level, or answered 5xx
+//   failed-request   a same-origin request that failed at the network level or answered 5xx, and a
+//                    static file of the application that answered 4xx (`isStaticFile` says which
+//                    requests are files; a refused API call is not one, since a case may expect it)
 //   broken-image     an <img> that finished loading without an image
 // The core fixtures attach a guard to every page they open; a test opts out with a reason.
 
@@ -21,7 +23,10 @@ export interface PageHealthOptions {
   off?: string;
   /** Console errors that are expected (text or pattern), such as a known third-party warning. */
   allowConsole?: readonly (string | RegExp)[];
-  /** Same-origin URLs whose failure is expected, such as a probe of a missing route. */
+  /**
+   * Same-origin URLs whose failure is expected, such as a probe of a missing route. A static file
+   * excused here is excused in the console lines the browser adds about it too.
+   */
   allowRequests?: readonly (string | RegExp)[];
 }
 
@@ -34,6 +39,66 @@ function sameOrigin(url: string, pageUrl: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Requests the page's markup, styles or module graph makes for a file, by the browser's type. */
+const FILE_TYPES = new Set([
+  'stylesheet',
+  'script',
+  'font',
+  'image',
+  'media',
+  'texttrack',
+  'manifest',
+]);
+/** File names a page is built from. Exports (csv, pdf, xml, txt) are left out: APIs produce them. */
+const FILE_NAME =
+  /\.(?:css|m?js|json|webmanifest|wasm|html|woff2?|ttf|otf|eot|svg|png|jpe?g|gif|webp|avif|ico|mp4|webm|mp3|ogg|wav|vtt)$/i;
+
+/**
+ * Whether a request asks for a static file of the application rather than calling its API. The
+ * browser's request type says so for a stylesheet, a script, a font, an image or media. A script's
+ * own `fetch` or XHR has the same type for a file and for an API call, so there the URL decides: a
+ * GET whose path ends in the name of a file a page is built from (`/i18n/en.json`) is a file, and
+ * any other (`/api/products/9`, a POST to `/orders.json`) is a call. A document is never one: a case
+ * may open a route that does not exist.
+ *
+ * The URL cannot tell everything. An API whose routes end in `.json` is read as files, so a refusal
+ * a case expects there needs `allowRequests`; a file served without an extension is read as a call,
+ * so its 404 is not reported; and a missing file the server answers with 200 and its home page looks
+ * like any other answer.
+ */
+export function isStaticFile(request: { type: string; method: string; url: string }): boolean {
+  if (FILE_TYPES.has(request.type)) return true;
+  if (request.type === 'document' || request.method !== 'GET') return false;
+  try {
+    return FILE_NAME.test(new URL(request.url).pathname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The file a browser's own console line says it refused or could not load, or null. The line follows
+ * from the answer the request checks judge: a missing stylesheet answered as HTML is refused for its
+ * MIME type, a missing font is a failed download. Chromium names no file in "Failed to load
+ * resource", which is left out altogether.
+ */
+export function refusedFile(text: string): string | null {
+  const patterns = [
+    // Chromium
+    /^Refused to (?:apply style|execute script) from '([^']+)' because its MIME type/,
+    // Firefox
+    /^\[JavaScript Error: "(?:The resource|Loading module|Loading Worker) from “([^”]+)” was blocked .*MIME type/,
+    /^\[JavaScript Error: "downloadable font: download failed .* source: (\S+)"/,
+    // WebKit
+    /^Refused to execute (\S+) as script because .*MIME type/,
+  ];
+  for (const pattern of patterns) {
+    const url = pattern.exec(text)?.[1];
+    if (url) return url;
+  }
+  return null;
 }
 
 export interface PageHealthGuard {
@@ -135,8 +200,13 @@ export function watchPageHealth(page: Page, options: PageHealthOptions = {}): Pa
   // two events come in either order, so the console error is excused when problems are read.
   const cancelled = new Set<string>();
   const blamed = new Map<HealthProblem, string[]>();
+  // The static files that answered 4xx, by URL: each is reported once, however often the page asks
+  // for it, and the console line the browser adds about it is not a second problem.
+  const missing = new Map<string, HealthProblem>();
+  const aboutFile = new Map<HealthProblem, string>();
   const excused = (problem: HealthProblem) =>
-    blamed.get(problem)?.every((url) => cancelled.has(url)) ?? false;
+    (blamed.get(problem)?.every((url) => cancelled.has(url)) ?? false) ||
+    missing.has(aboutFile.get(problem) ?? '');
   // Ordered before the caller's first navigation on the same connection; a page already closed has
   // nothing left to watch.
   void page.addInitScript(describeErrorObjects).catch(() => undefined);
@@ -148,6 +218,14 @@ export function watchPageHealth(page: Page, options: PageHealthOptions = {}): Pa
       const problem: HealthProblem = { kind: 'console-error', detail: message.text() };
       const urls = unansweredRequestUrls(message.text(), page.url());
       if (urls) blamed.set(problem, urls);
+      const file = refusedFile(message.text());
+      if (file && sameOrigin(file, page.url())) {
+        if (matches(file, options.allowRequests)) return;
+        aboutFile.set(problem, file);
+        // With `nosniff`, Chromium reports no answer for a stylesheet it refuses, so this line is
+        // all there is: the file failed, whether it is missing or has the wrong type.
+        if (message.text().includes('MIME type')) problem.kind = 'failed-request';
+      }
       seen.push(problem);
     }
   });
@@ -162,6 +240,8 @@ export function watchPageHealth(page: Page, options: PageHealthOptions = {}): Pa
       cancelled.add(url);
       return;
     }
+    // Firefox also fails the request of a missing file it refuses for its MIME type.
+    if (missing.has(url)) return;
     seen.push({
       kind: 'failed-request',
       detail: `${request.method()} ${url}: ${request.failure()?.errorText}`,
@@ -169,16 +249,19 @@ export function watchPageHealth(page: Page, options: PageHealthOptions = {}): Pa
   });
   page.on('response', (response) => {
     const url = response.url();
-    if (
-      response.status() < 500 ||
-      !sameOrigin(url, page.url()) ||
-      matches(url, options.allowRequests)
-    )
-      return;
-    seen.push({
+    const status = response.status();
+    if (status < 400 || !sameOrigin(url, page.url()) || matches(url, options.allowRequests)) return;
+    const request = response.request();
+    const method = request.method();
+    const problem: HealthProblem = {
       kind: 'failed-request',
-      detail: `${response.request().method()} ${url}: ${response.status()}`,
-    });
+      detail: `${method} ${url}: ${status}`,
+    };
+    if (status < 500) {
+      if (missing.has(url) || !isStaticFile({ type: request.resourceType(), method, url })) return;
+      missing.set(url, problem);
+    }
+    seen.push(problem);
   });
 
   return {
@@ -197,7 +280,9 @@ export function watchPageHealth(page: Page, options: PageHealthOptions = {}): Pa
       const images = broken
         .filter((src) => !matches(src, options.allowRequests))
         .map((src): HealthProblem => ({ kind: 'broken-image', detail: src }));
-      return [...kept, ...images];
+      // A missing image the page still shows broken is one problem, not two.
+      const shown = new Set(broken.map((src) => missing.get(src)));
+      return [...kept.filter((problem) => !shown.has(problem)), ...images];
     },
   };
 }
