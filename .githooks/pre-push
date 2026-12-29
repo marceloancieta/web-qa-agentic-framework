@@ -1,5 +1,6 @@
 #!/bin/sh
 # Runs the full quality gate before anything leaves this machine.
+# Every step runs and the end lists the failed ones; one failure refuses the push.
 # The same gate runs in CI; running it here just reports problems sooner.
 # To bypass once: QA_NO_GATES=1 git push   (or git push --no-verify)
 if [ "${QA_NO_GATES:-}" = "1" ]; then

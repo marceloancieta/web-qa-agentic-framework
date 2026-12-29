@@ -19,6 +19,7 @@ import {
   reviewText,
   runReview,
 } from '../pr-review.mjs';
+import { scriptOf, stepsOf } from '../run-steps.mjs';
 
 const read = (path) => readFileSync(join(REPO_ROOT, path), 'utf8');
 
@@ -26,9 +27,7 @@ test('the rubric leaves out every step of the gates, and the checks the CI adds'
   const rubric = read(RUBRIC_FILE);
   const left = rubric.slice(rubric.indexOf('## Left to the gates'));
   assert.ok(left.length < rubric.length, 'the rubric has a "Left to the gates" section');
-  const steps = [...JSON.parse(read('package.json')).scripts.gates.matchAll(/npm run (\S+)/g)].map(
-    (match) => match[1],
-  );
+  const steps = stepsOf(JSON.parse(read('package.json')).scripts.gates).map(scriptOf);
   assert.ok(steps.length > 10);
   for (const step of [...steps, 'audit:deps'])
     assert.ok(left.includes(`\`${step}\``), `${step} is left to the gates`);
