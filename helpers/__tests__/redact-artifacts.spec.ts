@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
@@ -166,13 +166,14 @@ test('a value split by the colours of a diff or by inline elements is still foun
   expect(after('a.trace', blocks, { secrets: [SECRET] })).toBe(blocks);
 });
 
-test('a file that cannot be read is reported, and the others are still redacted', () => {
+test('a file that cannot be redacted is removed and reported, and the others are still redacted', () => {
   const root = mkdtempSync(join(tmpdir(), 'qa-redact-'));
   writeFileSync(join(root, 'a.zip'), Buffer.from('PK\u0003\u0004 is no archive'));
   writeFileSync(join(root, 'b.md'), `typed ${SECRET}`);
   const { failed, redacted } = redactArtifacts([root], { secrets: [SECRET] });
   expect(failed).toHaveLength(1);
-  expect(failed[0]).toContain('a.zip');
+  expect(failed[0]).toMatch(/a\.zip: .+ \(removed\)$/);
+  expect(existsSync(join(root, 'a.zip'))).toBe(false);
   expect(redacted).toEqual([join(root, 'b.md')]);
 });
 

@@ -328,6 +328,23 @@ test('a run that would drop the redaction stops before any case, however it is a
   }
 });
 
+test('a run whose evidence cannot be redacted fails, though every case passed, and loses the file', () => {
+  const out = mkdtempSync(join(tmpdir(), 'qa-evidence-'));
+  const run = playwright(['-g', 'nothing can read'], out, inventedValues(), {
+    EVIDENCE_UNREADABLE: '1',
+  });
+  expect(run.output).toContain('1 passed');
+  expect(run.output).toMatch(/could not be redacted[\s\S]+\(removed\)/);
+  expect(run.status).toBe(1);
+  const kept = readdirSync(out, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name))
+    .filter(
+      (file) => readFileSync(file).subarray(0, 14).toString() === 'PK\u0003\u0004 is no arch',
+    );
+  expect(kept).toEqual([]);
+});
+
 test('a run from the editor starts, and what it writes is redacted', async () => {
   test.setTimeout(60_000);
   const { setup, tests } = await fromTheEditor(out, values, 'a wrong value');

@@ -144,7 +144,8 @@ Every artifact is redacted after the run by the last reporter: the run's secrets
 session keeps under a secret or an identity key, and what the pack's
 [`evidence_patterns`](adding-an-app-pack.md#hide-personal-data-from-the-evidence) match are removed
 from traces, the failure context and every report. A value that is also an ordinary text, such as
-`true`, is hidden only beside its key (`helpers/storage-secrets.ts` gives the rule).
+`true`, is hidden only beside its key (`helpers/storage-secrets.ts` gives the rule). A file that
+cannot be redacted is removed and fails the run, even when every case passed.
 
 Do not pass `--reporter`: it replaces the configured reporters, the redaction among them, so the run
 stops before its first case. Add a report through `QA_JSON_REPORT=<file>`, `QA_JUNIT_REPORT=<file>`

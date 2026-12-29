@@ -18,7 +18,7 @@
 // QA_PAGE_EVIDENCE=off keeps them from being taken (helpers/page-evidence.ts).
 
 import { isUtf8 } from 'node:buffer';
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, extname, join, relative } from 'node:path';
 import AdmZip from 'adm-zip';
 import { escapeRegExp } from '../scripts/lib/text.mjs';
@@ -42,7 +42,10 @@ export interface Hidden {
 export interface RedactionReport {
   /** Files (and archive entries) that held something to hide. */
   redacted: string[];
-  /** Files that could not be read or written, with the reason: they may still hold it. */
+  /**
+   * Files that could not be redacted, with the reason and whether they were removed: one left in
+   * place may still hold it.
+   */
   failed: string[];
 }
 
@@ -387,7 +390,20 @@ function* filesUnder(path: string): Generator<string> {
   for (const name of readdirSync(path)) yield* filesUnder(join(path, name));
 }
 
-/** Hide everything `hidden` names in the files under `roots` (directories or files). */
+/** Remove a file that may still hold what the run hides; how the report ends its line. */
+function removed(file: string): string {
+  try {
+    rmSync(file, { force: true, maxRetries: 3, retryDelay: 100 });
+    return 'removed';
+  } catch {
+    return 'NOT removed: delete it before the evidence leaves this machine';
+  }
+}
+
+/**
+ * Hide everything `hidden` names in the files under `roots` (directories or files). A file that
+ * cannot be redacted is removed, since a CI job uploads the evidence of a failed run too.
+ */
 export function redactArtifacts(roots: readonly string[], hidden: Hidden): RedactionReport {
   const report: RedactionReport = { redacted: [], failed: [] };
   const { bytes, isIdle } = scrubber(hidden);
@@ -403,7 +419,8 @@ export function redactArtifacts(roots: readonly string[], hidden: Hidden): Redac
         if (result) writeFileSync(file, result);
       } catch (error) {
         // One file that cannot be read must not leave the others as they are.
-        report.failed.push(`${file}: ${error instanceof Error ? error.message : String(error)}`);
+        const reason = error instanceof Error ? error.message : String(error);
+        report.failed.push(`${file}: ${reason} (${removed(file)})`);
       }
     }
   }

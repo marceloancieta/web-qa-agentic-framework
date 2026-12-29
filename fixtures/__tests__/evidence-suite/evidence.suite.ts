@@ -181,6 +181,14 @@ test('what a case attaches and prints', async ({ actor, redaction }, testInfo) =
   expect(1).toBe(2);
 });
 
+// Only for the spec that asks for it: the redaction cannot open the file, and the case passes.
+if (process.env.EVIDENCE_UNREADABLE) {
+  test('an attachment nothing can read', async ({ actor }, testInfo) => {
+    await actor();
+    await testInfo.attach('broken', { body: 'PK\u0003\u0004 is no archive' });
+  });
+}
+
 test('a visual check with no baseline', async ({ actor, visual }) => {
   const { page } = await actor();
   await page.goto('/');

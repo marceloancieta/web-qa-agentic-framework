@@ -1,7 +1,7 @@
 // The last reporter of every run: once all the others have written their output, it hides what the
 // workers remembered (helpers/run-secrets.ts: secrets, and the evidence patterns of the packs that
 // ran) in the run's artifacts - each project's output folder and whatever the configured reporters
-// write - and then deletes the record.
+// write - and then deletes the record. A run with a file it could not redact fails, and loses the file.
 
 import { dirname, resolve } from 'node:path';
 import type { FullConfig, Reporter } from '@playwright/test/reporter';
@@ -59,9 +59,11 @@ export default class RedactReporter implements Reporter {
     }
     if (failed.length > 0) {
       console.error(
-        `redact: ${failed.length} artifact(s) could not be redacted and may hold secrets; ` +
-          `delete them before the evidence leaves this machine:\n  ${failed.join('\n  ')}`,
+        `redact: the run fails, since ${failed.length} artifact(s) could not be redacted and may ` +
+          `have held secrets:\n  ${failed.join('\n  ')}`,
       );
+      // Playwright has settled the run's status by now, and exits with it: change it on the way out.
+      process.once('exit', () => (process.exitCode ||= 1));
     }
   }
 
