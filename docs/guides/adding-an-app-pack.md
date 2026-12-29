@@ -36,9 +36,9 @@ health guard, and the skill `.claude/skills/<pack>-ui/SKILL.md` from
 ## 4. Configure it
 
 1. Add the printed entry under `app.environments.<env>.packs` in `qa-config.json` (and in
-   `qa-config.example.json` when the pack ships with the repository). Set `allow_writes` to `false`
-   for an application whose shared data a test must not change, and give a local application a
-   `recovery` if destructive cases will run against it.
+   `qa-config.example.json` when the pack ships with the repository). `allow_writes` says what the
+   runs may change there ([what a run may write](#what-a-run-may-write)); give a local application
+   a `recovery` if destructive cases will run against it.
 2. Fill in `apps/<pack>/app.json`: the breakpoints the layout changes at, the third-party hosts to
    block, the cookies every context starts with (consent banners, a fixed language), the keys and
    fields to redact, and where the app map starts.
@@ -62,6 +62,39 @@ health guard, and the skill `.claude/skills/<pack>-ui/SKILL.md` from
    Juice Shop's does; the web vitals and Lighthouse lanes then cover it
    ([ADR 0012](../adr/0012-performance-lanes.md)). On a host someone else runs, keep the routes
    and runs few.
+
+### What a run may write
+
+The core aborts the writes an environment does not allow and fails the case that made them, naming
+the method and the path ([ADR 0019](../adr/0019-write-guard.md)). `allow_writes` in the pack's entry
+takes three values:
+
+| Value | What passes | Use it for |
+|---|---|---|
+| `false`, the default | reads, and the pack's `writes.always` | a public or shared application |
+| `"declared"` | also the pack's `writes.declared` | an account or an environment other people use, where some cases must change something |
+| `true` | everything, with no guard | an application the run owns, such as a local container |
+
+The two lists are in `apps/<pack>/app.json`, each write with its reason:
+
+```json
+"writes": {
+  "always": [{ "method": "POST", "path": "/api/login", "reason": "signing in changes no data" }],
+  "declared": [
+    { "method": "PUT", "path": "/api/users/*/theme", "reason": "the case puts the theme back" }
+  ]
+}
+```
+
+- `always` is for what changes no data: the login, a session renewal, a read sent as `POST`. The
+  first run in a guarded environment names the ones the application needs.
+- A path is the address's own, without host or query, and `*` stands for one whole segment.
+- **Allowing a path allows everything it serves.** The body is not read: `PUT /api/settings` allows
+  every setting behind it, and `POST /graphql` allows its mutations as well as its queries. When that
+  is too much, keep the environment at `false` and mock the answer.
+- A pack's provider that needs an API client besides `api` opens it with `openApi`, never with
+  Playwright's `request.newContext`: `lint-layers` (unguarded-context) reports a context the guard
+  would not cover.
 
 ## 5. Map it
 

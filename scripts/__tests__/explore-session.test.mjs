@@ -97,11 +97,14 @@ test('a session never runs where qa-config does not name the target', () => {
 
 test('a writing session needs writes allowed, a disposable copy and no account', () => {
   const writing = { writes: 'allowed', role: 'anonymous' };
-  const readOnly = {
-    ...ENVIRONMENT,
-    packs: { shop: { ...ENVIRONMENT.packs.shop, allow_writes: false } },
-  };
-  assert.match(plan(writing, { environment: readOnly }).refusal, /does not allow writes/);
+  // "declared" is a list for the suite; a session chooses its steps as it goes.
+  for (const allow_writes of [false, 'declared', undefined]) {
+    const limited = {
+      ...ENVIRONMENT,
+      packs: { shop: { ...ENVIRONMENT.packs.shop, allow_writes } },
+    };
+    assert.match(plan(writing, { environment: limited }).refusal, /does not allow every write/);
+  }
   assert.match(
     plan(writing, { services: { shop: {} } }).refusal,
     /docker\/compose.yml has no service shop-explore in the explore profile/,

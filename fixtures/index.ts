@@ -6,6 +6,9 @@
 //   app         worker   the pack's app.json
 //   authDir     worker   where browser states are kept; `.auth/` at the repository root
 //   redaction   worker   what evidence must hide: the pack's keys plus every secret the run learned
+//   writeGuard  worker   what the environment lets a run write (helpers/write-guard.ts, ADR 0019): it
+//                        guards every context and API client below, and a write it stopped fails the
+//                        test, whatever the test expected
 //   actor       test     actor(role?) opens a signed-in context and page for a role, plus an API
 //                        client with the same session; `anonymous` gives a fresh context.
 //                        actor(role, { fresh: true }) signs in an account created for this test
@@ -78,12 +81,15 @@ import {
   recordResponses,
   type HeaderComparison,
 } from '../helpers/security-headers';
-import { newApiContext } from '../helpers/api-context';
+import { newApiContext, type ApiContextOptions } from '../helpers/api-context';
 import { MailCatcher } from '../helpers/mail-catcher';
 import { applyCaseMeta } from '../helpers/case-meta';
 import { rememberSecret } from '../helpers/run-secrets';
+import { failRegardless } from '../helpers/test-verdict';
+import { BlockedWriteError, WriteGuard } from '../helpers/write-guard';
 import { standInFor } from '../scripts/lib/faults.mjs';
 import { FAULT_LANE_ENV } from '../scripts/lib/tags.mjs';
+import { allowedWrites } from '../scripts/lib/write-policy.mjs';
 import {
   fitViewportToContent,
   imagesLoaded,
@@ -115,6 +121,8 @@ export interface Actor {
 export interface CoreTestFixtures {
   /** Automatic: the case identity and labels of the results (helpers/case-meta.ts). */
   caseMeta: void;
+  /** Automatic: fails the test for the writes the guard stopped, after every other fixture closed. */
+  stoppedWrites: void;
   actor: (role?: string, options?: ActorOptions) => Promise<Actor>;
   pageHealth: PageHealthOptions;
   a11y: {
@@ -192,6 +200,7 @@ export interface CoreWorkerFixtures {
   qa: QaRuntime;
   app: AppPack;
   authDir: string;
+  writeGuard: WriteGuard;
   redaction: RedactionPolicy & { knownSecrets: string[] };
   sessions: {
     get(role: string): Promise<Session>;
@@ -231,8 +240,12 @@ async function verifyHealth(
   guard: PageHealthGuard,
   options: PageHealthOptions,
   testInfo: TestInfo,
+  writeGuard: WriteGuard,
 ) {
   if (options.off) return;
+  // A stopped write is a failed request, and often an error the page logs: the write guard reports
+  // the cause, without the address's query.
+  if (writeGuard.stoppedAny) return;
   const problems = await guard.problems();
   if (problems.length > 0) await attachJson(testInfo, 'page-health', problems);
   const report = healthReport(problems);
@@ -262,6 +275,29 @@ export function createTest(provider: ActorProvider) {
       { scope: 'worker' },
     ],
     authDir: [join(REPO_ROOT, '.auth'), { scope: 'worker', option: true }],
+    writeGuard: [
+      async ({ qa, app }, use) => {
+        const guard = new WriteGuard({
+          allowed: allowedWrites(qa.writes, app.writes),
+          mode: qa.writes,
+          environment: qa.environment,
+          pack: qa.pack,
+        });
+        await use(guard);
+        // What the end of the worker tried, such as removing an account, belongs to no test.
+        const report = guard.takeReport();
+        if (report) throw new Error(report);
+      },
+      { scope: 'worker' },
+    ],
+    stoppedWrites: [
+      async ({ writeGuard }, use, testInfo) => {
+        await use();
+        const report = writeGuard.takeReport();
+        if (report) failRegardless(testInfo, report);
+      },
+      { auto: true },
+    ],
     redaction: [
       async ({ app }, use) =>
         use({
@@ -272,11 +308,13 @@ export function createTest(provider: ActorProvider) {
       { scope: 'worker' },
     ],
     sessions: [
-      async ({ qa, authDir, redaction, playwright }, use, workerInfo) => {
-        const api = await newApiContext(playwright, { baseURL: `${qa.baseUrl}/` });
+      async ({ qa, authDir, redaction, playwright, writeGuard }, use, workerInfo) => {
+        const openApi = (options: ApiContextOptions) =>
+          newApiContext(playwright, options, writeGuard);
+        const api = await openApi({ baseURL: `${qa.baseUrl}/` });
         const store = sessionStore({
           provider,
-          contextOf: (role) => ({ api, qa, role, worker: workerInfo.workerIndex }),
+          contextOf: (role) => ({ api, openApi, qa, role, worker: workerInfo.workerIndex }),
           configOf: (role) => actorConfig(qa, role),
           learn(secrets) {
             redaction.knownSecrets.push(...secrets);
@@ -316,21 +354,38 @@ export function createTest(provider: ActorProvider) {
     ],
 
     pageHealth: [{}, { option: true }],
-    context: async ({ context, qa, app }, use) => {
+    // Playwright does not intercept what a service worker sends, so none runs under the guard.
+    serviceWorkers: async ({ serviceWorkers, writeGuard }, use) =>
+      use(writeGuard.on ? 'block' : serviceWorkers),
+    request: async ({ request, baseURL, writeGuard }, use) =>
+      use(writeGuard.guardApi(request, baseURL)),
+    context: async ({ context, baseURL, serviceWorkers, qa, app, writeGuard }, use) => {
+      if (writeGuard.on && serviceWorkers !== 'block') {
+        throw new Error(
+          `serviceWorkers is '${serviceWorkers}', but the environment "${qa.environment}" limits ` +
+            'writes and the guard cannot see what a service worker sends (ADR 0019).',
+        );
+      }
+      await writeGuard.guardContext(context, baseURL);
       await context.addCookies(contextCookies(app, qa.baseUrl));
       await blockThirdParties(context, app.third_party_hosts ?? []);
       await provider.prepareContext?.(context, qa);
       await use(context);
+      writeGuard.closing(context);
     },
-    page: async ({ page, pageHealth, qa }, use, testInfo) => {
+    page: async ({ page, pageHealth, qa, writeGuard }, use, testInfo) => {
       checkOptions(pageHealth);
       const guard = watchPageHealth(page, pageHealth);
       recordResponses(page, qa.baseUrl);
       await use(page);
-      await verifyHealth(guard, pageHealth, testInfo);
+      await verifyHealth(guard, pageHealth, testInfo, writeGuard);
     },
 
-    actor: async ({ browser, playwright, qa, app, sessions, pageHealth }, use, testInfo) => {
+    actor: async (
+      { browser, playwright, qa, app, sessions, pageHealth, writeGuard },
+      use,
+      testInfo,
+    ) => {
       checkOptions(pageHealth);
       const opened: { actor: Actor; guard: PageHealthGuard }[] = [];
       await use(async (role = qa.defaultActor, { fresh = false, account }: ActorOptions = {}) => {
@@ -344,12 +399,21 @@ export function createTest(provider: ActorProvider) {
         const session =
           role === ANONYMOUS_ACTOR
             ? null
-            : await (fresh ? sessions.fresh(signedInAs, account) : sessions.get(signedInAs));
+            : await (fresh ? sessions.fresh(signedInAs, account) : sessions.get(signedInAs)).catch(
+                (error: unknown) => {
+                  // A shared session fails once and is refused to every later test: each of them
+                  // learns that it was a write.
+                  if (error instanceof BlockedWriteError) writeGuard.note(error.write);
+                  throw error;
+                },
+              );
         const context = await browser.newContext({
           ...options,
           baseURL: `${qa.baseUrl}/`,
           storageState: session?.signedIn.storageState,
+          ...(writeGuard.on ? { serviceWorkers: 'block' as const } : {}),
         });
+        await writeGuard.guardContext(context, `${qa.baseUrl}/`);
         await context.addCookies(contextCookies(app, qa.baseUrl));
         await blockThirdParties(context, app.third_party_hosts ?? []);
         await provider.prepareContext?.(context, qa);
@@ -365,17 +429,22 @@ export function createTest(provider: ActorProvider) {
         const page = await context.newPage();
         const guard = watchPageHealth(page, pageHealth);
         recordResponses(page, qa.baseUrl);
-        const api = await newApiContext(playwright, {
-          baseURL: `${qa.baseUrl}/`,
-          storageState: session?.signedIn.storageState,
-          extraHTTPHeaders: session?.signedIn.apiHeaders,
-        });
+        const api = await newApiContext(
+          playwright,
+          {
+            baseURL: `${qa.baseUrl}/`,
+            storageState: session?.signedIn.storageState,
+            extraHTTPHeaders: session?.signedIn.apiHeaders,
+          },
+          writeGuard,
+        );
         const actor: Actor = { role, page, context, api, account: session?.account ?? null };
         opened.push({ actor, guard });
         return actor;
       });
       for (const { actor, guard } of opened) {
-        await verifyHealth(guard, pageHealth, testInfo).finally(async () => {
+        await verifyHealth(guard, pageHealth, testInfo, writeGuard).finally(async () => {
+          writeGuard.closing(actor.context);
           await actor.api.dispose();
           await actor.context.close();
         });

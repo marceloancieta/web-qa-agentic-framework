@@ -466,8 +466,8 @@
           "format": "uri"
         },
         "allow_writes": {
-          "description": "false marks a shared or public environment: cases that change data skip there.",
-          "type": "boolean",
+          "description": "What the pack's runs may write here (ADR 0019). false, the default: nothing but the `writes.always` list of the pack's app.json, and cases that change data skip. \"declared\": also its `writes.declared` list, for an environment or an account other people use. true: everything, with no guard. A write that is not allowed is aborted and fails its case.",
+          "enum": [true, false, "declared"],
           "default": false
         },
         "recovery": {
@@ -640,7 +640,7 @@
     "actor": {
       "oneOf": [
         {
-          "description": "The pack creates a fresh account for this role through its API, one per worker, and removes it afterwards. Needs allow_writes.",
+          "description": "The pack creates a fresh account for this role through its API, one per worker, and removes it afterwards. Needs allow_writes; with \"declared\", the pack declares the requests that create and remove it.",
           "type": "object",
           "additionalProperties": false,
           "required": ["account"],

@@ -13,7 +13,7 @@ test('an order through the api client', async ({ customer }) => {
 
 test('an order sent by hand', async ({ page }) => {
   await fetch('http://localhost:3000/api/orders'); // expect-finding: spec-sends-request
-  const context = await request.newContext(); // expect-finding: spec-sends-request
+  const context = await request.newContext(); // expect-finding: spec-sends-request, unguarded-context
   await context.dispose();
   await axios.get('/api/orders');
   await page.goto('/orders');

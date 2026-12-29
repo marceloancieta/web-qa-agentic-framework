@@ -75,8 +75,21 @@ test('each rule applies to its own layer only', () => {
 test('a browser context is not a request context', () => {
   const spec = 'apps/shop/specs/a.spec.ts';
   const browserContext = "test('t', async ({ browser }) => { await browser.newContext(); });\n";
-  assert.deepEqual(lintFile(browserContext, spec), []);
+  assert.deepEqual(rules(lintFile(browserContext, spec)), ['unguarded-context']);
   const requestContext =
     "test('t', async ({ playwright }) => { await playwright.request.newContext(); });\n";
-  assert.deepEqual(rules(lintFile(requestContext, spec)), ['spec-sends-request']);
+  assert.deepEqual(rules(lintFile(requestContext, spec)), [
+    'spec-sends-request',
+    'unguarded-context',
+  ]);
+});
+
+test('a pack opens no context by itself in any layer; the core and the unit tests may', () => {
+  const opening = 'const context = await browser.newContext();\n';
+  for (const file of ['fixtures.ts', 'api/a.ts', 'flows/a.ts', 'specs/helpers.ts'])
+    assert.deepEqual(rules(lintFile(opening, `apps/shop/${file}`)), ['unguarded-context'], file);
+  for (const file of ['fixtures/index.ts', 'scripts/a.mjs', 'apps/shop/__tests__/a.spec.ts'])
+    assert.deepEqual(lintFile(opening, file), [], file);
+  const inContext = 'const tab = await context.newPage();\nconst api = await openApi({});\n';
+  assert.deepEqual(lintFile(inContext, 'apps/shop/flows/a.ts'), []);
 });

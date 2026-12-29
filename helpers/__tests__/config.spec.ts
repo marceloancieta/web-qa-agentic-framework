@@ -114,7 +114,7 @@ test('a pack: base URL without trailing slash, the override variable, the defaul
   const root = rootWith(config);
   const local = loadRuntime('shop', {}, root);
   expect(local.baseUrl).toBe('http://localhost:3000');
-  expect(local.allowWrites).toBe(true);
+  expect([local.allowWrites, local.writes]).toEqual([true, 'all']);
   expect(local.defaultActor).toBe('customer');
   expect(loadRuntime('shop', { QA_ENV: 'ci' }, root).defaultActor).toBe('admin');
   // The mail catcher is per environment: none here, one in ci, its URL without the trailing slash.
@@ -164,4 +164,18 @@ test('projectPack reads the project metadata and explains a project without a pa
   expect(() => projectPack({ name: 'unit', metadata: {} })).toThrow(
     /Project "unit" has no app pack/,
   );
+});
+
+test('allow_writes: "declared" lets cases write and keeps the guard; left out, nothing writes', () => {
+  const { environments } = config.app;
+  const limited = (allow_writes?: unknown) => {
+    const { shop } = environments.local.packs;
+    const packs = { shop: { ...shop, allow_writes } };
+    const root = rootWith({ app: { ...config.app, environments: { local: { packs } } } });
+    const { allowWrites, writes } = loadRuntime('shop', { QA_ENV: 'local' }, root);
+    return [allowWrites, writes];
+  };
+  expect(limited('declared')).toEqual([true, 'declared']);
+  expect(limited(false)).toEqual([false, 'none']);
+  expect(limited(undefined)).toEqual([false, 'none']);
 });

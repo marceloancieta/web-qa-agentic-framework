@@ -18,6 +18,11 @@ capitals with hyphens as underscores:
 QA_JUICE_SHOP_BASE_URL=http://localhost:3001 npx playwright test --project='juice-shop-*'
 ```
 
+A case that fails with `Write guard:` sent a write the environment does not allow, and nothing was
+changed unless the line says it was sent. Either the case does not belong there and skips, or the
+pack declares the write
+([what a run may write](adding-an-app-pack.md#what-a-run-may-write)).
+
 ## Choosing projects and cases
 
 Projects are named `<pack>-<device>`; the devices are defined in

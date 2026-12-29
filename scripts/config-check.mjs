@@ -20,6 +20,8 @@ import { REPO_ROOT } from './lib/cli.mjs';
 import { defaultProjects, deviceProjects } from './lib/devices.mjs';
 import { localeProblems } from './lib/locales.mjs';
 import { projectGaps } from './lib/run-matrix.mjs';
+import { packWriteErrors, packWrites } from './lib/pack-writes.mjs';
+import { writeMode } from './lib/write-policy.mjs';
 
 export const SCHEMA_PATH = join(REPO_ROOT, 'schemas', 'qa-config.schema.json');
 
@@ -61,16 +63,19 @@ function qualityGateErrors(gate) {
 
 function packErrors(at, pack) {
   const errors = [];
-  if (pack.recovery && !pack.allow_writes) {
+  const writes = writeMode(pack.allow_writes);
+  // A destructive case changes what a declared list cannot name, and its recovery restarts the
+  // application under whoever else uses it.
+  if (pack.recovery && writes !== 'all') {
     errors.push(
-      `${at}.recovery is set but allow_writes is false: destructive cases never run there`,
+      `${at}.recovery is set but allow_writes is ${JSON.stringify(pack.allow_writes ?? false)}: destructive cases run only where it is true`,
     );
   }
   const actors = Object.entries(pack.actors ?? {});
   for (const [name, actor] of actors) {
-    if (actor?.account === 'provisioned' && !pack.allow_writes) {
+    if (actor?.account === 'provisioned' && writes === 'none') {
       errors.push(
-        `${at}.actors.${name} creates its account, which needs allow_writes: true (use an existing account here)`,
+        `${at}.actors.${name} creates its account, which needs allow_writes (use an existing account here)`,
       );
     }
   }
@@ -82,8 +87,8 @@ function packErrors(at, pack) {
   return errors;
 }
 
-/** The rules that span fields, as messages. */
-export function semanticErrors(config) {
+/** The rules that span fields, as messages; `root` holds the packs in `apps/`. */
+export function semanticErrors(config, root = REPO_ROOT) {
   const errors = [];
   const app = config.app ?? {};
   const environments = app.environments ?? {};
@@ -94,7 +99,9 @@ export function semanticErrors(config) {
   }
   for (const [name, environment] of Object.entries(environments)) {
     for (const [pack, entry] of Object.entries(environment?.packs ?? {})) {
-      errors.push(...packErrors(`app.environments.${name}.packs.${pack}`, entry ?? {}));
+      const at = `app.environments.${name}.packs.${pack}`;
+      errors.push(...packErrors(at, entry ?? {}));
+      errors.push(...packWriteErrors(at, pack, entry ?? {}, packWrites(root, pack)));
     }
     // A pairwise environment stands for the whole catalog: its projects realize every browser ×
     // form factor pair, and `npm run pairwise` spreads the roles over them.
@@ -120,11 +127,12 @@ export function semanticErrors(config) {
     errors.push('policies.commit.require_tracker_key is true but tracker.key_pattern is not set');
   }
   if (config.quality_gate) errors.push(...qualityGateErrors(config.quality_gate));
-  return errors;
+  // A pack in several environments reports the problems of its app.json once.
+  return [...new Set(errors)];
 }
 
 /** Schema problems followed by cross-field problems of a parsed configuration. */
-export function configErrors(config) {
+export function configErrors(config, root = REPO_ROOT) {
   const schemaErrors = validate(config)
     ? []
     : validate.errors.map((error) => {
@@ -132,7 +140,7 @@ export function configErrors(config) {
         return `${error.instancePath || '(root)'} ${error.message}${extra ? `: "${extra}"` : ''}`;
       });
   // Cross-field rules assume the shapes the schema checks; they run only on a valid shape.
-  return schemaErrors.length > 0 ? schemaErrors : semanticErrors(config);
+  return schemaErrors.length > 0 ? schemaErrors : semanticErrors(config, root);
 }
 
 function checkFile(file) {

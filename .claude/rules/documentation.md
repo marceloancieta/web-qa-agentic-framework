@@ -31,6 +31,7 @@ Each fact has one owner. Other files link to it or name it; they never restate i
 | What counts as drift of an app map | `scripts/lib/app-map-drift.mjs` (`npm run app:drift`) |
 | What in a pack relies on a drifted entry, how it is matched and what is not covered | `scripts/lib/drift-reliance.mjs`, listed by `npm run app:drift` |
 | Cookies every context of a pack starts with | `apps/<pack>/app.json` `cookies` |
+| What a run may write in an environment, and what a declared write looks like | `scripts/lib/write-policy.mjs`, applied by `helpers/write-guard.ts`; the decision in ADR 0019 |
 | Where an application departs from what it shows | `apps/<pack>/docs/app-notes.md` |
 | The security header and cookie rules | `helpers/security-headers.ts`; the decision in ADR 0011 |
 | Which packs the ZAP lane may scan, and that it scans only their disposable copy | `targetProblem` and `scanServiceOf` in `scripts/zap-lane.mjs` |

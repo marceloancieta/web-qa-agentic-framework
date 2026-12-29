@@ -136,3 +136,15 @@ test('the app map lets through only writes that name the session', () => {
     ),
   );
 });
+
+test('the writes a pack declares are checked with its manifest', () => {
+  const problems = (path: string) =>
+    manifestProblems(
+      { ...valid, writes: { always: [{ method: 'POST', path, reason: 'signing in' }] } },
+      'shop',
+    );
+  expect(problems('/api/login')).toEqual([]);
+  expect(problems('/*')).toEqual([
+    'writes.always[0].path "/*" matches every path of its length; name at least one segment',
+  ]);
+});

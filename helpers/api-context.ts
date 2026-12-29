@@ -7,6 +7,7 @@
 // application refuses loudly (a second registration of one email), never silently.
 
 import type { APIRequestContext, PlaywrightWorkerArgs } from '@playwright/test';
+import type { WriteGuard } from './write-guard';
 
 /** How many times a request whose connection the server reset is sent again. */
 export const RESET_RETRIES = 2;
@@ -26,10 +27,19 @@ export function retryingResets(api: APIRequestContext, times = RESET_RETRIES): A
   });
 }
 
-/** A new API context, as `playwright.request.newContext`, that retries reset connections. */
+export type ApiContextOptions = NonNullable<
+  Parameters<PlaywrightWorkerArgs['playwright']['request']['newContext']>[0]
+>;
+
+/**
+ * A new API context, as `playwright.request.newContext`, that retries reset connections and sends
+ * only the writes the guard lets through (ADR 0019).
+ */
 export async function newApiContext(
   playwright: PlaywrightWorkerArgs['playwright'],
-  options: Parameters<PlaywrightWorkerArgs['playwright']['request']['newContext']>[0],
+  options: ApiContextOptions,
+  writes: WriteGuard,
 ): Promise<APIRequestContext> {
-  return retryingResets(await playwright.request.newContext(options));
+  const api = await playwright.request.newContext(options);
+  return retryingResets(writes.guardApi(api, options.baseURL));
 }

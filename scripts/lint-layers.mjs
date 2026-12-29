@@ -37,6 +37,13 @@
 //   mock-asserts
 //     A mock (`apps/<pack>/mocks/**`) that imports `expect` from `@playwright/test` or calls
 //     `expect(...)`. Mocks answer requests; what the page did with the answer is the spec's to assert.
+//   unguarded-context
+//     Any code of a pack (`apps/**`, outside `__tests__/`) that opens a browser context or an API
+//     client by itself: `<x>.newContext()`, `<browser>.newPage()`, `launch()` or
+//     `launchPersistentContext()`. The write guard covers only what the core opens (ADR 0019), so a
+//     write from one of these would leave in any environment. Contexts come from the fixtures and
+//     `actor`; another API client comes from `openApi`, which a provider's methods receive, or from
+//     `newApiContext`. `context.newPage()` stays in its guarded context and is not reported.
 //
 // Usage:
 //   node scripts/lint-layers.mjs [--root <dir>]   the repository, or another tree
@@ -62,6 +69,7 @@ export const RULES = [
   'fixture-asserts',
   'builder-drives-page',
   'mock-asserts',
+  'unguarded-context',
 ];
 
 const CORE_DIRS = ['helpers', 'fixtures', 'scripts'];
@@ -72,6 +80,7 @@ const FIXTURE_FILE = /^(?:apps\/[^/]+\/fixtures\.ts|fixtures\/.+\.[cm]?[jt]s)$/;
 const TESTS_DIR = /(?:^|\/)__tests__\//;
 const TEST_FILE = /\.(?:spec|setup)\.[cm]?[jt]s$/;
 const BUILDER_FILE = /^apps\/[^/]+\/builders\/.+\.ts$/;
+const PACK_FILE = /^apps\/[^/]+\/.+/;
 const MOCK_FILE = /^apps\/[^/]+\/mocks\/.+\.ts$/;
 const ASSERTION_FUNCTION = /^expect[A-Z]/;
 const PAGE_TYPES = new Set(['Page', 'Locator', 'FrameLocator', 'BrowserContext']);
@@ -347,6 +356,27 @@ function builderDrivesPage(sourceFile, add) {
   });
 }
 
+/** Whether an expression is a browser: `browser`, `<x>.browser`, `<x>.browser()`, also with `!`. */
+function isBrowser(node) {
+  if (ts.isNonNullExpression(node)) return isBrowser(node.expression);
+  const named = ts.isCallExpression(node) ? node.expression : node;
+  const name = ts.isPropertyAccessExpression(named) ? named.name : named;
+  return ts.isIdentifier(name) && name.text === 'browser';
+}
+
+function unguardedContext(sourceFile, add) {
+  const reason =
+    'the write guard covers only what the core opens; use the fixtures, actor(), openApi or newApiContext';
+  visit(sourceFile, (node) => {
+    if (!ts.isCallExpression(node)) return;
+    const method = calledMethod(node);
+    const opens =
+      ['newContext', 'launch', 'launchPersistentContext'].includes(method) ||
+      (method === 'newPage' && isBrowser(node.expression.expression));
+    if (opens) add('unguarded-context', node, `calls ${method}(); ${reason}`);
+  });
+}
+
 /** Findings for one file, by its path relative to the tree root; at most one per line and rule. */
 export function lintFile(text, file) {
   const core = CORE_DIRS.includes(file.split('/')[0]);
@@ -355,7 +385,8 @@ export function lintFile(text, file) {
   const fixture = FIXTURE_FILE.test(file) && !TESTS_DIR.test(file) && !TEST_FILE.test(file);
   const builder = BUILDER_FILE.test(file);
   const mock = MOCK_FILE.test(file);
-  if (!core && !spec && !pageLayer && !fixture && !builder && !mock) return [];
+  const pack = PACK_FILE.test(file) && !TESTS_DIR.test(file);
+  if (!core && !pack) return [];
   const kind = /\.[cm]?js$/.test(file) ? ts.ScriptKind.JS : ts.ScriptKind.TS;
   const sourceFile = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
   const seen = new Map();
@@ -370,10 +401,11 @@ export function lintFile(text, file) {
   if (fixture) fixtureAsserts(sourceFile, add);
   if (builder) builderDrivesPage(sourceFile, add);
   if (mock) mockAsserts(sourceFile, add);
+  if (pack) unguardedContext(sourceFile, add);
   return [...seen.values()];
 }
 
-/** Every core file, spec, page object, component, flow, fixture, builder and mock under `root`. */
+/** Every core file and every code file of a pack under `root`. */
 export function lintLayers(root = REPO_ROOT) {
   return [...CORE_DIRS, 'apps']
     .flatMap((dir) => codeFiles(root, dir))

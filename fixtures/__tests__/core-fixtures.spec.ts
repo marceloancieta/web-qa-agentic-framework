@@ -77,6 +77,7 @@ const test = createTest(provider).extend<object, { fakeApp: FakeApp & { close():
           pack: 'fake-app',
           baseUrl: fakeApp.url,
           allowWrites: true,
+          writes: 'all',
           recovery: null,
           mailCatcher: null,
           // The unit project has no device, so its own name keys the budget.

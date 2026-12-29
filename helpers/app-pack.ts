@@ -4,6 +4,7 @@
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { writeListProblems, type PackWrites } from '../scripts/lib/write-policy.mjs';
 
 /** How the accessibility sweep reads that a route is ready (helpers/a11y-sweep.ts). */
 export type SweepReadyFrom = 'map' | 'headings';
@@ -48,6 +49,11 @@ export interface AppManifest {
    * a session: those come from the actors.
    */
   cookies?: Record<string, string>;
+  /**
+   * The writes that pass where `allow_writes` is not `true` (ADR 0019): `always` in every
+   * environment, `declared` only where it is "declared".
+   */
+  writes?: PackWrites;
   /**
    * The app map's walk: routes to start from, route patterns never to visit, and per role the
    * routes only a signed-in user reaches (`npm run app:map -- --actor <role>`).
@@ -165,6 +171,7 @@ export function manifestProblems(manifest: Partial<AppManifest>, dirName: string
   ) {
     problems.push('a11y_sweep.exclude must be a list of CSS selectors');
   }
+  problems.push(...writeListProblems(manifest.writes));
   return problems;
 }
 

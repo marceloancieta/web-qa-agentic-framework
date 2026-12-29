@@ -97,7 +97,8 @@ core         helpers/ and fixtures/: config, actors, evidence, accessibility, vi
 
 Checked rules (`lint:layers`, `lint:harness`): no `page.locator`, `page.route` or CSS in specs; no
 `expect` in page objects or mocks, nor in fixtures outside a function named `expect<Name>`; no page
-in builders; no import of `apps/` from the core; no `waitForTimeout`; no XPath.
+in builders; no import of `apps/` from the core; no context a pack opens by itself, which the write
+guard would not cover; no `waitForTimeout`; no XPath.
 
 ### 1.3 Repository layout
 
@@ -230,6 +231,14 @@ web-qa-agentic-framework/
 - Mocked cases carry `@mocked`; the traceability check refuses an integration requirement covered
   only by mocked cases.
 - Main use: error states (500, timeout, empty) that the real system does not produce on demand.
+
+**What a run may write** ([ADR 0019](adr/0019-write-guard.md))
+
+- Unless the environment's `allow_writes` is `true`, `helpers/write-guard.ts` aborts every write of the
+  contexts and API clients the core opens, except the ones the pack declares in `app.json` `writes`,
+  and the case fails naming the method and the path, whatever it expected.
+- `"declared"` is the middle value, for an account or an environment other people use: the pack's
+  declared changes pass and nothing else does.
 
 ## 5. CI that does not depend on a vendor, and the browser matrix
 

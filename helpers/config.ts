@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { localeProjects, type LocaleEntry, type LocaleProject } from '../scripts/lib/locales.mjs';
+import { writeMode, type WriteMode } from '../scripts/lib/write-policy.mjs';
 import { DEFAULT_DEVICES, isDeviceName, type DeviceName } from './devices';
 import type { WebVitalsConfig } from './web-vitals';
 
@@ -41,7 +42,7 @@ export interface MailCatcherConfig {
 
 interface PackEntry {
   base_url: string;
-  allow_writes?: boolean;
+  allow_writes?: boolean | 'declared';
   recovery?: RecoveryConfig;
   performance?: PerformanceConfig;
   mail_catcher?: MailCatcherConfig;
@@ -89,7 +90,10 @@ export interface QaSettings {
 export interface QaRuntime extends QaSettings {
   pack: string;
   baseUrl: string;
+  /** Whether a case may write at all: true for both `true` and "declared". */
   allowWrites: boolean;
+  /** Which writes pass: every one, the ones the pack declares, or only its `always` list. */
+  writes: WriteMode;
   recovery: RecoveryConfig | null;
   performance: PerformanceConfig | null;
   /** The pack's mail catcher; null when no case of the pack reads mail in this environment. */
@@ -198,7 +202,8 @@ export function loadRuntime(
     ...loadSettings(env, root),
     pack,
     baseUrl: (env[packVariable(pack, 'BASE_URL')] || entry.base_url).replace(/\/+$/, ''),
-    allowWrites: entry.allow_writes ?? false,
+    allowWrites: writeMode(entry.allow_writes) !== 'none',
+    writes: writeMode(entry.allow_writes),
     recovery: entry.recovery ?? null,
     performance: entry.performance ?? null,
     mailCatcher: entry.mail_catcher

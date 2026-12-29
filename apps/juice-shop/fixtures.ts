@@ -57,8 +57,8 @@ export const test = createTest(provider).extend<
   // The product a worker's orders use: the most stocked one without a limit per customer, read
   // once per worker. Orders use stock up and only a restart gives it back (docs/app-notes.md).
   stockedProduct: [
-    async ({ playwright, qa }, use) => {
-      const api = await newApiContext(playwright, { baseURL: `${qa.baseUrl}/` });
+    async ({ playwright, qa, writeGuard }, use) => {
+      const api = await newApiContext(playwright, { baseURL: `${qa.baseUrl}/` }, writeGuard);
       const [most] = await new CatalogueApi(api).stocked();
       await api.dispose();
       if (!most) throw new Error('No product has stock left: restore it with the pack recovery.');

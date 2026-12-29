@@ -58,8 +58,10 @@ changed in review.
    result its identity; the tags follow `.claude/rules/tagging.md`, and `lint-suite` tags-mismatch
    compares them with the registry.
 2. **Preconditions as skips with a reason.** A case that writes skips with the reason when the
-   environment's `allow_writes` is `false`. Missing data in the wrong state fails instead of
-   skipping; nothing skips silently.
+   environment does not write (`qa.allowWrites` is false); without the skip the write guard stops the
+   write and fails the case (ADR 0019). Contexts come from the fixtures and `actor`, never from
+   `browser.newContext` (`lint-layers` unguarded-context). Missing data in the wrong state fails
+   instead of skipping; nothing skips silently.
 3. **Arrange through actors and `api/`, act through pages, assert with web-first assertions**:
    `await expect(locator).toBeVisible()`, `toHaveText`, `toHaveURL`, `toBeDisabled`, `toBeFocused`,
    `toMatchAriaSnapshot`. A value read once (`isVisible()`, `textContent()`) and compared does not

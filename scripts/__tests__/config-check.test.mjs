@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { REPO_ROOT } from '../lib/cli.mjs';
 import { configErrors, filesToCheck } from '../config-check.mjs';
@@ -86,6 +87,45 @@ test('cross-field rules: recovery and provisioned accounts need writes', () => {
   const errors = configErrors(withPack('demo', entry)).join('\n');
   assert.match(errors, /packs\.demo\.recovery is set but allow_writes is false/);
   assert.match(errors, /packs\.demo\.actors\.buyer creates its account, which needs allow_writes/);
+});
+
+/** A repository root whose pack `demo` declares `writes` in its app.json. */
+function rootWithWrites(t, writes) {
+  const root = mkdtempSync(join(tmpdir(), 'pack-writes-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'apps', 'demo'), { recursive: true });
+  writeFileSync(join(root, 'apps', 'demo', 'app.json'), JSON.stringify({ name: 'demo', writes }));
+  return root;
+}
+const buyer = { account: 'existing', username_env: 'DEMO_USER', password_env: 'DEMO_PASS' };
+const save = { method: 'PUT', path: '/api/theme', reason: 'the case puts it back' };
+
+test('allow_writes "declared" needs a list in the pack, and creates accounts but recovers nothing', (t) => {
+  const entry = { base_url: 'http://demo.test', allow_writes: 'declared', actors: { buyer } };
+  assert.match(
+    configErrors(withPack('demo', entry), rootWithWrites(t, { always: [save] })).join('\n'),
+    /packs\.demo\.allow_writes is "declared", but apps\/demo\/app\.json declares no write/,
+  );
+  const root = rootWithWrites(t, { declared: [save] });
+  assert.deepEqual(configErrors(withPack('demo', entry), root), []);
+  const provisioned = { ...entry, actors: { buyer: { account: 'provisioned' } } };
+  assert.deepEqual(configErrors(withPack('demo', provisioned), root), []);
+  const recovered = { ...entry, recovery: { command: 'docker compose restart demo' } };
+  assert.match(
+    configErrors(withPack('demo', recovered), root).join('\n'),
+    /recovery is set but allow_writes is "declared"/,
+  );
+  assert.ok(configErrors(withPack('demo', { ...entry, allow_writes: 'all' }), root).length > 0);
+});
+
+test('a declared list that matches every path is refused, once however many environments use it', (t) => {
+  const root = rootWithWrites(t, { always: [{ ...save, path: '/*' }] });
+  const entry = { base_url: 'http://demo.test', allow_writes: false, actors: { buyer } };
+  const config = withPack('demo', entry);
+  config.app.environments.ci.packs.demo = entry;
+  assert.deepEqual(configErrors(config, root), [
+    'apps/demo/app.json: writes.always[0].path "/*" matches every path of its length; name at least one segment',
+  ]);
 });
 
 test('cross-field rules: the default actor must be one of the actors', () => {

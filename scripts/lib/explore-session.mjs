@@ -22,10 +22,10 @@ import { normalizePath } from '../app-map.mjs';
 import { gitEnv } from './git.mjs';
 import { packVariable } from './qa-config.mjs';
 import { timeBox } from './session-sheet.mjs';
+import { READ_METHODS } from './write-policy.mjs';
 
 export const EXPLORE_DIR = 'reports/explore';
 export const OPEN_FILE = `${EXPLORE_DIR}/open.json`;
-export const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 export const DEFAULT_CDP_PORT = 9322;
 export const EXPLORE_PROFILE = 'explore';
 const LOOPBACK_PORT = /^127\.0\.0\.1:(\d+):\d+$/;
@@ -113,7 +113,7 @@ export function planSession({
   if (writes === 'allowed') {
     if (entry.allow_writes !== true)
       return {
-        refusal: `${pack} does not allow writes in "${name}" (allow_writes); this charter must say writes: none.`,
+        refusal: `${pack} does not allow every write in "${name}" (allow_writes is not true); this charter must say writes: none.`,
       };
     copy = exploreServiceOf(services, pack);
     if (!copy)
