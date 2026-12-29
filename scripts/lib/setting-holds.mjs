@@ -79,14 +79,24 @@ function readLock(file, now) {
   return { holder, stale: gone || age > STALE_MS };
 }
 
-/** Create `file` with `text`; false when it is already there. */
-function create(file, text) {
-  try {
-    writeFileSync(file, text, { flag: 'wx' });
-    return true;
-  } catch (error) {
-    if (error.code === 'EEXIST') return false;
-    throw error;
+const CREATE_TRIES = 20;
+const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+/**
+ * Create `file` with `text`; false when it is already there. Windows answers EPERM, not EEXIST, for a
+ * name another process is removing this moment, so that answer is asked again for up to 0.2 s; a
+ * folder that may not be written keeps giving it, and then it is thrown.
+ */
+export function create(file, text, write = writeFileSync) {
+  for (let tries = 1; ; tries++) {
+    try {
+      write(file, text, { flag: 'wx' });
+      return true;
+    } catch (error) {
+      if (error.code === 'EEXIST') return false;
+      if (error.code !== 'EPERM' || tries === CREATE_TRIES) throw error;
+      sleep(10);
+    }
   }
 }
 
@@ -94,7 +104,7 @@ const REFUSED = 'nothing was changed; run the cases one after the other, or give
 
 /**
  * Hold an account for this process, or say who does: `{ token, release }` or `{ refusal }`. It never
- * waits, so two cases that need two accounts each cannot wait for each other.
+ * waits for the holder, so two cases that need two accounts each cannot wait for each other.
  * @param {string} dir      the folder of the files (`SETTINGS_DIR`)
  * @param {string} account  `accountId`
  * @param {string} by       what holds it, for the other one's message: a case's title

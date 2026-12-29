@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { REPO_ROOT } from '../lib/cli.mjs';
 import {
   accountId,
+  create,
   holdAccount,
   leftoverSettings,
   leftoverText,
@@ -42,7 +43,11 @@ async function holder(t, dir) {
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   t.after(() => child.kill('SIGKILL'));
-  const [line] = await once(child.stdout, 'data');
+  // One that ends without a word fails the test; waiting for its line would never end.
+  const silent = once(child, 'close').then(([code]) => {
+    throw new Error(`the holder ended with code ${code} and said nothing`);
+  });
+  const [line] = await Promise.race([once(child.stdout, 'data'), silent]);
   return { child, said: JSON.parse(String(line)) };
 }
 
@@ -90,6 +95,25 @@ test('of many processes that start at once exactly one gets the account, stale l
     const all = await Promise.all(Array.from({ length: 6 }, () => holder(t, dir)));
     assert.equal(all.filter((one) => one.said.held).length, 1, `stale: ${stale}`);
   }
+});
+
+test('a name being removed is asked for again; one that stays refused is an error', () => {
+  const answers = (...codes) => {
+    let calls = 0;
+    const write = () => {
+      const code = codes[Math.min(calls++, codes.length - 1)];
+      if (code) throw Object.assign(new Error(code), { code });
+    };
+    return { write, calls: () => calls };
+  };
+  const removed = answers('EPERM', 'EPERM', null);
+  assert.equal(create('x.lock', '', removed.write), true);
+  assert.equal(removed.calls(), 3);
+  assert.equal(create('x.lock', '', answers('EPERM', 'EEXIST').write), false);
+  assert.throws(() => create('x.lock', '', answers('EPERM').write), { code: 'EPERM' });
+  const full = answers('ENOSPC');
+  assert.throws(() => create('x.lock', '', full.write), { code: 'ENOSPC' });
+  assert.equal(full.calls(), 1);
 });
 
 test('a killed process frees the account at once and leaves the setting on record', async (t) => {
