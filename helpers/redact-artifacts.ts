@@ -118,25 +118,54 @@ function forms(secret: string): string[] {
   ];
 }
 
-/** One expression that finds every form of every secret, the longest first; null without any. */
-function secretExpression(secrets: readonly string[]): RegExp | null {
+/**
+ * Finds every form of every secret in a text, the longest where several begin; null without any. A
+ * suite signs in hundreds of times, so its secrets have thousands of forms: they are looked up by how
+ * they begin, since one expression that names them all tries each at every character.
+ */
+function secretFinder(secrets: readonly string[]): ((text: string) => Span[]) | null {
   const all = [...new Set(secrets.flatMap(forms))]
     .filter((form) => form.length >= MINIMUM_LENGTH)
-    .sort((a, b) => b.length - a.length)
-    // Digits alone are looked for as a whole number, never inside a longer one such as a time.
-    .map((form) => (/^\d+$/.test(form) ? `(?<!\\d)${form}(?!\\d)` : escapeRegExp(form)));
-  return all.length > 0 ? new RegExp(all.join('|'), 'g') : null;
+    .sort((a, b) => b.length - a.length);
+  if (all.length === 0) return null;
+  const byStart = new Map<string, string[]>();
+  const first = new Set<number>();
+  for (const form of all) {
+    const start = form.slice(0, MINIMUM_LENGTH);
+    byStart.set(start, [...(byStart.get(start) ?? []), form]);
+    first.add(form.charCodeAt(0));
+  }
+  const isDigit = (char: string | undefined) => char !== undefined && char >= '0' && char <= '9';
+  // Digits alone are looked for as a whole number, never inside a longer one such as a time.
+  const isWhole = (text: string, form: string, at: number) =>
+    !/^\d+$/.test(form) || (!isDigit(text[at - 1]) && !isDigit(text[at + form.length]));
+  return (text) => {
+    const spans: Span[] = [];
+    for (let at = 0; at <= text.length - MINIMUM_LENGTH; at += 1) {
+      if (!first.has(text.charCodeAt(at))) continue;
+      const form = byStart
+        .get(text.slice(at, at + MINIMUM_LENGTH))
+        ?.find((candidate) => text.startsWith(candidate, at) && isWhole(text, candidate, at));
+      if (!form) continue;
+      spans.push({ start: at, end: at + form.length, mask: MASK });
+      at += form.length - 1;
+    }
+    return spans;
+  };
 }
 
 /**
- * The replacements that hide a value beside its key, at any depth of JSON escaping: a
+ * The replacements that hide a key's values beside it, at any depth of JSON escaping: a
  * `{ name, value }` pair, an object member or a `["key","value"]` entry, and `key=value`.
  */
-function keyedReplacements({ key, value }: KeyedValue): [RegExp, string][] {
+function keyedReplacements(key: string, values: readonly string[]): [RegExp, string][] {
   const q = '\\\\*"';
   const k = escapeRegExp(key);
-  const written = [...new Set([value, jsonEscaped(value), jsonEscaped(jsonEscaped(value))])];
-  const v = `(?:${written.map(escapeRegExp).join('|')})`;
+  const anyOf = (texts: readonly string[]) =>
+    `(?:${[...new Set(texts)].map(escapeRegExp).join('|')})`;
+  const v = anyOf(
+    values.flatMap((value) => [value, jsonEscaped(value), jsonEscaped(jsonEscaped(value))]),
+  );
   // White space, also as an escaped line break of JSON inside JSON.
   const s = '(?:\\s|\\\\+[nrt])*';
   const pair = `name${q}${s}:${s}${q}${k}${q}${s},${s}${q}value${q}${s}:${s}`;
@@ -149,7 +178,7 @@ function keyedReplacements({ key, value }: KeyedValue): [RegExp, string][] {
     [new RegExp(`(${pair})${v}(?=\\s*[,}\\]\\\\])`, 'g'), '$1null'],
     [new RegExp(`(${member})${v}(?=\\s*[,}\\]\\\\])`, 'g'), '$1null'],
     [
-      new RegExp(`(${cookie})${escapeRegExp(encodeURIComponent(value))}(?![\\w%-])`, 'g'),
+      new RegExp(`(${cookie})${anyOf(values.map(encodeURIComponent))}(?![\\w%-])`, 'g'),
       `$1${MASK}`,
     ],
   ];
@@ -199,16 +228,16 @@ function textRuns(html: unknown): Slot[][] {
 function scrubber(hidden: Hidden) {
   const secrets = hidden.secrets ?? [];
   const patterns = hidden.patterns ?? [];
-  const known = secretExpression(secrets);
+  const known = secretFinder(secrets);
   const digits = new Set(secrets.filter((secret) => /^\d{6,}$/.test(secret)));
-  const keyed = (hidden.keyed ?? []).flatMap(keyedReplacements);
+  const valuesOf = new Map<string, string[]>();
+  for (const { key, value } of hidden.keyed ?? [])
+    valuesOf.set(key, [...(valuesOf.get(key) ?? []), value]);
+  const keyed = [...valuesOf].flatMap(([key, values]) => keyedReplacements(key, values));
 
   const spansOf = (text: string, withPatterns: boolean): Span[] => {
     const spans = withPatterns ? patternSpans(text, patterns) : [];
-    if (known) {
-      for (const match of text.matchAll(known))
-        spans.push({ start: match.index, end: match.index + match[0].length, mask: MASK });
-    }
+    if (known) spans.push(...known(text));
     return joinSpans(spans);
   };
 

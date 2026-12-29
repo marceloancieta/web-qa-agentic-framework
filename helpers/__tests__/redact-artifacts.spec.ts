@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -164,6 +165,26 @@ test('a value split by the colours of a diff or by inline elements is still foun
   // Two blocks are two texts.
   const blocks = html(['DIV', {}, first], ['DIV', {}, second]);
   expect(after('a.trace', blocks, { secrets: [SECRET] })).toBe(blocks);
+});
+
+test('of two secrets that begin alike the longer one is hidden whole', () => {
+  const root = mkdtempSync(join(tmpdir(), 'qa-redact-'));
+  const longer = `${SECRET}-longer`;
+  writeFileSync(join(root, 'a.md'), `${longer} ${SECRET} ${SECRET.slice(0, 8)}`);
+  redactArtifacts([root], { secrets: [SECRET, longer] });
+  expect(readFileSync(join(root, 'a.md'), 'utf8')).toBe(`${MASK} ${MASK} ${SECRET.slice(0, 8)}`);
+});
+
+test('the time does not grow with the secrets: a suite signs in hundreds of times', () => {
+  const root = mkdtempSync(join(tmpdir(), 'qa-redact-'));
+  const secrets = Array.from({ length: 2_000 }, () => randomBytes(100).toString('hex'));
+  const noise = randomBytes(1_000_000).toString('hex');
+  writeFileSync(join(root, 'a.md'), `${noise} ${secrets.at(-1)}`);
+  const start = Date.now();
+  redactArtifacts([root], { secrets });
+  // Under a second here; an expression that names every secret takes minutes.
+  expect(Date.now() - start).toBeLessThan(15_000);
+  expect(readFileSync(join(root, 'a.md'), 'utf8')).toBe(`${noise} ${MASK}`);
 });
 
 test('a file that cannot be redacted is removed and reported, and the others are still redacted', () => {
