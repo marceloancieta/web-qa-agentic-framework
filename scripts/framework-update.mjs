@@ -166,7 +166,7 @@ export function frameworkUpdate(root, { to, from, repository, write = false }) {
     `${JSON.stringify({ ...record, repository: source.repository, release: to }, null, 2)}\n`,
   );
   const next = changes.some((change) => change.path === 'package-lock.json')
-    ? 'Then run npm ci, and npm run gates.'
+    ? 'Then run npm ci --ignore-scripts, and npm run gates.'
     : 'Then run npm run gates.';
   if (conflicts.length)
     return {

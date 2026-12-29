@@ -36,7 +36,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
         if: env.HAS_KEY == 'true'
       - run: npm run review:pr
         if: env.HAS_KEY == 'true'

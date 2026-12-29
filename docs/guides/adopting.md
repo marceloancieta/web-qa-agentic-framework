@@ -22,7 +22,7 @@ The framework builds the package with `npm run create:pack` (`scripts/create-pac
 2. Clone the copy, then on the machine:
 
    ```sh
-   npm ci
+   npm ci --ignore-scripts
    npm run ci:browsers      # the three engines; onboarding has a lighter install for one
    npm run hooks:install
    ```
@@ -86,5 +86,5 @@ What it never touches:
   project's.
 
 When the framework and the project changed the same lines, the file is left with conflict markers
-and listed; resolve them, `git add` the file, then run `npm ci` if `package-lock.json` changed, and
-`npm run gates`. The list of what counts as product is `scripts/lib/product.mjs`.
+and listed; resolve them, `git add` the file, then run `npm ci --ignore-scripts` if
+`package-lock.json` changed, and `npm run gates`. The list of what counts as product is `scripts/lib/product.mjs`.

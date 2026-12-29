@@ -108,7 +108,7 @@ pipeline {
 
     stage('Install') {
       steps {
-        shell 'npm ci'
+        shell 'npm ci --ignore-scripts'
         script {
           if (params.BROWSER_DEPS) {
             shell 'npm run ci:browsers'

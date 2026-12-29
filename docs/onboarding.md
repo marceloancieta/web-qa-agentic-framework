@@ -15,11 +15,13 @@ see; the last section covers what most often stops a first run.
 ## 2. Install
 
 ```sh
-npm ci
+npm ci --ignore-scripts
 npx playwright install chromium
 npm run hooks:install
 ```
 
+- `--ignore-scripts` keeps a dependency from running code when it is installed. Nothing here needs
+  it, and `npm run lint:install-scripts` fails when a package of the lockfile would.
 - `npx playwright install` downloads the browsers of the Playwright version in the lockfile. Add
   `firefox webkit` for the other desktop projects; `npm run ci:browsers` installs all three with
   their system packages, as CI does.
@@ -75,7 +77,7 @@ npx playwright show-report
 npm run gates
 ```
 
-Lint, format, types, configuration, the unit tests of the hooks, scripts and core, the QA linters
+Lint, format, types, configuration, the install scripts of the dependencies, the unit tests of the hooks, scripts and core, the QA linters
 with their self-tests, coverage and traceability, the tracker keys the registries cite, and the
 scans of the whole history. The
 `pre-push` hook runs it, so a push never carries a red gate. [`AGENTS.md`](../AGENTS.md#rules-that-apply-to-every-change)

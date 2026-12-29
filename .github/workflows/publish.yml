@@ -54,7 +54,7 @@ jobs:
       # the three scripts below import only Node and scripts/lib. Staged publishing needs npm 11.15.0
       # or later, newer than the npm that Node 22 bundles; Dependabot does not read this pin.
       - name: Install a pinned npm
-        run: npm install --global npm@11.21.0
+        run: npm install --ignore-scripts --global npm@11.21.0
 
       # Refuses a tag that is not this checkout, clean and on main, or not the package's version.
       - name: Build the package from the tag

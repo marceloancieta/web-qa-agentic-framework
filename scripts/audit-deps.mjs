@@ -7,6 +7,8 @@
  * advisory goes to `audit-known.json` with its GHSA id, the package, the reason and an expiry date,
  * the way a known accessibility violation goes to a pack's `a11y-known.json`. Findings:
  *
+ *   malware       an advisory that says the package itself is malicious (CWE-506, embedded malicious
+ *                 code). Nothing excuses it: an entry for it is reported as malformed too
  *   new-advisory  an advisory the list does not name
  *   expired       an advisory still reported after its entry's expiry date
  *   stale         an entry whose advisory is no longer reported: remove it
@@ -33,14 +35,18 @@ export const TOOL = 'audit-deps';
 export const KNOWN_FILE = join(REPO_ROOT, 'audit-known.json');
 
 const GHSA = /^GHSA(?:-[23456789cfghjmpqrvwx]{4}){3}$/;
+/** Embedded malicious code: how the registry marks an advisory about a malicious package. */
+const MALWARE = 'CWE-506';
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Today as YYYY-MM-DD in UTC, the format of an expiry date. */
 export const today = () => new Date().toISOString().slice(0, 10);
 
 /**
- * The advisories of an `npm audit --json` report (format 2), one per GHSA id.
- * @returns {Map<string, { advisory: string, package: string, severity: string, title: string }>}
+ * The advisories of an `npm audit --json` report (format 2), one per GHSA id. One whose address
+ * names no GHSA id goes by npm's own number (`npm-<number>`), so it is reported and never dropped.
+ * @returns {Map<string, { advisory: string, package: string, severity: string, title: string,
+ *   malware: boolean }>}
  */
 export function advisoriesOf(report) {
   if (!report || typeof report.vulnerabilities !== 'object') {
@@ -52,13 +58,14 @@ export function advisoriesOf(report) {
   for (const vulnerability of Object.values(report.vulnerabilities)) {
     for (const source of vulnerability.via ?? []) {
       if (typeof source === 'string') continue; // a package that only depends on a vulnerable one
-      const advisory = /GHSA(?:-\w{4}){3}/i.exec(source.url ?? '')?.[0];
-      if (!advisory || advisories.has(advisory)) continue;
+      const advisory = /GHSA(?:-\w{4}){3}/i.exec(source.url ?? '')?.[0] ?? `npm-${source.source}`;
+      if (advisories.has(advisory)) continue;
       advisories.set(advisory, {
         advisory,
         package: source.name,
         severity: source.severity,
         title: source.title,
+        malware: [source.cwe ?? []].flat().includes(MALWARE),
       });
     }
   }
@@ -97,7 +104,11 @@ export function auditFindings(report, known, on = today()) {
   for (const found of advisories.values()) {
     const entry = listed.get(found.advisory);
     const what = `${found.package} (${found.severity}): ${found.title}`;
-    if (!entry) add('new-advisory', found.advisory, `${what}; fix it or list it with a reason`);
+    if (found.malware) {
+      add('malware', found.advisory, `${what}; remove it, and treat what installed it as exposed`);
+      if (entry) add('malformed', found.advisory, 'malware is never a known advisory; remove it');
+    } else if (!entry)
+      add('new-advisory', found.advisory, `${what}; fix it or list it with a reason`);
     else if (entry.package !== found.package)
       add(
         'malformed',

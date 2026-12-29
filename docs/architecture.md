@@ -278,7 +278,11 @@ web-qa-agentic-framework/
 - Supply chain: every action of a workflow is pinned to a commit SHA; Dependabot proposes npm and
   action updates after a cooldown of 14 days ([`.github/dependabot.yml`](../.github/dependabot.yml));
   `npm run audit:deps` keeps `npm audit` clean in the gates job, against a list of advisories with
-  no safe fix yet, each with a reason and an expiry ([`audit-known.json`](../audit-known.json));
+  no safe fix yet, each with a reason and an expiry ([`audit-known.json`](../audit-known.json)), and
+  reports malware, which no list excuses. No dependency runs code when it is installed: the
+  pipelines install with `npm ci --ignore-scripts`, and `npm run lint:install-scripts`, in the gates,
+  fails on a package of the lockfile with an install script that
+  [`install-scripts-known.json`](../install-scripts-known.json) does not name at that version;
   CodeQL scans the sources ([`.github/workflows/codeql.yml`](../.github/workflows/codeql.yml)).
   The gates scan the whole history for secrets, denylisted terms and the wording of every commit
   message. `create-web-qa` is published from a release tag by

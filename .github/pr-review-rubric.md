@@ -38,6 +38,7 @@ Do not report what these already check on every push; a finding they would raise
 - `format:check`: Prettier formatting.
 - `types:check`: TypeScript types.
 - `config:check`: qa-config against its schema and the cross-field rules.
+- `lint:install-scripts`: packages of the lockfile that run code when installed.
 - `test:hooks`, `test:scripts`, `test:unit`: the tests of the hooks, scripts and core.
 - `lint:qa`: the QA linters (layers, harness, suite, docs) and their self-tests.
 - `coverage:status`, `traceability`: case counts and requirement coverage.
@@ -47,5 +48,5 @@ Do not report what these already check on every push; a finding they would raise
   not appear.
 - `lint:docs:history`: wording in the commit history.
 - `scan:secrets`: credentials, with gitleaks, over the whole history.
-- The CI also runs `audit:deps` (known vulnerable dependencies) and the `title` check (the pull
+- The CI also runs `audit:deps` (known vulnerable and malicious dependencies) and the `title` check (the pull
   request title follows the commit convention).

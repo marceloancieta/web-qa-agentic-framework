@@ -57,6 +57,7 @@ Each fact has one owner. Other files link to it or name it; they never restate i
 | Which run the weekly model summary reads, and the limits of a job that calls its model | `scripts/ci-latest-reports.mjs` (`npm run ci:latest-reports`); `summaryProblems` in `scripts/__tests__/ci-files.test.mjs` |
 | The device projects and the default set | `helpers/device-projects.json` (typed by `helpers/devices.ts`, read by `scripts/lib/devices.mjs`); each environment's `projects` in qa-config |
 | The locale projects: what an entry needs and how a project is named | `scripts/lib/locales.mjs`; each environment's `locales` in qa-config |
+| Which dependencies may run code when they are installed | `install-scripts-known.json`, applied by `scripts/lint-install-scripts.mjs` |
 | What is built and what is next | `docs/backlog.md` |
 
 A disagreement between two files about a fact this table does not list means the table needs a row.

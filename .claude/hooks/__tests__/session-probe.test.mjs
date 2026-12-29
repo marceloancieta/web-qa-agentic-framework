@@ -169,7 +169,7 @@ test('missing config and dependencies are reported, never fatal', async () => {
   const dir = tempProject();
   const text = context(await runHook('session-probe.mjs', {}, { projectDir: dir }));
   assert.match(text, /no qa-config found/i);
-  assert.match(text, /npm ci/);
+  assert.match(text, /npm ci --ignore-scripts/);
   assert.match(text, /App \[no environment\]: UNKNOWN/);
 });
 

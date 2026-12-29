@@ -46,6 +46,7 @@
     "lint:suite": "node scripts/lint-suite.mjs",
     "lint:self-test": "node scripts/lint-layers.mjs --self-test && node scripts/lint-harness.mjs --self-test && node scripts/lint-docs.mjs --self-test && node scripts/lint-suite.mjs --self-test",
     "lint:qa": "node scripts/run-steps.mjs lint:layers lint:harness lint:docs lint:suite lint:self-test",
+    "lint:install-scripts": "node scripts/lint-install-scripts.mjs",
     "coverage:status": "node scripts/coverage-status.mjs",
     "traceability": "node scripts/traceability.mjs",
     "cited-status": "node scripts/cited-status.mjs",
@@ -86,7 +87,7 @@
     "release:check": "node scripts/release-check.mjs",
     "release:notes": "node scripts/release-notes.mjs",
     "release:create": "node scripts/release-notes.mjs --create",
-    "gates": "node scripts/run-steps.mjs lint format:check types:check config:check test:hooks test:scripts lint:qa coverage:status traceability \"cited-status -- --offline\" test:unit scan:denylist:self-test scan:denylist scan:denylist:history lint:docs:history scan:secrets"
+    "gates": "node scripts/run-steps.mjs lint format:check types:check config:check lint:install-scripts test:hooks test:scripts lint:qa coverage:status traceability \"cited-status -- --offline\" test:unit scan:denylist:self-test scan:denylist scan:denylist:history lint:docs:history scan:secrets"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.18.0",

@@ -106,7 +106,7 @@ test('the package is published from a release tag of its own repository, with no
   assert.deepEqual(
     job.steps.filter((step) => step.run).map((step) => step.run.trim()),
     [
-      'npm install --global npm@11.21.0',
+      'npm install --ignore-scripts --global npm@11.21.0',
       'npm run create:pack -- --tag "$TAG"',
       'npm run create:publish',
       'npm run create:readback -- --tag "$TAG"',

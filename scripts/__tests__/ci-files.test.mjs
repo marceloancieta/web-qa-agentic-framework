@@ -21,17 +21,21 @@ const jenkinsfile = readFileSync(join(REPO_ROOT, 'Jenkinsfile'), 'utf8');
 // Jenkins Node stage's checks of the agent's Node and npm.
 const TOOLCHAIN = [
   /^curl -sSfL "https:\/\/github\.com\/gitleaks\/gitleaks\/releases\/download\//,
-  /^npm install --global npm@\d+\.\d+\.\d+$/,
+  /^npm install --ignore-scripts --global npm@\d+\.\d+\.\d+$/,
   /^node -p "process\.(?:versions\.node|platform)\b/,
   /^npm exec -c "node -p process\.platform"$/,
 ];
+
+/** The one install of the pipelines: no dependency runs code when it is installed (CI-16). */
+const INSTALL = 'npm ci --ignore-scripts';
 
 /** Why a command line is not an npm script call, or null when it is one. */
 export function notAnNpmScript(line) {
   const command = line.replace(/^(?:[A-Z_]+=\S*\s+)+/, '').trim();
   if (TOOLCHAIN.some((pattern) => pattern.test(command))) return null;
-  if (command === 'npm ci' || /^npm test(?:\s|$)/.test(command)) return null;
+  if (command === INSTALL || /^npm test(?:\s|$)/.test(command)) return null;
   const run = /^npm run ([\w:-]+)(\$\{\{ matrix\.\w+ \}\})?(?:\s|$)/.exec(command);
+  if (/^npm (?:ci|install|i)\b/.test(command)) return `"${command}" is not "${INSTALL}"`;
   if (!run) return `"${command}" does not call an npm script`;
   // The workflow names a lane through its matrix (lanes:${{ matrix.lane }}); the lanes test below
   // checks each value of the matrix.
@@ -66,7 +70,10 @@ test('the Jenkinsfile runs no step outside its shell helper', () => {
 test('a command line is an npm script call, a toolchain install, or a finding', () => {
   assert.equal(notAnNpmScript('npm run gates'), null);
   assert.equal(notAnNpmScript('QA_BLOB_REPORT=1 npm test -- --shard=1/4'), null);
-  assert.equal(notAnNpmScript('npm ci'), null);
+  assert.equal(notAnNpmScript('npm ci --ignore-scripts'), null);
+  assert.equal(notAnNpmScript('npm install --ignore-scripts --global npm@11.21.0'), null);
+  for (const install of ['npm ci', 'npm install', 'npm install --global npm@11.21.0'])
+    assert.match(notAnNpmScript(install), /is not "npm ci --ignore-scripts"/, install);
   assert.match(notAnNpmScript('npx playwright test'), /does not call an npm script/);
   assert.match(notAnNpmScript('npm run no-such-script'), /no such script/);
   assert.match(notAnNpmScript('rm -rf reports'), /does not call an npm script/);
@@ -82,6 +89,35 @@ test('every step of the Jenkinsfile calls an npm script', () => {
   const commands = jenkinsCommands();
   assert.ok(commands.length > 10);
   assert.deepEqual(commands.map(notAnNpmScript).filter(Boolean), []);
+});
+
+/** The install commands of a document's code blocks that let a dependency run code. */
+export function openInstalls(markdown) {
+  const blocks = [...markdown.matchAll(/^ *```sh\r?\n([\s\S]*?)^ *```/gm)].map(([, code]) => code);
+  return blocks
+    .flatMap((code) => code.split(/\r?\n|&&/))
+    .map((line) => line.trim())
+    .filter((line) => /^npm (?:ci|install|i)\b/.test(line) && !/ --ignore-scripts\b/.test(line));
+}
+
+test('a documented install without --ignore-scripts is a finding, a mention in prose is not', () => {
+  const block = (line) => `Text about \`npm ci\`.\n\n\`\`\`sh\n${line}\n\`\`\`\n`;
+  assert.deepEqual(openInstalls(block('npm ci')), ['npm ci']);
+  assert.deepEqual(openInstalls(block('cd x && npm install   # first')), ['npm install   # first']);
+  assert.deepEqual(openInstalls(block('npm ci --ignore-scripts')), []);
+  assert.deepEqual(openInstalls(block('npm run ci:browsers')), []);
+});
+
+test('the documents install as the pipelines do', () => {
+  const documents = [
+    'README.md',
+    ...['onboarding.md', 'guides/adopting.md'].map((f) => `docs/${f}`),
+  ];
+  for (const file of documents) {
+    const text = readFileSync(join(REPO_ROOT, file), 'utf8');
+    assert.ok(text.includes(INSTALL), file);
+    assert.deepEqual(openInstalls(text), [], file);
+  }
 });
 
 // A CI runner and a Jenkins workspace start with an empty local store, which holds no case: their
@@ -396,7 +432,7 @@ test('a browser install without the apt cache is a finding', () => {
   const cache = { uses: `actions/cache@${'a'.repeat(40)}`, with: { path: APT_CACHE_PATH } };
   const install = { run: 'npm run ci:browsers', env: { QA_APT_CACHE: '1' } };
   assert.deepEqual(aptCacheProblems([cache, install]), []);
-  assert.deepEqual(aptCacheProblems([{ run: 'npm ci' }]), []);
+  assert.deepEqual(aptCacheProblems([{ run: INSTALL }]), []);
   assert.equal(aptCacheProblems([install]).length, 2);
   assert.deepEqual(aptCacheProblems([cache, { run: 'npm run ci:browsers' }]), ['no QA_APT_CACHE']);
   assert.equal(aptCacheProblems([{ ...cache, with: { path: '~/other' } }, install]).length, 1);

@@ -68,7 +68,7 @@ export function create(template, target, { version, repository }) {
       `Created ${target} from web-qa v${version}. Next:`,
       `  cd ${target}`,
       '  git init && git add -A && git commit -m "chore: start from web-qa"',
-      '  npm install && npm run hooks:install',
+      '  npm ci --ignore-scripts && npm run hooks:install',
       '  npm run gates',
       'Then docs/guides/adopting.md: choose the packs and get the CI green.',
     ],

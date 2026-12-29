@@ -58,6 +58,7 @@ test('the package ships the product: these top-level entries, and nothing else',
     'eslint.config.mjs',
     'fixtures',
     'helpers',
+    'install-scripts-known.json',
     'package-lock.json',
     'package.json',
     'playwright.config.ts',
@@ -174,6 +175,7 @@ test('a project is created from the template, named after its folder, with its r
     release: 'v0.2.0',
   });
   assert.match(lines[0], /from web-qa v0\.2\.0/);
+  assert.match(lines.join('\n'), /npm ci --ignore-scripts/);
 });
 
 test('a folder that holds files is refused, an empty one is used, and a name is always valid', () => {

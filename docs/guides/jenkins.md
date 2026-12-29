@@ -8,7 +8,7 @@ machine ([running tests](running-tests.md)).
 | Stage | What it runs |
 |---|---|
 | Node | checks the agent's Node against `.nvmrc`, and that npm runs its scripts with that Node; empties `reports/` and the other result folders the last build left |
-| Install | `npm ci`, then the browsers: `npm run ci:browsers:no-deps`, or `npm run ci:browsers` with `BROWSER_DEPS` |
+| Install | `npm ci --ignore-scripts`, then the browsers: `npm run ci:browsers:no-deps`, or `npm run ci:browsers` with `BROWSER_DEPS` |
 | Gates | `npm run gates` |
 | Suite | Juice Shop, then the suite in `SHARDS` shards, one after another, each adding its blob report |
 | Spree | `npm run ci:spree`: Spree started empty in the build's compose project, its admin the placeholder `admin@example.test` with a password generated for the build when the agent names none, then the Spree pack's specs, adding their blob report; `npm run spree:down` removes it when the build ends |
