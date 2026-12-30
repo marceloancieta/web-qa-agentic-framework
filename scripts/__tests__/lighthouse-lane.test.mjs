@@ -20,7 +20,7 @@ const demo = { base_url: 'https://demo.example' };
 test('every route of a configured pack is audited per form factor; a pack without the lane is left out', () => {
   const plan = planAudits(environment({ shop, demo }), {}, {});
   assert.deepEqual(plan.leftOut, [
-    'demo: no app.environments.local.packs.demo.performance.lighthouse',
+    'left out demo: no app.environments.local.packs.demo.performance.lighthouse',
   ]);
   assert.deepEqual(
     plan.audits.map((a) => `${a.formFactor} ${a.url} x${a.runs}`),
@@ -36,6 +36,18 @@ test('every route of a configured pack is audited per form factor; a pack withou
   assert.deepEqual([...new Set(mobile.audits.map((a) => a.formFactor))], ['mobile']);
   const once = { ...shop, performance: { lighthouse: { ...lighthouse, runs: undefined } } };
   assert.equal(planAudits(environment({ once }), {}, {}).audits[0].runs, 3);
+});
+
+test('a pack without an entry is named; asked for, or with no pack left, the lane is refused', () => {
+  const repository = ['blog', 'shop'];
+  const plan = planAudits(environment({ shop }), { repository }, {});
+  assert.equal(plan.audits.length, 4);
+  assert.deepEqual(plan.leftOut, [
+    'left out, with no entry in app.environments.local.packs of qa-config.example.json: blog',
+  ]);
+  const asked = planAudits(environment({ shop }), { repository, packs: ['blog'] }, {});
+  assert.match(asked.refusal, /has no app\.environments\.local\.packs\.blog/);
+  assert.match(planAudits(environment({}), { repository }, {}).refusal, /configures none/);
 });
 
 test('the lane goes only where qa-config points, and never to production', () => {

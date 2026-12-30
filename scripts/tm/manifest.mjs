@@ -14,7 +14,11 @@
  *
  *   node scripts/tm/manifest.mjs [--pack x] [--results dir] [--out file] [--json]
  *
- * Writes reports/tm/manifest.json by default and prints a summary.
+ * It takes the packs the active environment configures and names the others in one line
+ * (`scripts/lib/pack-selection.mjs`).
+ *
+ * Writes reports/tm/manifest.json by default and prints a summary. Exit code 2: `--pack` names a pack
+ * the environment does not configure, or it configures none.
  */
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -23,7 +27,10 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { REPO_ROOT } from '../lib/cli.mjs';
 import { specCases } from '../lib/corpus.mjs';
+import { loadLocalEnv } from '../lib/env.mjs';
 import { createLogger } from '../lib/log.mjs';
+import { selectPacks } from '../lib/pack-selection.mjs';
+import { activeEnvironment } from '../lib/qa-config.mjs';
 import { loadRegistries } from '../lib/registry.mjs';
 import { A11Y_SWEEP_TAG, KNOWN_GAP_TAG, WEB_VITALS_TAG } from '../lib/tags.mjs';
 import { groupRuns, lastAttempts, readResultFiles } from '../lib/results.mjs';
@@ -246,6 +253,15 @@ export function collectResults(resultsDir, cases, packs) {
   };
 }
 
+/** The packs a manifest is made of, as `selectPacks` gives them; `asked` is `--pack`, if any. */
+export function manifestPacks(asked, root = REPO_ROOT, env = process.env) {
+  return selectPacks({
+    repository: appPacks(root),
+    environment: activeEnvironment(root, env),
+    asked: asked ? [asked] : [],
+  });
+}
+
 export function buildManifest({ root = REPO_ROOT, packs, resultsDir, runId, now = new Date() }) {
   const selected = packs ?? appPacks(root);
   const cases = collectCases(root, selected);
@@ -278,9 +294,16 @@ function main() {
     },
   });
   const log = createLogger('tm-manifest');
-  const packs = values.pack ? [values.pack] : undefined;
+  loadLocalEnv();
+  const selection = manifestPacks(values.pack);
+  if (selection.refusal) {
+    console.error(`tm-manifest: refused: ${selection.refusal}`);
+    process.exitCode = 2;
+    return;
+  }
+  if (selection.leftOut) log.info(selection.leftOut);
   const manifest = buildManifest({
-    packs,
+    packs: selection.packs,
     resultsDir: values.results ? resolve(values.results) : undefined,
     runId: log.runId,
   });

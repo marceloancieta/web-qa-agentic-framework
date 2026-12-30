@@ -67,6 +67,12 @@ A lane runs one kind of case with what that kind needs before and after it. Unle
 otherwise, it takes the usual Playwright options (`--project`, a spec file, a narrower `--grep`) and
 writes its report to `reports/lanes/<lane>.json`.
 
+Every lane takes the packs the environment configures and names the ones it leaves out in one line,
+so `npm run lanes:visual` needs no `--project` in an environment that serves some of the packs. A
+pack you name (`--project`, `--pack` or a spec file) has to be configured there: otherwise the lane
+is refused with exit 2, and so it is when the environment configures none. `npx playwright test`
+keeps every pack, and one without an entry fails in its preflight.
+
 | Lane | Runs | Notes |
 |---|---|---|
 | `npm run lanes:visual` | the `@visual` cases | in the pinned Playwright container, so screenshots match the baselines; it refuses `--update-snapshots` ([ADR 0009](../adr/0009-container-lanes.md)) |

@@ -147,7 +147,7 @@ test('the runs are chosen by pack and name; what does not exist is refused', () 
   );
   assert.match(choose(['--run', 'b']).refusals[0], /no fault run "b": broken-cart/);
   assert.match(choose(['--pack', 'nope']).refusals[0], /no pack "nope"/);
-  assert.match(choose(['--pack', 'shop-admin']).refusals[0], /declares no fault run/);
+  assert.match(choose(['--pack', 'shop-admin']).refusals[1], /declares no fault run/);
   assert.match(
     choose([], { declared: declared({ ...RUN, stand_in: { customer: 'ghost' } }) }).refusals[0],
     /faults\.json:\d+ .*actor "ghost" is not one/,
@@ -155,11 +155,22 @@ test('the runs are chosen by pack and name; what does not exist is refused', () 
 });
 
 test('a pack the environment lacks is left out, or refused when asked for', () => {
-  const environment = { ...ENVIRONMENT, name: 'ci', packs: {} };
+  const { shop } = ENVIRONMENT.packs;
+  const environment = { ...ENVIRONMENT, name: 'ci', packs: { 'shop-admin': shop } };
   const all = choose([], { environment });
   assert.deepEqual(all.runs, []);
-  assert.match(all.notes[0], /shop left out: .*app\.environments\.ci\.packs\.shop/);
-  assert.match(choose(['--pack', 'shop'], { environment }).refusals[0], /has no app\.env/);
+  assert.equal(all.notes.length, 1);
+  assert.match(all.notes[0], /^left out, with no entry in app\.environments\.ci\.packs .*: shop$/);
+  for (const args of [
+    ['--pack', 'shop'],
+    ['--project', 'shop-*'],
+  ])
+    assert.match(
+      choose(args, { environment }).refusals[0],
+      /has no app\.environments\.ci\.packs\.shop/,
+    );
+  const none = choose([], { environment: { ...environment, packs: {} } });
+  assert.match(none.refusals[0], /configures none of the repository's packs/);
 });
 
 test('a variable that is not set is named, and no value is', () => {

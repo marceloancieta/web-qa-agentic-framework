@@ -293,12 +293,42 @@ test('a failed recovery fails a lane whose run passed', async () => {
 
 test('a pack without recovery is refused before anything runs', async () => {
   const io = fakeIo();
-  io.environment = () => ENVIRONMENT;
+  const { shop, readonly } = ENVIRONMENT.packs;
+  io.environment = () => ({ ...ENVIRONMENT, packs: { shop, 'shop-admin': readonly } });
   assert.equal(await runLane(planLane('destructive'), io), 2);
   assert.deepEqual(
     io.calls.map(([kind, what]) => `${kind} ${what}`),
     ['playwright list'],
   );
+});
+
+test('a lane takes the configured packs and names the others in one line', async () => {
+  const io = fakeIo();
+  io.packs = () => ['blog', 'shop', 'shop-admin', 'wiki'];
+  assert.equal(await runLane(planLane('mocked'), io), 0);
+  assert.deepEqual(
+    io.calls.map(([, what, env]) => `${what} ${env.QA_LANE_PACKS}`),
+    ['list shop,shop-admin', 'run shop,shop-admin'],
+  );
+  const named = io.lines.filter((line) => /left out/.test(line));
+  assert.deepEqual(named, [
+    'lanes: mocked: left out, with no entry in app.environments.local.packs of qa-config.example.json: blog, wiki',
+  ]);
+});
+
+test('a pack asked for and not configured, or an environment without any, is refused', async () => {
+  for (const args of [['--project=blog-*'], ['apps/blog/specs/post.spec.ts']]) {
+    const io = fakeIo();
+    io.packs = () => ['blog', 'shop'];
+    assert.equal(await runLane(planLane('mocked', args), io), 2, args[0]);
+    assert.equal(io.calls.length, 0);
+    assert.match(io.lines[0], /refused: .* has no app\.environments\.local\.packs\.blog/);
+  }
+  const none = fakeIo();
+  none.packs = () => ['blog'];
+  assert.equal(await runLane(planLane('mocked'), none), 2);
+  assert.equal(none.calls.length, 0);
+  assert.match(none.lines[0], /configures none of the repository's packs/);
 });
 
 test('a lane with no case says so and runs nothing', async () => {

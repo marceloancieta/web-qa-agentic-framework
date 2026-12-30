@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildManifest } from '../tm/manifest.mjs';
+import { REPO_ROOT } from '../lib/cli.mjs';
+import { buildManifest, manifestPacks } from '../tm/manifest.mjs';
 
 // A small repository with one pack: registry, specs, and an Allure results directory.
 const ROOT = join(import.meta.dirname, '..', '__fixtures__', 'tm-repo');
@@ -130,6 +132,36 @@ test('a run started within minutes of the one before is told apart by its run id
     manifest.excluded.map((e) => e.name),
     ['an unlabelled result of the second run'],
   );
+});
+
+test('only the packs of the environment are taken; one asked for without an entry is refused', () => {
+  const root = mkdtempSync(join(tmpdir(), 'tm-packs-'));
+  for (const pack of ['blog', 'shop']) {
+    mkdirSync(join(root, 'apps', pack), { recursive: true });
+    writeFileSync(join(root, 'apps', pack, 'app.json'), '{}');
+  }
+  const environments = { local: { packs: { shop: {} } }, bare: { packs: {} } };
+  const app = { default_environment: 'local', environments };
+  writeFileSync(join(root, 'qa-config.json'), JSON.stringify({ app }));
+  const all = manifestPacks(undefined, root, {});
+  assert.deepEqual(all.packs, ['shop']);
+  assert.match(all.leftOut, /^left out, .* of qa-config\.json: blog$/);
+  assert.deepEqual(manifestPacks('shop', root, {}), { packs: ['shop'], leftOut: null });
+  assert.match(manifestPacks('blog', root, {}).refusal, /has no .*local\.packs\.blog/);
+  assert.match(manifestPacks(undefined, root, { QA_ENV: 'bare' }).refusal, /configures none/);
+});
+
+test('the manifest, publish and report commands refuse a pack they cannot take, with exit 2', () => {
+  for (const args of [['manifest.mjs'], ['run.mjs', 'publish'], ['run.mjs', 'report']]) {
+    const [script, ...rest] = args;
+    const run = spawnSync(
+      process.execPath,
+      [join(REPO_ROOT, 'scripts', 'tm', script), ...rest, '--pack', 'no-such-pack'],
+      { encoding: 'utf8' },
+    );
+    assert.equal(run.status, 2, `${args.join(' ')}: ${run.stderr}`);
+    assert.match(run.stderr, /refused: no pack "no-such-pack"/);
+  }
 });
 
 test('a missing results directory yields cases and no results', () => {

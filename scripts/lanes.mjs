@@ -28,9 +28,13 @@
  * `recovery`. After the run, passed or not, it runs the recovery of every selected pack and waits
  * until the pack's base URL answers (`ready_timeout_s`, 60 by default).
  *
+ * A lane takes the packs the active environment configures and names the others in one line
+ * (`scripts/lib/pack-selection.mjs`); one that `--project` or a spec file names must be configured.
+ *
  * Exit codes: 0 the lane passed, or had no case; 1 a case failed, a known gap passed, a recovery
  * failed or Playwright could not run; 2 refused (usage, an option the lane does not take, a pack
- * without recovery).
+ * asked for that the environment does not configure, an environment without any, a pack without
+ * recovery).
  */
 
 import { spawnSync } from 'node:child_process';
@@ -38,6 +42,8 @@ import { readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { REPO_ROOT } from './lib/cli.mjs';
+import { loadLocalEnv } from './lib/env.mjs';
+import { LANE_PACKS_ENV, namedPacks, selectPacks } from './lib/pack-selection.mjs';
 import { activeEnvironment, packVariable } from './lib/qa-config.mjs';
 import { describeExit, exitCodeOf } from './lib/spawn.mjs';
 import {
@@ -120,8 +126,8 @@ export function laneGrep(tag, narrowing = null) {
 }
 
 /**
- * A lane's plan from its name and arguments: `{ name, tag, env, recovery, summary, listArgs,
- * runArgs }`, or `{ refusal, usage }`.
+ * A lane's plan from its name and arguments: `{ name, tag, env, recovery, summary, forwarded,
+ * listArgs, runArgs }`, or `{ refusal, usage }`.
  */
 export function planLane(name, args = []) {
   const lane = Object.hasOwn(LANES, name ?? '') ? LANES[name] : null;
@@ -161,6 +167,7 @@ export function planLane(name, args = []) {
     env: lane.env ?? {},
     recovery: lane.recovery === true,
     summary: lane.summary ?? null,
+    forwarded,
     // An empty selection is an answer here, not an error: the lane says so and exits 0.
     listArgs: ['test', '--list', '--pass-with-no-tests', ...selection],
     runArgs: [
@@ -175,6 +182,7 @@ export function planLane(name, args = []) {
 const LANE_VARIABLES = [
   VISUAL_LANE_ENV,
   FAULT_LANE_ENV,
+  LANE_PACKS_ENV,
   ...new Set(Object.values(LANES).flatMap((lane) => Object.keys(lane.env ?? {}))),
 ];
 
@@ -369,6 +377,16 @@ async function recover({ pack, command, baseUrl, timeoutS }, io) {
  */
 export async function runLane(plan, io) {
   const env = laneEnvironment(plan, io.env);
+  const environment = io.environment();
+  const repository = io.packs();
+  const asked = namedPacks(plan.forwarded, repository);
+  const selection = selectPacks({ repository, environment, asked });
+  if (selection.refusal) {
+    io.out.error(`lanes: refused: ${selection.refusal}`);
+    return 2;
+  }
+  if (selection.leftOut) io.out.log(`lanes: ${plan.name}: ${selection.leftOut}`);
+  env[LANE_PACKS_ENV] = selection.packs.join(',');
   const listing = io.playwright(plan.listArgs, env, true);
   if (exitCodeOf(listing) !== 0) {
     io.out.error(`${listing.stdout ?? ''}${listing.stderr ?? ''}`.trim());
@@ -383,7 +401,7 @@ export async function runLane(plan, io) {
   let recoveries = [];
   if (plan.recovery) {
     const projects = new Set(listed.map(({ project }) => project));
-    const planned = recoveryPlan(packsOf(projects, io.packs()), io.environment(), env);
+    const planned = recoveryPlan(packsOf(projects, repository), environment, env);
     if (planned.refusal) {
       io.out.error(`lanes: refused: ${planned.refusal}`);
       return 2;
@@ -465,6 +483,8 @@ function machineIo() {
 }
 
 async function main() {
+  // Playwright reads the local env file too: the lane and its run then agree on QA_ENV.
+  loadLocalEnv();
   const [name, ...args] = process.argv.slice(2);
   const plan = planLane(name, args);
   if (plan.refusal) {
