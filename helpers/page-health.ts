@@ -261,6 +261,8 @@ export function watchPageHealth(page: Page, options: PageHealthOptions = {}): Pa
   // for it, and the console line the browser adds about it is not a second problem.
   const missing = new Map<string, HealthProblem>();
   const aboutFile = new Map<HealthProblem, string>();
+  // Files refused for their MIME type: Chromium can write the line about one more than once.
+  const refused = new Set<string>();
   const excused = (problem: HealthProblem) =>
     (blamed.get(problem)?.every((url) => cancelled.has(url)) ?? false) ||
     missing.has(aboutFile.get(problem) ?? '');
@@ -285,7 +287,11 @@ export function watchPageHealth(page: Page, options: PageHealthOptions = {}): Pa
         aboutFile.set(problem, file);
         // With `nosniff`, Chromium reports no answer for a stylesheet it refuses, so this line is
         // all there is: the file failed, whether it is missing or has the wrong type.
-        if (message.text().includes('MIME type')) problem.kind = 'failed-request';
+        if (message.text().includes('MIME type')) {
+          if (refused.has(file)) return;
+          refused.add(file);
+          problem.kind = 'failed-request';
+        }
       }
       seen.push(problem);
     }
