@@ -14,6 +14,8 @@ export default defineConfig({
   outputDir: join(out, 'results'),
   globalSetup: '../../../helpers/require-redaction.ts',
   snapshotPathTemplate: join(out, 'baselines', '{arg}{ext}'),
+  // In a pull request the reports would hold its diff, and so the source of the tests that read them.
+  captureGitInfo: { commit: false, diff: false },
   workers: 1,
   timeout: 15_000,
   expect: { timeout: 500 },
