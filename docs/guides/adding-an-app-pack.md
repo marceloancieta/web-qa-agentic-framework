@@ -36,9 +36,9 @@ health guard, and the skill `.claude/skills/<pack>-ui/SKILL.md` from
 ## 4. Configure it
 
 1. Add the printed entry under `app.environments.<env>.packs` in `qa-config.json` (and in
-   `qa-config.example.json` when the pack ships with the repository). Set `allow_writes` to `false`
-   for an application whose shared data a test must not change, and give a local application a
-   `recovery` if destructive cases will run against it.
+   `qa-config.example.json` when the pack ships with the repository). `allow_writes` says what the
+   runs may change there ([what a run may write](#what-a-run-may-write)); give a local application
+   a `recovery` if destructive cases will run against it.
 2. Fill in `apps/<pack>/app.json`: the breakpoints the layout changes at, the third-party hosts to
    block, the cookies every context starts with (consent banners, a fixed language), the keys and
    fields to redact, and where the app map starts.
@@ -62,6 +62,97 @@ health guard, and the skill `.claude/skills/<pack>-ui/SKILL.md` from
    Juice Shop's does; the web vitals and Lighthouse lanes then cover it
    ([ADR 0012](../adr/0012-performance-lanes.md)). On a host someone else runs, keep the routes
    and runs few.
+
+### What a run may write
+
+The core aborts the writes an environment does not allow and fails the case that made them, naming
+the method and the path ([ADR 0019](../adr/0019-write-guard.md)). `allow_writes` in the pack's entry
+takes three values:
+
+| Value | What passes | Use it for |
+|---|---|---|
+| `false`, the default | reads, and the pack's `writes.always` | a public or shared application |
+| `"declared"` | also the pack's `writes.declared` | an account or an environment other people use, where some cases must change something |
+| `true` | everything, with no guard | an application the run owns, such as a local container |
+
+The two lists are in `apps/<pack>/app.json`, each write with its reason:
+
+```json
+"writes": {
+  "always": [{ "method": "POST", "path": "/api/login", "reason": "signing in changes no data" }],
+  "declared": [
+    { "method": "PUT", "path": "/api/users/*/theme", "reason": "the case puts the theme back" }
+  ]
+}
+```
+
+- `always` is for what changes no data: the login, a session renewal, a read sent as `POST`. The
+  first run in a guarded environment names the ones the application needs.
+- A path is the address's own, without host or query, and `*` stands for one whole segment.
+- **Allowing a path allows everything it serves.** The body is not read: `PUT /api/settings` allows
+  every setting behind it, and `POST /graphql` allows its mutations as well as its queries. When that
+  is too much, keep the environment at `false` and mock the answer.
+- A pack's provider that needs an API client besides `api` opens it with `openApi`, never with
+  Playwright's `request.newContext`: `lint-layers` (unguarded-context) reports a context the guard
+  would not cover.
+
+### Settings of a shared account
+
+A case that changes a setting of an account other people or cases use leaves it as it was. The pack
+describes the setting once, over its `api/` client:
+
+```ts
+export const theme: SharedSetting<Theme> = {
+  name: 'theme',
+  read: ({ api }) => new SettingsClient(api).theme(), // the whole value, not only what cases change
+  restore: ({ api }, saved) => new SettingsClient(api).saveTheme(saved), // may run more than once
+};
+```
+
+and the case keeps it before the change:
+
+```ts
+const saved = await settings.keep(theme, { role: 'editor' });
+```
+
+- The value goes back when the test ends, after a failure and after a timeout too, in a session of
+  its own and in time the test did not use up. It is read again and compared; a restore that does not
+  hold is tried three times. If it still differs, the case fails with the setting and the
+  fields, never their values.
+- `restore` gets a `page` as well, for a setting only the UI can change. Its writes follow the
+  environment's rules: with `"declared"`, the write that restores is on the list like the one that
+  changes.
+- **One case at a time per account.** A second case, worker or run on the same machine is refused
+  with who holds the account, and changes nothing. Run those cases with `--workers=1`, keep them in one
+  file, or give each an account of its own.
+- **A run that was killed is not forgotten.** The setting is on record before it changes, under
+  `.web-qa-agentic-framework/settings/` in your home folder, without its value or the account's name.
+  The next preflight names it. Put the setting back by hand, then delete the file the message names.
+- **Another machine sees none of this.** Two people, or two CI runners, can still change one account at
+  once, and a runner that is thrown away takes its record along. Give CI an account of its own and
+  let one job at a time use it.
+- A case that signs the account out or changes its password cannot keep a setting of it: the restore
+  uses the worker's session.
+
+### Production
+
+An environment is production when its name starts with `prod`, or when it carries
+`"production": true` for one with another name. The suite may read there. `config:check`, the preflight
+and every case refuse to write unless the pack's entry records an exception:
+
+```json
+"allow_writes": "declared",
+"production_exception": {
+  "reason": "the account exists only for these cases",
+  "allowed_by": "<ROLE OR TEAM>",
+  "expires": "<YYYY-MM-DD>"
+}
+```
+
+`expires` is the last day it holds. No exception covers `allow_writes: true`: what a run may change in
+production is always a list. Each case that ran under an exception carries it as a
+`production-writes` annotation, and the quality gate's summary repeats it. Exploratory sessions and
+the Lighthouse lane never run in production, with or without one.
 
 ## 5. Map it
 

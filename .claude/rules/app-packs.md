@@ -20,6 +20,11 @@ that does. ADR 0005 gives the layers, ADR 0008 the configuration.
   `base_url`, `allow_writes`, `recovery`, `actors` and `default_actor`. A pack without an entry in
   the environment cannot run there; there is no global fallback. `qa-config.json` belongs to one
   machine; without it, `qa-config.example.json` applies.
+- **Writes** are held by the run itself (ADR 0019): with `allow_writes` `false` only the pack's
+  `writes.always` pass, with `"declared"` also its `writes.declared`, with `true` everything. Any
+  other write is aborted and fails its case. In production, writing also needs the entry's
+  `production_exception`. Never widen a list or `allow_writes`, or write an exception, without the
+  user asking for it.
 - **Accounts** are named by the pack's `actors`: `provisioned` accounts are created during the run
   through the pack's API, one per worker, or one per test with `actor(role, { fresh: true })` for a
   case that changes what its account holds; `existing` accounts name the variables that hold their
@@ -31,7 +36,7 @@ that does. ADR 0005 gives the layers, ADR 0008 the configuration.
 
 | Path | Holds |
 |---|---|
-| `app.json` | name and version (part of every case identity), title, `login_path`, `testIdAttribute`, `breakpoints`, `third_party_hosts`, `secret_keys` and `identity_fields` for redaction, `workers`, `visual` settings, `a11y_sweep.ready` (what tells the accessibility sweep a route is ready: its map marks, or its headings alone) and `a11y_sweep.exclude` (selectors it leaves out), `cookies` every context starts with (banners, language; never a session), `app_map` routes, with the routes only a role reaches under `app_map.actors` and the session renewals the walk may send under `app_map.session_writes`; checked by `loadAppPack` (`helpers/app-pack.ts`) whenever Playwright loads its configuration, so every run and `npm run gates` refuse a broken one |
+| `app.json` | name and version (part of every case identity), title, `login_path`, `testIdAttribute`, `breakpoints`, `third_party_hosts`, `secret_keys` and `identity_fields` for redaction, `workers`, `visual` settings, `a11y_sweep.ready` (what tells the accessibility sweep a route is ready: its map marks, or its headings alone) and `a11y_sweep.exclude` (selectors it leaves out), `cookies` every context starts with (banners, language; never a session), `writes` (the requests that pass where `allow_writes` is not `true`, each with its reason; `scripts/lib/write-policy.mjs`), `app_map` routes, with the routes only a role reaches under `app_map.actors` and the session renewals the walk may send under `app_map.session_writes`; checked by `loadAppPack` (`helpers/app-pack.ts`) whenever Playwright loads its configuration, so every run and `npm run gates` refuse a broken one |
 | `README.md` | the map of the pack: how to run it, its sessions, its layout, facts about the application |
 | `fixtures.ts` | the pack's `test`: `createTest(provider)` with its way of creating and signing in accounts, plus one fixture per role |
 | `api/` | thin clients over `APIRequestContext` that prepare and verify state |

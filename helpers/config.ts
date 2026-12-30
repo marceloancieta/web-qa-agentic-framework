@@ -6,6 +6,8 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { localeProjects, type LocaleEntry, type LocaleProject } from '../scripts/lib/locales.mjs';
+import { isProduction, type ProductionException } from '../scripts/lib/production.mjs';
+import { writeMode, type WriteMode } from '../scripts/lib/write-policy.mjs';
 import { DEFAULT_DEVICES, isDeviceName, type DeviceName } from './devices';
 import type { WebVitalsConfig } from './web-vitals';
 
@@ -41,7 +43,8 @@ export interface MailCatcherConfig {
 
 interface PackEntry {
   base_url: string;
-  allow_writes?: boolean;
+  allow_writes?: boolean | 'declared';
+  production_exception?: ProductionException;
   recovery?: RecoveryConfig;
   performance?: PerformanceConfig;
   mail_catcher?: MailCatcherConfig;
@@ -56,6 +59,7 @@ interface QaConfigFile {
       string,
       {
         projects?: string[];
+        production?: boolean;
         pairwise?: boolean;
         locales?: LocaleEntry[];
         packs?: Record<string, PackEntry>;
@@ -75,6 +79,8 @@ export interface QaSettings {
   /** The file the values came from, so a report can say which config a run used. */
   source: string;
   environment: string;
+  /** Its name starts with "prod", or qa-config marks it `production: true` (GATE-31). */
+  production: boolean;
   devices: DeviceName[];
   /** The environment stands for the whole device catalog (`pairwise: true`, FUT-10). */
   pairwise: boolean;
@@ -89,7 +95,12 @@ export interface QaSettings {
 export interface QaRuntime extends QaSettings {
   pack: string;
   baseUrl: string;
+  /** Whether a case may write at all: true for both `true` and "declared". */
   allowWrites: boolean;
+  /** Which writes pass: every one, the ones the pack declares, or only its `always` list. */
+  writes: WriteMode;
+  /** What lets the pack write in production; null when nothing does. */
+  productionException: ProductionException | null;
   recovery: RecoveryConfig | null;
   performance: PerformanceConfig | null;
   /** The pack's mail catcher; null when no case of the pack reads mail in this environment. */
@@ -142,6 +153,7 @@ function selectEnvironment(file: QaConfigFile, source: string, env: NodeJS.Proce
   }
   return {
     environment,
+    production: isProduction(environment, selected),
     devices: listed as DeviceName[],
     pairwise: selected.pairwise === true,
     locales: localeProjects(selected.locales, listed, `${source}: app.environments.${environment}`),
@@ -152,10 +164,15 @@ function selectEnvironment(file: QaConfigFile, source: string, env: NodeJS.Proce
 /** The settings shared by every pack. QA_ENV picks the environment. */
 export function loadSettings(env: NodeJS.ProcessEnv = process.env, root = REPO_ROOT): QaSettings {
   const { file, source } = readConfigFile(root);
-  const { environment, devices, pairwise, locales } = selectEnvironment(file, source, env);
+  const { environment, production, devices, pairwise, locales } = selectEnvironment(
+    file,
+    source,
+    env,
+  );
   return {
     source,
     environment,
+    production,
     devices,
     pairwise,
     locales,
@@ -198,7 +215,9 @@ export function loadRuntime(
     ...loadSettings(env, root),
     pack,
     baseUrl: (env[packVariable(pack, 'BASE_URL')] || entry.base_url).replace(/\/+$/, ''),
-    allowWrites: entry.allow_writes ?? false,
+    allowWrites: writeMode(entry.allow_writes) !== 'none',
+    writes: writeMode(entry.allow_writes),
+    productionException: entry.production_exception ?? null,
     recovery: entry.recovery ?? null,
     performance: entry.performance ?? null,
     mailCatcher: entry.mail_catcher

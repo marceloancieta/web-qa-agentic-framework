@@ -7,7 +7,7 @@
  *
  * - **Where.** Only packs whose entry in the active environment has `performance.lighthouse`, at the
  *   base URL qa-config names. A `QA_<PACK>_BASE_URL` that points at another origin is refused, and
- *   so is an environment whose name starts with "prod": the lane never audits a host qa-config does
+ *   so is a production environment (`scripts/lib/production.mjs`): the lane never audits a host qa-config does
  *   not name, nor a production one. An audit that ends on another origin (a redirect) fails.
  * - **Chrome.** Playwright's own Chromium, the build the suite runs, started with a debugging port
  *   that Lighthouse drives. Nothing else is downloaded, and the pack's `cookies` (app.json) are in
@@ -32,6 +32,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { REPO_ROOT } from './lib/cli.mjs';
+import { isProduction } from './lib/production.mjs';
 import { activeEnvironment, packVariable } from './lib/qa-config.mjs';
 
 export const FORM_FACTORS = ['desktop', 'mobile'];
@@ -61,9 +62,9 @@ export function routeSlug(route) {
  */
 export function planAudits(environment, { packs = [], formFactor = null } = {}, env = process.env) {
   const { source, name, packs: entries } = environment;
-  if (/^prod/i.test(name)) {
+  if (isProduction(name, environment)) {
     return {
-      refusal: `environment "${name}" looks like production; the Lighthouse lane never audits one.`,
+      refusal: `environment "${name}" is production; the Lighthouse lane never audits one.`,
     };
   }
   if (formFactor && !FORM_FACTORS.includes(formFactor)) {

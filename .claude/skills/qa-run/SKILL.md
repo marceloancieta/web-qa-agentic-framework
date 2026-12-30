@@ -53,7 +53,8 @@ description: >-
    in `scripts/lib/tags.mjs`); report them as left out, never as missing.
 2. **Check the environment**: `QA_ENV`, the pack's entry in it (`base_url`, `allow_writes`, the
    variables its `actors` name) and reachability (`.claude/rules/reachability.md`). Never run
-   against an environment the user did not choose.
+   against an environment the user did not choose. In production, show the `production_exception`
+   the run would use at the data gate, and never write or renew one yourself.
 3. **Data gate.** Say what data the selection needs and which cases will skip without it (the
    registry `test_data`, the skip reasons). For a selection that writes, show the environment and
    wait for "go".

@@ -20,12 +20,13 @@ import { join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { normalizePath } from '../app-map.mjs';
 import { gitEnv } from './git.mjs';
+import { isProduction } from './production.mjs';
 import { packVariable } from './qa-config.mjs';
 import { timeBox } from './session-sheet.mjs';
+import { READ_METHODS } from './write-policy.mjs';
 
 export const EXPLORE_DIR = 'reports/explore';
 export const OPEN_FILE = `${EXPLORE_DIR}/open.json`;
-export const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 export const DEFAULT_CDP_PORT = 9322;
 export const EXPLORE_PROFILE = 'explore';
 const LOOPBACK_PORT = /^127\.0\.0\.1:(\d+):\d+$/;
@@ -75,7 +76,7 @@ export function composeArgs(copy, step) {
  * Whether a charter may start, and with what.
  * @param {object} input
  * @param {object} input.charter        the parsed charter (`parseSheet`), already free of problems
- * @param {object} input.environment    `activeEnvironment`: `{ source, name, packs }`
+ * @param {object} input.environment    `activeEnvironment`: `{ source, name, production, packs }`
  * @param {object} input.app            the pack's app.json
  * @param {{ name: string, browser: string }[]} input.projects  the device projects (`deviceProjects`)
  * @param {object} [input.services]     the services of docker/compose.yml (`composeServices`)
@@ -92,8 +93,8 @@ export function planSession({
 }) {
   const { pack, role, device, driver, writes, minutes } = charter;
   const { source, name, packs } = environment;
-  if (/^prod/i.test(name))
-    return { refusal: `environment "${name}" looks like production; a session never runs there.` };
+  if (isProduction(name, environment))
+    return { refusal: `environment "${name}" is production; a session never runs there.` };
   if (charter.environment !== name)
     return {
       refusal: `the charter names environment "${charter.environment}", but "${name}" is active; set QA_ENV=${charter.environment} or change the charter.`,
@@ -113,7 +114,7 @@ export function planSession({
   if (writes === 'allowed') {
     if (entry.allow_writes !== true)
       return {
-        refusal: `${pack} does not allow writes in "${name}" (allow_writes); this charter must say writes: none.`,
+        refusal: `${pack} does not allow every write in "${name}" (allow_writes is not true); this charter must say writes: none.`,
       };
     copy = exploreServiceOf(services, pack);
     if (!copy)

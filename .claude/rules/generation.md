@@ -15,6 +15,7 @@ the locator order in ADR 0007; `apps/juice-shop/` is the worked example.
 | Locators and actions | `pages/`, and `components/` for a part of a page several pages share | asserts on the `Locator`s a page object returns; never builds one (`lint-layers` spec-builds-locator) |
 | A signed-in user | the pack's role fixtures (`customer`) or `actor(role)`; `actor(role, { fresh: true })` for an account of the case's own | starts signed in; only the case about the login form goes through it |
 | State before and after | `api/` clients bound to the actor's session | prepares data and checks what the UI claims through them; never sends HTTP itself (`lint-layers` spec-sends-request) |
+| A setting of an account others use | the `settings` fixture over a `SharedSetting` in `api/` (`helpers/shared-settings.ts`): how it is read, and the steps that restore it | calls `settings.keep(setting, { role })` before the change; never restores in the body or an `afterEach`, which a timeout cuts short |
 | Data | `builders/`, unique per run, with boundary and very long texts | never types an email or a password |
 | Answers the application will not give on demand (500, timeout, empty) | `mocks/`, over `helpers/network.ts` (`mockJson`, `failWith`, `delay`, `hold`, `offline`, `blockThirdParties`) | calls a mock by name and carries `@mocked`; never calls `page.route` (`lint-layers` spec-routes-network) |
 | A business task used by two or more specs | `flows/` | calls the flow; a flow does not assert |
@@ -58,8 +59,10 @@ changed in review.
    result its identity; the tags follow `.claude/rules/tagging.md`, and `lint-suite` tags-mismatch
    compares them with the registry.
 2. **Preconditions as skips with a reason.** A case that writes skips with the reason when the
-   environment's `allow_writes` is `false`. Missing data in the wrong state fails instead of
-   skipping; nothing skips silently.
+   environment does not write (`qa.allowWrites` is false); without the skip the write guard stops the
+   write and fails the case (ADR 0019). Contexts come from the fixtures and `actor`, never from
+   `browser.newContext` (`lint-layers` unguarded-context). Missing data in the wrong state fails
+   instead of skipping; nothing skips silently.
 3. **Arrange through actors and `api/`, act through pages, assert with web-first assertions**:
    `await expect(locator).toBeVisible()`, `toHaveText`, `toHaveURL`, `toBeDisabled`, `toBeFocused`,
    `toMatchAriaSnapshot`. A value read once (`isVisible()`, `textContent()`) and compared does not

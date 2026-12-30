@@ -12,7 +12,8 @@ description: >-
 # qa-automate: write and prove the specs
 
 **Mode: design** (`.claude/rules/modes.md`). Running the specs being written is allowed; their
-writes go to data they create, in an environment whose entry for the pack has `allow_writes` true.
+writes go to data they create, in an environment whose entry for the pack has `allow_writes` true, or
+`"declared"` for the writes the pack declares (ADR 0019).
 
 ## Inputs
 

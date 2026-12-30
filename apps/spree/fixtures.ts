@@ -13,8 +13,12 @@
 // generated password. `remove` deletes the member, then the role; a member or role a case already
 // removed answers 404, which is fine.
 
-import { request } from '@playwright/test';
-import { existingAccount, type Account, type ActorProvider } from '../../helpers/actors';
+import {
+  existingAccount,
+  type Account,
+  type ActorContext,
+  type ActorProvider,
+} from '../../helpers/actors';
 import { actorConfig, type QaRuntime } from '../../helpers/config';
 import { rememberSecret } from '../../helpers/run-secrets';
 import { createTest, expect, type Actor } from '../../fixtures';
@@ -30,13 +34,16 @@ function adminAccount(qa: QaRuntime): Account {
 }
 
 /** Run `work` with the admin's API on a context of its own, signed in and disposed afterwards. */
-async function asAdmin<T>(qa: QaRuntime, work: (staff: StaffApi) => Promise<T>): Promise<T> {
+async function asAdmin<T>(
+  { qa, openApi }: Pick<ActorContext, 'qa' | 'openApi'>,
+  work: (staff: StaffApi) => Promise<T>,
+): Promise<T> {
   const baseURL = `${qa.baseUrl}/`;
-  const signing = await request.newContext({ baseURL });
+  const signing = await openApi({ baseURL });
   try {
     const { token } = await new AuthApi(signing).login(adminAccount(qa));
     rememberSecret(token);
-    const admin = await request.newContext({
+    const admin = await openApi({
       baseURL,
       extraHTTPHeaders: { Authorization: `Bearer ${token}` },
     });
@@ -60,15 +67,15 @@ const unpackIds = (id = '') => {
 export const provider: ActorProvider = {
   singleUseSessions: true,
 
-  async provision({ qa, role, worker, account: built }) {
+  async provision({ qa, openApi, role, worker, account: built }) {
     const permissions = ROLE_PERMISSIONS[role];
     if (!permissions) throw new Error(`The spree pack has no permissions for the role "${role}".`);
     const account = built ?? aStaffMember(role, worker);
-    const { roleId, invitation } = await asAdmin(qa, async (staff) => {
+    const { roleId, invitation } = await asAdmin({ qa, openApi }, async (staff) => {
       const created = await staff.createRole(roleName(account), permissions);
       return { roleId: created, invitation: await staff.invite(account.username, created) };
     });
-    const accepting = await request.newContext({ baseURL: `${qa.baseUrl}/` });
+    const accepting = await openApi({ baseURL: `${qa.baseUrl}/` });
     try {
       const memberId = await acceptInvitation(accepting, invitation, {
         password: account.password,
@@ -103,9 +110,9 @@ export const provider: ActorProvider = {
     };
   },
 
-  async remove({ qa, account }) {
+  async remove({ qa, openApi, account }) {
     const { memberId, roleId } = unpackIds(account.id);
-    await asAdmin(qa, async (staff) => {
+    await asAdmin({ qa, openApi }, async (staff) => {
       for (const [what, removed] of [
         ['member', memberId && (await staff.removeMember(memberId))],
         ['role', roleId && (await staff.removeRole(roleId))],

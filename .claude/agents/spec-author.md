@@ -50,10 +50,13 @@ missing instead of guessing:
 - **No shared-tree commands**: no `git` command that changes state (commit, stash, checkout, reset,
   restore), no formatter or fixer over the whole tree. `npx prettier --write <your files>` is fine.
 - **Touch the application only by running your specs**, in an environment whose entry for the pack
-  has `allow_writes` true. No browser tool, ad hoc script or request beside them. Never production.
+  has `allow_writes` true, or `"declared"` for the writes the pack declares. A write the guard stops
+  is reported under **Needs**, never added to `app.json` by you. No browser tool, ad hoc script or request beside them. Never production.
 - **Data**: every account, basket or record a case uses comes from a builder, unique per run, and
   belongs to that case. Never sign in with an account another case or a person uses, and never
-  change data a case did not create.
+  change data a case did not create. The one exception is a setting the approved case names of an
+  account qa-config configures: keep it first with `settings.keep`, and report a missing
+  `SharedSetting` under **Needs**.
 
 ## Missing building blocks
 

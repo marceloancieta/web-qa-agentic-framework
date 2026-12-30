@@ -41,8 +41,10 @@ test('every route of a configured pack is audited per form factor; a pack withou
 test('the lane goes only where qa-config points, and never to production', () => {
   assert.match(
     planAudits(environment({ shop }, 'production'), {}, {}).refusal,
-    /looks like production/,
+    /is production; the Lighthouse lane never/,
   );
+  const marked = { ...environment({ shop }, 'live'), production: true };
+  assert.match(planAudits(marked, {}, {}).refusal, /"live" is production/);
   assert.match(planAudits(environment({ shop }), { packs: ['other'] }, {}).refusal, /no app\./);
   const elsewhere = { QA_SHOP_BASE_URL: 'https://shop.example.com' };
   assert.match(

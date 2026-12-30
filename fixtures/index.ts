@@ -6,10 +6,16 @@
 //   app         worker   the pack's app.json
 //   authDir     worker   where browser states are kept; `.auth/` at the repository root
 //   redaction   worker   what evidence must hide: the pack's keys plus every secret the run learned
+//   writeGuard  worker   what the environment lets a run write (helpers/write-guard.ts, ADR 0019): it
+//                        guards every context and API client below, and a write it stopped fails the
+//                        test, whatever the test expected
 //   actor       test     actor(role?) opens a signed-in context and page for a role, plus an API
 //                        client with the same session; `anonymous` gives a fresh context.
 //                        actor(role, { fresh: true }) signs in an account created for this test
 //                        alone, for a case that changes what the account holds
+//   settings    test     settings.keep(setting) saves a setting of a shared account before the case
+//                        changes it and puts it back when the test ends, after a failure or a timeout
+//                        too (helpers/shared-settings.ts)
 //   context     test     Playwright's context, with the pack's cookies and its third_party_hosts
 //                        blocked; every actor's context gets the same
 //   page        test     Playwright's page, watched by the page health guard
@@ -34,7 +40,9 @@ import {
   type BrowserContext,
   type Locator,
   type Page,
+  type PlaywrightTestArgs,
   type PlaywrightTestOptions,
+  type PlaywrightWorkerArgs,
   type TestInfo,
 } from '@playwright/test';
 import {
@@ -78,12 +86,20 @@ import {
   recordResponses,
   type HeaderComparison,
 } from '../helpers/security-headers';
-import { newApiContext } from '../helpers/api-context';
+import { newApiContext, type ApiContextOptions } from '../helpers/api-context';
 import { MailCatcher } from '../helpers/mail-catcher';
 import { applyCaseMeta } from '../helpers/case-meta';
 import { rememberSecret } from '../helpers/run-secrets';
+import { productionRefusal } from '../helpers/preflight';
+import { FIXTURE_TIMEOUT_MS, SettingKeeper, type SharedSetting } from '../helpers/shared-settings';
+import { failRegardless } from '../helpers/test-verdict';
+import { BlockedWriteError, WriteGuard } from '../helpers/write-guard';
 import { standInFor } from '../scripts/lib/faults.mjs';
+import { PRODUCTION_ANNOTATION, productionWriteNote } from '../scripts/lib/production.mjs';
+import { RUN_ID_VARIABLE } from '../scripts/lib/log.mjs';
+import { SETTINGS_DIR } from '../scripts/lib/setting-holds.mjs';
 import { FAULT_LANE_ENV } from '../scripts/lib/tags.mjs';
+import { allowedWrites } from '../scripts/lib/write-policy.mjs';
 import {
   fitViewportToContent,
   imagesLoaded,
@@ -115,7 +131,24 @@ export interface Actor {
 export interface CoreTestFixtures {
   /** Automatic: the case identity and labels of the results (helpers/case-meta.ts). */
   caseMeta: void;
+  /**
+   * Automatic: fails the test for the writes the guard stopped, after every other fixture closed. In
+   * production it also notes on the test the exception its writes run under (GATE-31).
+   */
+  stoppedWrites: void;
   actor: (role?: string, options?: ActorOptions) => Promise<Actor>;
+  /** The contexts and API clients the test opened, for a teardown that needs its body to stop. */
+  bodyClients: BodyClients;
+  settings: {
+    /**
+     * Save a setting of the role's shared account before the case changes it, and put it back when
+     * the test ends, however it ends (`helpers/shared-settings.ts`, CORE-28). Returns the saved
+     * value. Refuses when the environment does not write, when another case or run on this machine
+     * is changing settings of the account, and when an earlier run left this setting changed. The
+     * test fails when the setting could not be put back.
+     */
+    keep<T>(setting: SharedSetting<T>, options?: { role?: string }): Promise<T>;
+  };
   pageHealth: PageHealthOptions;
   a11y: {
     expectNoNewViolations(
@@ -192,6 +225,8 @@ export interface CoreWorkerFixtures {
   qa: QaRuntime;
   app: AppPack;
   authDir: string;
+  settingsDir: string;
+  writeGuard: WriteGuard;
   redaction: RedactionPolicy & { knownSecrets: string[] };
   sessions: {
     get(role: string): Promise<Session>;
@@ -231,8 +266,12 @@ async function verifyHealth(
   guard: PageHealthGuard,
   options: PageHealthOptions,
   testInfo: TestInfo,
+  writeGuard: WriteGuard,
 ) {
   if (options.off) return;
+  // A stopped write is a failed request, and often an error the page logs: the write guard reports
+  // the cause, without the address's query.
+  if (writeGuard.stoppedAny) return;
   const problems = await guard.problems();
   if (problems.length > 0) await attachJson(testInfo, 'page-health', problems);
   const report = healthReport(problems);
@@ -241,6 +280,103 @@ async function verifyHealth(
   if (verdict === 'note') {
     testInfo.annotations.push({ type: HEALTH_ANNOTATION, description: report ?? '' });
   }
+}
+
+/**
+ * What a test's body acts through. A body that timed out keeps running while the fixtures are torn
+ * down; once these are closed, and what it opens from then on closes at once, it changes nothing more.
+ */
+export class BodyClients {
+  readonly #closers: (() => Promise<void>)[] = [];
+  #over = false;
+
+  async add(close: () => Promise<void>): Promise<void> {
+    if (this.#over) await close();
+    else this.#closers.push(close);
+  }
+
+  async closeAll(): Promise<void> {
+    this.#over = true;
+    await Promise.all(this.#closers.map((close) => close().catch(() => undefined)));
+  }
+}
+
+/** What opening a signed-in context takes from the fixtures. */
+type SessionSources = Pick<
+  PlaywrightTestArgs & PlaywrightWorkerArgs & CoreWorkerFixtures,
+  'browser' | 'playwright' | 'qa' | 'app' | 'sessions' | 'writeGuard'
+>;
+
+interface OpenedSession {
+  context: BrowserContext;
+  page: Page;
+  api: APIRequestContext;
+  account: Account | null;
+  close(): Promise<void>;
+}
+
+/** Open a context and an API client signed in as a role, on the project's device. */
+async function openSession(
+  { browser, playwright, qa, app, sessions, writeGuard }: SessionSources,
+  provider: ActorProvider,
+  testInfo: TestInfo,
+  role: string,
+  { fresh = false, account }: ActorOptions = {},
+): Promise<OpenedSession> {
+  // In a fault run another account stands in for the role (ADR 0017). The session goes by the
+  // stand-in's own name, so its state on disk is never taken for the role's.
+  const signedInAs = standInFor(role, process.env[FAULT_LANE_ENV]);
+  const session =
+    role === ANONYMOUS_ACTOR
+      ? null
+      : await (fresh ? sessions.fresh(signedInAs, account) : sessions.get(signedInAs)).catch(
+          (error: unknown) => {
+            // A shared session fails once and is refused to every later test: each of them learns
+            // that it was a write.
+            if (error instanceof BlockedWriteError) writeGuard.note(error.write);
+            throw error;
+          },
+        );
+  const context = await browser.newContext({
+    ...projectContextOptions(testInfo),
+    baseURL: `${qa.baseUrl}/`,
+    storageState: session?.signedIn.storageState,
+    ...(writeGuard.on ? { serviceWorkers: 'block' as const } : {}),
+  });
+  await writeGuard.guardContext(context, `${qa.baseUrl}/`);
+  await context.addCookies(contextCookies(app, qa.baseUrl));
+  await blockThirdParties(context, app.third_party_hosts ?? []);
+  await provider.prepareContext?.(context, qa);
+  for (const { origin, items } of session?.signedIn.sessionStorage ?? []) {
+    await context.addInitScript(
+      ({ origin: target, entries }) => {
+        if (location.origin !== target) return;
+        for (const [name, value] of entries) sessionStorage.setItem(name, value);
+      },
+      { origin, entries: Object.entries(items) },
+    );
+  }
+  const page = await context.newPage();
+  const api = await newApiContext(
+    playwright,
+    {
+      baseURL: `${qa.baseUrl}/`,
+      storageState: session?.signedIn.storageState,
+      extraHTTPHeaders: session?.signedIn.apiHeaders,
+    },
+    writeGuard,
+  );
+  return {
+    context,
+    page,
+    api,
+    account: session?.account ?? null,
+    async close() {
+      writeGuard.closing(context);
+      await api.dispose();
+      await context.close();
+    },
+  };
 }
 
 /** The `test` of a pack: the core fixtures with the pack's way of signing actors in. */
@@ -262,6 +398,34 @@ export function createTest(provider: ActorProvider) {
       { scope: 'worker' },
     ],
     authDir: [join(REPO_ROOT, '.auth'), { scope: 'worker', option: true }],
+    settingsDir: [SETTINGS_DIR, { scope: 'worker', option: true }],
+    writeGuard: [
+      async ({ qa, app }, use) => {
+        const refusal = productionRefusal(qa);
+        if (refusal) throw new Error(refusal);
+        const guard = new WriteGuard({
+          allowed: allowedWrites(qa.writes, app.writes),
+          mode: qa.writes,
+          environment: qa.environment,
+          pack: qa.pack,
+        });
+        await use(guard);
+        // What the end of the worker tried, such as removing an account, belongs to no test.
+        const report = guard.takeReport();
+        if (report) throw new Error(report);
+      },
+      { scope: 'worker' },
+    ],
+    stoppedWrites: [
+      async ({ writeGuard, qa }, use, testInfo) => {
+        const note = productionWriteNote({ ...qa, exception: qa.productionException });
+        if (note) testInfo.annotations.push({ type: PRODUCTION_ANNOTATION, description: note });
+        await use();
+        const report = writeGuard.takeReport();
+        if (report) failRegardless(testInfo, report);
+      },
+      { auto: true },
+    ],
     redaction: [
       async ({ app }, use) =>
         use({
@@ -272,11 +436,13 @@ export function createTest(provider: ActorProvider) {
       { scope: 'worker' },
     ],
     sessions: [
-      async ({ qa, authDir, redaction, playwright }, use, workerInfo) => {
-        const api = await newApiContext(playwright, { baseURL: `${qa.baseUrl}/` });
+      async ({ qa, authDir, redaction, playwright, writeGuard }, use, workerInfo) => {
+        const openApi = (options: ApiContextOptions) =>
+          newApiContext(playwright, options, writeGuard);
+        const api = await openApi({ baseURL: `${qa.baseUrl}/` });
         const store = sessionStore({
           provider,
-          contextOf: (role) => ({ api, qa, role, worker: workerInfo.workerIndex }),
+          contextOf: (role) => ({ api, openApi, qa, role, worker: workerInfo.workerIndex }),
           configOf: (role) => actorConfig(qa, role),
           learn(secrets) {
             redaction.knownSecrets.push(...secrets);
@@ -316,71 +482,97 @@ export function createTest(provider: ActorProvider) {
     ],
 
     pageHealth: [{}, { option: true }],
-    context: async ({ context, qa, app }, use) => {
+    // Playwright does not intercept what a service worker sends, so none runs under the guard.
+    serviceWorkers: async ({ serviceWorkers, writeGuard }, use) =>
+      use(writeGuard.on ? 'block' : serviceWorkers),
+    request: async ({ request, baseURL, writeGuard, bodyClients }, use) => {
+      await bodyClients.add(() => request.dispose());
+      await use(writeGuard.guardApi(request, baseURL));
+    },
+    context: async (
+      { context, baseURL, serviceWorkers, qa, app, writeGuard, bodyClients },
+      use,
+    ) => {
+      if (writeGuard.on && serviceWorkers !== 'block') {
+        throw new Error(
+          `serviceWorkers is '${serviceWorkers}', but the environment "${qa.environment}" limits ` +
+            'writes and the guard cannot see what a service worker sends (ADR 0019).',
+        );
+      }
+      await writeGuard.guardContext(context, baseURL);
       await context.addCookies(contextCookies(app, qa.baseUrl));
       await blockThirdParties(context, app.third_party_hosts ?? []);
       await provider.prepareContext?.(context, qa);
+      await bodyClients.add(async () => {
+        writeGuard.closing(context);
+        await context.close();
+      });
       await use(context);
+      writeGuard.closing(context);
     },
-    page: async ({ page, pageHealth, qa }, use, testInfo) => {
+    page: async ({ page, pageHealth, qa, writeGuard }, use, testInfo) => {
       checkOptions(pageHealth);
       const guard = watchPageHealth(page, pageHealth);
       recordResponses(page, qa.baseUrl);
       await use(page);
-      await verifyHealth(guard, pageHealth, testInfo);
+      await verifyHealth(guard, pageHealth, testInfo, writeGuard);
     },
 
-    actor: async ({ browser, playwright, qa, app, sessions, pageHealth }, use, testInfo) => {
+    actor: async (
+      { browser, playwright, qa, app, sessions, pageHealth, writeGuard, bodyClients },
+      use,
+      testInfo,
+    ) => {
       checkOptions(pageHealth);
-      const opened: { actor: Actor; guard: PageHealthGuard }[] = [];
-      await use(async (role = qa.defaultActor, { fresh = false, account }: ActorOptions = {}) => {
-        const options = projectContextOptions(testInfo);
-        if (fresh && role === ANONYMOUS_ACTOR)
+      const opened: { close(): Promise<void>; guard: PageHealthGuard }[] = [];
+      const sources = { browser, playwright, qa, app, sessions, writeGuard };
+      await use(async (role = qa.defaultActor, options: ActorOptions = {}) => {
+        if (options.fresh && role === ANONYMOUS_ACTOR)
           throw new Error('The anonymous actor has no account.');
-        if (account && !fresh) throw new Error('A built account needs an actor of its own: fresh.');
-        // In a fault run another account stands in for the role (ADR 0017). The session goes by the
-        // stand-in's own name, so its state on disk is never taken for the role's.
-        const signedInAs = standInFor(role, process.env[FAULT_LANE_ENV]);
-        const session =
-          role === ANONYMOUS_ACTOR
-            ? null
-            : await (fresh ? sessions.fresh(signedInAs, account) : sessions.get(signedInAs));
-        const context = await browser.newContext({
-          ...options,
-          baseURL: `${qa.baseUrl}/`,
-          storageState: session?.signedIn.storageState,
-        });
-        await context.addCookies(contextCookies(app, qa.baseUrl));
-        await blockThirdParties(context, app.third_party_hosts ?? []);
-        await provider.prepareContext?.(context, qa);
-        for (const { origin, items } of session?.signedIn.sessionStorage ?? []) {
-          await context.addInitScript(
-            ({ origin: target, entries }) => {
-              if (location.origin !== target) return;
-              for (const [name, value] of entries) sessionStorage.setItem(name, value);
-            },
-            { origin, entries: Object.entries(items) },
-          );
-        }
-        const page = await context.newPage();
-        const guard = watchPageHealth(page, pageHealth);
-        recordResponses(page, qa.baseUrl);
-        const api = await newApiContext(playwright, {
-          baseURL: `${qa.baseUrl}/`,
-          storageState: session?.signedIn.storageState,
-          extraHTTPHeaders: session?.signedIn.apiHeaders,
-        });
-        const actor: Actor = { role, page, context, api, account: session?.account ?? null };
-        opened.push({ actor, guard });
-        return actor;
+        if (options.account && !options.fresh)
+          throw new Error('A built account needs an actor of its own: fresh.');
+        const { close, ...session } = await openSession(sources, provider, testInfo, role, options);
+        const guard = watchPageHealth(session.page, pageHealth);
+        recordResponses(session.page, qa.baseUrl);
+        opened.push({ close, guard });
+        await bodyClients.add(close);
+        return { role, ...session };
       });
-      for (const { actor, guard } of opened) {
-        await verifyHealth(guard, pageHealth, testInfo).finally(async () => {
-          await actor.api.dispose();
-          await actor.context.close();
-        });
-      }
+      for (const { close, guard } of opened)
+        await verifyHealth(guard, pageHealth, testInfo, writeGuard).finally(close);
     },
+
+    bodyClients: async ({}, use) => use(new BodyClients()),
+    settings: [
+      async (
+        { browser, playwright, qa, app, sessions, writeGuard, settingsDir, bodyClients },
+        use,
+        testInfo,
+      ) => {
+        const sources = { browser, playwright, qa, app, sessions, writeGuard };
+        const keeper = new SettingKeeper({
+          qa,
+          dir: settingsDir,
+          by: testInfo.title,
+          run: process.env[RUN_ID_VARIABLE],
+          async open(role) {
+            if (role === ANONYMOUS_ACTOR)
+              throw new Error('settings: the anonymous actor has no account to keep a setting of.');
+            const session = await openSession(sources, provider, testInfo, role);
+            return { ...session, account: session.account as Account };
+          },
+        });
+        await use({
+          keep: (setting, { role = qa.defaultActor } = {}) => keeper.keep(setting, role),
+        });
+        // After a timeout, and after a failure that left calls unfinished, the body is still running:
+        // without its pages and clients it cannot change the setting again behind the restore.
+        if (testInfo.status !== 'passed') await bodyClients.closeAll();
+        const report = await keeper.restoreAll();
+        if (report) failRegardless(testInfo, report);
+      },
+      { timeout: FIXTURE_TIMEOUT_MS },
+    ],
 
     a11y: async ({ qa, app, redaction }, use, testInfo) => {
       const baselineFile = join(app.dir, 'a11y-known.json');

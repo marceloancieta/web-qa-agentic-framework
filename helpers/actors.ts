@@ -7,6 +7,7 @@ import { randomBytes } from 'node:crypto';
 import type { APIRequestContext, BrowserContext } from '@playwright/test';
 import { statePath } from '../scripts/lib/auth-state.mjs';
 import { missingVariableMessage } from '../scripts/lib/env-names.mjs';
+import type { ApiContextOptions } from './api-context';
 import type { ActorConfig, QaRuntime } from './config';
 import { rememberSecret } from './run-secrets';
 
@@ -43,6 +44,12 @@ export interface SignedIn {
 export interface ActorContext {
   /** A request context on the pack's base URL, without a session. */
   api: APIRequestContext;
+  /**
+   * Open another API client, for a step that needs a session or headers of its own; the caller
+   * disposes it. It follows the environment's rules on writes like `api` (ADR 0019), which a client
+   * made with Playwright's own `request.newContext` would not.
+   */
+  openApi(options: ApiContextOptions): Promise<APIRequestContext>;
   qa: QaRuntime;
   role: string;
   /** The parallel worker, so names created by two workers never collide. */

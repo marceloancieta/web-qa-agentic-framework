@@ -12,7 +12,11 @@ import {
   requiredEnvVars,
   type QaRuntime,
 } from '../helpers/config';
-import { missingActorVariables } from '../helpers/preflight';
+import {
+  leftoverSettingsMessage,
+  missingActorVariables,
+  productionRefusal,
+} from '../helpers/preflight';
 
 const REACHABILITY_TIMEOUT_MS = 5_000;
 
@@ -23,6 +27,16 @@ function packRuntime(): QaRuntime {
 setup('the variables of every actor are set', () => {
   const qa = packRuntime();
   const problem = missingActorVariables(qa, (actor) => missingEnvVars(requiredEnvVars(actor)));
+  if (problem) throw new Error(problem);
+});
+
+setup('nothing writes in production without an exception', () => {
+  const refusal = productionRefusal(packRuntime());
+  if (refusal) throw new Error(refusal);
+});
+
+setup('no earlier run left a setting changed', () => {
+  const problem = leftoverSettingsMessage(packRuntime());
   if (problem) throw new Error(problem);
 });
 

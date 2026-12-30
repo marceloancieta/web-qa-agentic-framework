@@ -16,6 +16,9 @@
  *                  taken together), in percent: detected mutants (killed or timed out) over every
  *                  mutant that ran or that no test covers.
  *
+ * A run that wrote in production under an exception (`scripts/lib/production.mjs`) says so below the
+ * checks, with who allowed it, until when and why.
+ *
  *   node scripts/quality-gate.mjs [--report <playwright.json>]... [--results <allure-results>]
  *                                 [--previous <web-vitals.json>] [--mutation <mutation.json>]...
  *                                 [--summary <file.md>] [--root <dir>]
@@ -36,6 +39,7 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { REPO_ROOT } from './lib/cli.mjs';
+import { PRODUCTION_ANNOTATION } from './lib/production.mjs';
 import { readConfig } from './lib/qa-config.mjs';
 import { readResultFiles } from './lib/results.mjs';
 import { VISUAL_TAG } from './lib/tags.mjs';
@@ -44,7 +48,7 @@ import { measurementsOf, vitalsCheck } from './lib/web-vitals-comparison.mjs';
 const IMPACTS = ['critical', 'serious', 'moderate', 'minor'];
 const RANK = { PASS: 0, SKIPPED: 0, REVIEW: 1, FAIL: 2 };
 
-/** Every test of a Playwright JSON report: `{ title, tags, status, attachments }`. */
+/** Every test of a Playwright JSON report: `{ title, tags, status, attachments, annotations }`. */
 export function reportTests(report) {
   const tests = [];
   const walk = (suite, titles) => {
@@ -58,6 +62,7 @@ export function reportTests(report) {
           tags: spec.tags?.map((tag) => (tag.startsWith('@') ? tag : `@${tag}`)) ?? [],
           status: test.status,
           attachments: last?.attachments ?? [],
+          annotations: test.annotations ?? [],
         });
       }
     }
@@ -317,12 +322,21 @@ export function evaluate(
     (worst, check) => (RANK[check.verdict] > RANK[worst] ? check.verdict : worst),
     'PASS',
   );
-  return { checks, overall };
+  return { checks, overall, notes: productionNotes(tests) };
 }
 
-function summary({ checks, overall }) {
+/** The production exceptions the run used, each once: not a verdict, but a reader must see them. */
+function productionNotes(tests) {
+  const notes = tests.flatMap((test) =>
+    test.annotations.filter((a) => a.type === PRODUCTION_ANNOTATION).map((a) => a.description),
+  );
+  return [...new Set(notes)];
+}
+
+export function summary({ checks, overall, notes = [] }) {
   const rows = checks.map((c) => `| ${c.name} | ${c.verdict} | ${c.detail} |`);
-  return `# Quality gate: ${overall}\n\n| Check | Verdict | Detail |\n|---|---|---|\n${rows.join('\n')}\n`;
+  const exceptions = notes.map((note) => `\n**Production exception used:** ${note}\n`).join('');
+  return `# Quality gate: ${overall}\n\n| Check | Verdict | Detail |\n|---|---|---|\n${rows.join('\n')}\n${exceptions}`;
 }
 
 function main() {
@@ -406,6 +420,7 @@ function finish(result, values) {
     console.log(
       `quality-gate: ${check.name.padEnd(13)} ${check.verdict.padEnd(7)} ${check.detail}`,
     );
+  for (const note of result.notes) console.log(`quality-gate: production exception used: ${note}`);
   console.log(`quality-gate: ${result.overall}`);
   if (values.summary) {
     mkdirSync(dirname(resolve(values.summary)), { recursive: true });

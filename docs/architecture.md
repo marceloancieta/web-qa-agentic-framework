@@ -97,7 +97,8 @@ core         helpers/ and fixtures/: config, actors, evidence, accessibility, vi
 
 Checked rules (`lint:layers`, `lint:harness`): no `page.locator`, `page.route` or CSS in specs; no
 `expect` in page objects or mocks, nor in fixtures outside a function named `expect<Name>`; no page
-in builders; no import of `apps/` from the core; no `waitForTimeout`; no XPath.
+in builders; no import of `apps/` from the core; no context a pack opens by itself, which the write
+guard would not cover; no `waitForTimeout`; no XPath.
 
 ### 1.3 Repository layout
 
@@ -135,7 +136,9 @@ web-qa-agentic-framework/
 
 - `app.default_environment`, and `app.accessibility.tags` for axe
 - `app.environments.<env>.projects`: the device projects the environment runs
-- `app.environments.<env>.packs.<pack>`: `base_url`, `allow_writes`,
+- `app.environments.<env>.production`: marks a production environment whose name does not start with
+  `prod`
+- `app.environments.<env>.packs.<pack>`: `base_url`, `allow_writes`, `production_exception`,
   `recovery{command, ready_timeout_s}`, `actors{<role>: {account, ...}}`, `default_actor`, and
   `performance{web_vitals, lighthouse}`, the budgets of the performance lanes
   ([ADR 0012](adr/0012-performance-lanes.md))
@@ -230,6 +233,24 @@ web-qa-agentic-framework/
 - Mocked cases carry `@mocked`; the traceability check refuses an integration requirement covered
   only by mocked cases.
 - Main use: error states (500, timeout, empty) that the real system does not produce on demand.
+
+**What a run may write** ([ADR 0019](adr/0019-write-guard.md))
+
+- Unless the environment's `allow_writes` is `true`, `helpers/write-guard.ts` aborts every write of the
+  contexts and API clients the core opens, except the ones the pack declares in `app.json` `writes`,
+  and the case fails naming the method and the path, whatever it expected.
+- `"declared"` is the middle value, for an account or an environment other people use: the pack's
+  declared changes pass and nothing else does.
+- A production environment takes only `"declared"`, under an exception with its reason, who allowed it
+  and its expiry (`scripts/lib/production.mjs`); `config:check`, the preflight and the fixtures refuse
+  the rest, and the report names the exception a run used.
+- A case that has to change a setting of an account other people use keeps it with the `settings`
+  fixture (`helpers/shared-settings.ts`): the whole value is saved before the change, and put back and
+  read again after the test, whether it passed, failed or timed out. The pack says how the setting is
+  read and restored. A setting that could not be put back fails the case and stays on record.
+- One process at a time changes settings of an account, and the next run's preflight names a setting
+  an earlier run left changed (`scripts/lib/setting-holds.mjs`). Both work across the checkouts of
+  one machine, not between machines.
 
 ## 5. CI that does not depend on a vendor, and the browser matrix
 
