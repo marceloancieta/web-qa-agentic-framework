@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "advisory": "GHSA-p9q2-3w37-w9wr",
+    "package": "minimatch",
+    "reason": "Fixed in minimatch 11.0.25 (2026-12-25), which is inside the 14-day cooldown until 2027-01-08; the override in package.json moves to it then. Development tooling (eslint, typescript-eslint, Stryker) that matches the repository's own patterns, not input from others. Reviewed 2026-12-29.",
+    "expires": "2027-01-12"
+  }
+]
