@@ -56,6 +56,7 @@ test('each rule applies to its own layer only', () => {
   assert.deepEqual(rules(lintFile(assertion, 'fixtures/index.ts')), ['fixture-asserts']);
   assert.deepEqual(rules(lintFile(assertion, 'apps/shop/mocks/a.ts')), ['mock-asserts']);
   for (const file of [
+    'apps/shop/mocks/__tests__/a.spec.ts',
     'fixtures/__tests__/a.spec.ts',
     'fixtures/a.setup.ts',
     'apps/shop/fixtures/a.ts',
@@ -63,6 +64,9 @@ test('each rule applies to its own layer only', () => {
     assert.deepEqual(lintFile(assertion, file), [], file);
   }
   const offered = `const expectShown = async () => { ${assertion} };\n`;
+  const imported = "import { expect } from '@playwright/test';\n";
+  assert.deepEqual(rules(lintFile(imported, 'apps/shop/mocks/a.ts')), ['mock-asserts']);
+  assert.deepEqual(lintFile(imported, 'apps/shop/mocks/__tests__/a.spec.ts'), []);
   assert.deepEqual(lintFile(offered, 'apps/shop/fixtures.ts'), []);
   assert.deepEqual(rules(lintFile(offered, 'apps/shop/mocks/a.ts')), ['mock-asserts']);
 

@@ -35,8 +35,9 @@
 //     `uncheck`, `selectOption`, `setInputFiles`, `hover`, `dragTo`. Builders produce data; `fill`,
 //     `type` and `focus` alone are not reported, since `Array.prototype.fill` is data too.
 //   mock-asserts
-//     A mock (`apps/<pack>/mocks/**`) that imports `expect` from `@playwright/test` or calls
-//     `expect(...)`. Mocks answer requests; what the page did with the answer is the spec's to assert.
+//     A mock (`apps/<pack>/mocks/**`, outside `__tests__/`) that imports `expect` from
+//     `@playwright/test` or calls `expect(...)`. Mocks answer requests; what the page did with the
+//     answer is the spec's to assert. The unit tests of the mocks assert like any test.
 //   unguarded-context
 //     Any code of a pack (`apps/**`, outside `__tests__/`) that opens a browser context or an API
 //     client by itself: `<x>.newContext()`, `<browser>.newPage()`, `launch()` or
@@ -384,7 +385,7 @@ export function lintFile(text, file) {
   const pageLayer = PAGE_LAYER_FILE.test(file);
   const fixture = FIXTURE_FILE.test(file) && !TESTS_DIR.test(file) && !TEST_FILE.test(file);
   const builder = BUILDER_FILE.test(file);
-  const mock = MOCK_FILE.test(file);
+  const mock = MOCK_FILE.test(file) && !TESTS_DIR.test(file);
   const pack = PACK_FILE.test(file) && !TESTS_DIR.test(file);
   if (!core && !pack) return [];
   const kind = /\.[cm]?js$/.test(file) ? ts.ScriptKind.JS : ts.ScriptKind.TS;
