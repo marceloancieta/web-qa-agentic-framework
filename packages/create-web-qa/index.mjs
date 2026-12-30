@@ -41,6 +41,16 @@ export function projectName(dir) {
   return name.slice(0, end) || 'web-qa-project';
 }
 
+/** The text of a file, or null when there is none. */
+function readIfThere(path) {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
 /** `json` (a package.json, or a lockfile with its root package) under the project's own name. */
 function named(json, name) {
   const own = { name, version: '0.0.0' };
@@ -64,8 +74,9 @@ export function create(template, target, { version, repository }) {
   // The lockfile too, or the first npm command would change it.
   for (const file of ['package.json', 'package-lock.json']) {
     const path = join(target, file);
-    if (!existsSync(path)) continue;
-    const json = named(JSON.parse(readFileSync(path, 'utf8')), projectName(target));
+    const text = readIfThere(path);
+    if (text === null) continue;
+    const json = named(JSON.parse(text), projectName(target));
     if (file === 'package.json') json.private = true;
     writeFileSync(path, `${JSON.stringify(json, null, 2)}\n`);
   }
