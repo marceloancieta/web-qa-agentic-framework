@@ -55,7 +55,7 @@ the evidence when you say something works: the command and its result.
      `title` check fails until it is;
    - its **description** links the backlog item and says what changed, why, and how it was checked.
 3. Three checks must pass: `required`, which stands for every job of CI (the gates, each shard of the
-   suite, each lane and the report), `title`, and `CodeQL`, which fails on a new code scanning
+   suite, each lane, the check of a new project and the report), `title`, and `CodeQL`, which fails on a new code scanning
    alert. A red check is fixed in the branch with a new commit; it is never skipped, and a test is
    never disabled to get green.
 4. Bring the branch up to date with `main` when it falls behind, by merging `main` into it.
@@ -77,8 +77,8 @@ A release is a `vX.Y.Z` tag on `main`, made by the owner:
    the first that fails: a clean tree, `main` equal to `origin/main`, the gates, the changelog's
    latest section, and the version (in `package.json`, not tagged yet, later than the last tag).
 3. Only then the owner tags (`git tag vX.Y.Z`) and pushes the tag.
-4. The tag starts [`publish.yml`](.github/workflows/publish.yml), which waits in the `npm`
-   environment until the owner approves it, then builds `create-web-qa` from the tag
+4. The tag starts [`publish.yml`](.github/workflows/publish.yml), which makes a project from the
+   package and runs its gates (`npm run create:check`), then waits in the `npm` environment until the owner approves it, then builds `create-web-qa` from the tag
    (`npm run create:pack -- --tag vX.Y.Z`) and stages it with provenance.
 5. The owner approves the staged version on npm with two-factor authentication, within the 30
    minutes the job waits. The job then reads it back with `npm create web-qa@X.Y.Z` outside the

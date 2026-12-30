@@ -22,7 +22,7 @@ The framework builds the package with `npm run create:pack` (`scripts/create-pac
 2. Clone the copy, then on the machine:
 
    ```sh
-   npm ci
+   npm ci --ignore-scripts
    npm run ci:browsers      # the three engines; onboarding has a lighter install for one
    npm run hooks:install
    ```
@@ -78,13 +78,29 @@ working tree and the index with a three-way merge, so the project's own changes 
 stay, and records the release in `.web-qa.json`; commit that file with the update. It refuses a tree
 with uncommitted changes and a release that is not later than the recorded one.
 
+Both releases are read as the project received them: under the project's own name and version, and,
+in a project made by the package, with the links of its documents to the framework's records. None
+of that is a conflict.
+
+A project made by `npm create web-qa@0.4.0` needs the updater of the later release first, since the
+one it holds stops at the source of the package, which the project does not have:
+
+```sh
+git fetch --no-tags https://github.com/marceloancieta/web-qa-agentic-framework refs/tags/v0.5.0
+git checkout FETCH_HEAD -- scripts/framework-update.mjs scripts/lib/product.mjs
+git commit -m "chore: take the updater of web-qa v0.5.0"
+npm run framework:update -- --to v0.5.0 --write
+```
+
 What it never touches:
 
 - the framework's development records: its backlog, changelog, decisions (`docs/adr/`), community
   files; the project keeps its own;
+- the source of the package that makes a project (`packages/create-web-qa/`), which only the
+  framework publishes;
 - the app packs and their skills (`apps/<pack>/`, `.claude/skills/<pack>-ui/`), which are the
   project's.
 
 When the framework and the project changed the same lines, the file is left with conflict markers
-and listed; resolve them, `git add` the file, then run `npm ci` if `package-lock.json` changed, and
-`npm run gates`. The list of what counts as product is `scripts/lib/product.mjs`.
+and listed; resolve them, `git add` the file, then run `npm ci --ignore-scripts` if
+`package-lock.json` changed, and `npm run gates`. The list of what counts as product is `scripts/lib/product.mjs`.

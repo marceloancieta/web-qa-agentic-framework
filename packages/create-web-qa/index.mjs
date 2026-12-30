@@ -41,6 +41,25 @@ export function projectName(dir) {
   return name.slice(0, end) || 'web-qa-project';
 }
 
+/** The text of a file, or null when there is none. */
+function readIfThere(path) {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+/** `json` (a package.json, or a lockfile with its root package) under the project's own name. */
+function named(json, name) {
+  const own = { name, version: '0.0.0' };
+  const packages = json.packages?.['']
+    ? { packages: { ...json.packages, '': { ...json.packages[''], ...own } } }
+    : {};
+  return { ...json, ...own, ...packages };
+}
+
 /**
  * Create the project in `target` from the template folder `template`: `{ code, lines }`, the exit
  * code and what to print.
@@ -52,12 +71,15 @@ export function create(template, target, { version, repository }) {
   cpSync(template, target, { recursive: true });
   if (existsSync(join(target, GITIGNORE)))
     renameSync(join(target, GITIGNORE), join(target, '.gitignore'));
-  const manifestFile = join(target, 'package.json');
-  const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
-  writeFileSync(
-    manifestFile,
-    `${JSON.stringify({ ...manifest, name: projectName(target), version: '0.0.0', private: true }, null, 2)}\n`,
-  );
+  // The lockfile too, or the first npm command would change it.
+  for (const file of ['package.json', 'package-lock.json']) {
+    const path = join(target, file);
+    const text = readIfThere(path);
+    if (text === null) continue;
+    const json = named(JSON.parse(text), projectName(target));
+    if (file === 'package.json') json.private = true;
+    writeFileSync(path, `${JSON.stringify(json, null, 2)}\n`);
+  }
   writeFileSync(
     join(target, '.web-qa.json'),
     `${JSON.stringify({ repository, release: `v${version}` }, null, 2)}\n`,
@@ -68,7 +90,7 @@ export function create(template, target, { version, repository }) {
       `Created ${target} from web-qa v${version}. Next:`,
       `  cd ${target}`,
       '  git init && git add -A && git commit -m "chore: start from web-qa"',
-      '  npm install && npm run hooks:install',
+      '  npm ci --ignore-scripts && npm run hooks:install',
       '  npm run gates',
       'Then docs/guides/adopting.md: choose the packs and get the CI green.',
     ],

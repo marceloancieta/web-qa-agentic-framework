@@ -9,7 +9,8 @@
  * The template is every tracked file that is product (scripts/lib/product.mjs): the framework's
  * development records stay out, and so does the package's own source. Markdown links into a
  * record become links to that file in the framework's repository at the release tag, so the
- * generated project's documents still lead to them. `.gitignore` travels as `gitignore`, since npm
+ * generated project's documents still lead to them; a document left with a link inside a link stops
+ * the build. `.gitignore` travels as `gitignore`, since npm
  * leaves `.gitignore` out of a package, and the generator puts it back.
  *
  * `--tag` builds a release: it refuses a checkout that is not that tag, clean and on `main`, with
@@ -22,47 +23,23 @@
 
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, posix, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { REPO_ROOT } from './lib/cli.mjs';
 import { gitEnv } from './lib/git.mjs';
-import { DEVELOPMENT_RECORDS, FRAMEWORK_REPOSITORY, isUnder } from './lib/product.mjs';
+import { isProduct, linkRecords, nestedLinks, PACKAGE_DIR } from './lib/product.mjs';
 import { spawnFailure } from './lib/spawn.mjs';
 
-export const PACKAGE_DIR = 'packages/create-web-qa';
 /** The files of the package's source folder that the build copies; `files` decides what ships. */
 const SOURCE_FILES = ['package.json', 'index.mjs', 'README.md', 'prepublish.mjs'];
 const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
-const MARKDOWN_LINK = /(\]\()([^)\s#]+)(#[^)\s]*)?(\))/g;
-const INLINE_PATH = /`([\w./-]+\.md)`/g;
 
 /** The tracked files the package ships as its template, in `git ls-files` order. */
 export function shippedFiles(root = REPO_ROOT) {
   const run = spawnSync('git', ['ls-files', '-z'], { cwd: root, env: gitEnv(), encoding: 'utf8' });
   if (run.status !== 0) throw new Error(`git ls-files failed: ${run.stderr}`);
-  return run.stdout
-    .split('\0')
-    .filter(Boolean)
-    .filter((file) => !isUnder(file, DEVELOPMENT_RECORDS) && !file.startsWith(`${PACKAGE_DIR}/`));
-}
-
-/**
- * A Markdown file of the template with each reference to a development record turned into a link
- * to that record in the framework's repository at `tag`: a relative link, and a path written as
- * inline code (from the repository root, as lint-docs reads it), which becomes a plain link.
- */
-export function linkRecords(text, file, tag) {
-  const url = (path) => `${FRAMEWORK_REPOSITORY}/blob/${tag}/${path}`;
-  return text
-    .replace(MARKDOWN_LINK, (whole, open, target, anchor = '', close) => {
-      if (/^[a-z]+:/i.test(target)) return whole;
-      const path = posix.normalize(posix.join(posix.dirname(file), target));
-      return isUnder(path, DEVELOPMENT_RECORDS) ? `${open}${url(path)}${anchor}${close}` : whole;
-    })
-    .replace(INLINE_PATH, (whole, path) =>
-      isUnder(path, DEVELOPMENT_RECORDS) && !path.endsWith('/') ? `[${path}](${url(path)})` : whole,
-    );
+  return run.stdout.split('\0').filter(Boolean).filter(isProduct);
 }
 
 /**
@@ -106,14 +83,32 @@ export function buildPackage(
   for (const name of SOURCE_FILES) cpSync(join(root, PACKAGE_DIR, name), join(dir, name));
   writeFileSync(join(dir, 'release.json'), `${JSON.stringify({ tag: release }, null, 2)}\n`);
   const files = shippedFiles(root);
+  const nested = [];
   for (const file of files) {
     const target = join(dir, 'template', file === '.gitignore' ? 'gitignore' : file);
     mkdirSync(dirname(target), { recursive: true });
-    if (file.endsWith('.md'))
-      writeFileSync(target, linkRecords(readFileSync(join(root, file), 'utf8'), file, tag));
-    else cpSync(join(root, file), target);
+    if (file.endsWith('.md')) {
+      const text = linkRecords(readFileSync(join(root, file), 'utf8'), file, tag);
+      nested.push(...nestedLinks(text).map((link) => `${file}: ${link}`));
+      writeFileSync(target, text);
+    } else cpSync(join(root, file), target);
   }
+  if (nested.length > 0) throw new Error(`a link inside a link:\n  ${nested.join('\n  ')}`);
   return { dir, files };
+}
+
+/** Pack the folder `buildPackage` made with `npm pack`, beside it: the tarball's file name. */
+export function packPackage(dir) {
+  // A fixed command through the shell, as lanes.mjs does, so `npm` resolves to npm.cmd on Windows;
+  // the destination is the folder above the package, so no path goes into the command.
+  const pack = spawnSync('npm pack --pack-destination ..', {
+    cwd: dir,
+    encoding: 'utf8',
+    shell: true,
+  });
+  if (pack.status !== 0)
+    throw new Error(`npm pack failed: ${spawnFailure(pack) ?? pack.stderr.trim()}`);
+  return pack.stdout.trim().split('\n').at(-1);
 }
 
 function main() {
@@ -129,18 +124,7 @@ function main() {
     if (problems.length > 0) throw new Error(`not a release: ${problems.join('; ')}`);
   }
   const { dir, files } = buildPackage(REPO_ROOT, out, { tag: values.tag ?? null });
-  // A fixed command through the shell, as lanes.mjs does, so `npm` resolves to npm.cmd on Windows;
-  // the destination is the folder above the package, so no path goes into the command.
-  const pack = spawnSync('npm pack --pack-destination ..', {
-    cwd: dir,
-    encoding: 'utf8',
-    shell: true,
-  });
-  if (pack.status !== 0)
-    throw new Error(`npm pack failed: ${spawnFailure(pack) ?? pack.stderr.trim()}`);
-  console.log(
-    `create-package: ${files.length} template files; ${join(out, pack.stdout.trim().split('\n').at(-1))}`,
-  );
+  console.log(`create-package: ${files.length} template files; ${join(out, packPackage(dir))}`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

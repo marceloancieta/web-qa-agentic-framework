@@ -6,10 +6,16 @@
 //                        decisions, community files and the test of those files. A project that
 //                        adopts the framework keeps its own instead; none of them is shipped.
 //                        The repository settings are product: the CI needs them in any copy.
+//   the package          packages/create-web-qa/, the source of `create-web-qa` with its tests: only
+//                        the framework publishes it, so it is not shipped and not updated. What
+//                        tests it stays in that folder, since a suite outside it that imports it
+//                        fails in every generated project (FUT-21).
 //   adopter-owned        the example packs and their skills: shipped so the project starts with
 //                        a worked example, then the project's own to change or remove
 //                        (`npm run remove:app`), so a framework update never touches them.
 //   product              every other tracked file.
+
+import { posix } from 'node:path';
 
 /** Where the framework's releases are published, as `v<x.y.z>` tags. */
 export const FRAMEWORK_REPOSITORY = 'https://github.com/marceloancieta/web-qa-agentic-framework';
@@ -25,9 +31,16 @@ export const DEVELOPMENT_RECORDS = [
   'scripts/__tests__/community-files.test.mjs',
 ];
 
+/** The source of the package that makes a project, where the framework keeps it. */
+export const PACKAGE_DIR = 'packages/create-web-qa';
+
 /** True when `path` (repository-relative, `/`-separated) is under one of `prefixes`. */
 export const isUnder = (path, prefixes) =>
   prefixes.some((prefix) => (prefix.endsWith('/') ? path.startsWith(prefix) : path === prefix));
+
+/** True when `path` is product: neither a development record nor the package's source. */
+export const isProduct = (path) =>
+  !isUnder(path, DEVELOPMENT_RECORDS) && !isUnder(path, [`${PACKAGE_DIR}/`]);
 
 /** A pack's files and its skill: `apps/<pack>/` and `.claude/skills/<pack>-ui/`. */
 export function packPaths(pack) {
@@ -37,4 +50,39 @@ export function packPaths(pack) {
 /** True when `path` belongs to an app pack or a pack skill rather than to the framework. */
 export function isAdopterOwned(path) {
   return /^apps\/[^/]+\//.test(path) || /^\.claude\/skills\/[^/]+-ui\//.test(path);
+}
+
+// The text of a link: anything but brackets, or one pair of them (an image), within a paragraph.
+const LINK_TEXT = String.raw`\[(?:(?!\r?\n\r?\n)[^[\]]|\[[^[\]]*\])*\]`;
+// A whole link, or a Markdown path in inline code outside one: a link is read first, so a path that
+// is already its text is never read on its own.
+const LINK_OR_PATH = new RegExp(
+  `(${LINK_TEXT}\\()([^)\\s#]*)(#[^)\\s]*)?([^)]*\\))|\`([\\w./-]+\\.md)\``,
+  'g',
+);
+
+/**
+ * A Markdown file of the product with each reference to a development record turned into a link to
+ * that record in the framework's repository at `tag`: a relative link, and a path written as inline
+ * code (from the repository root, as lint-docs reads it), which becomes a plain link unless it is
+ * the text of a link already.
+ */
+export function linkRecords(text, file, tag) {
+  const url = (path) => `${FRAMEWORK_REPOSITORY}/blob/${tag}/${path}`;
+  return text.replace(LINK_OR_PATH, (whole, open, target, anchor = '', close, path) => {
+    if (path) return isUnder(path, DEVELOPMENT_RECORDS) ? `[${path}](${url(path)})` : whole;
+    if (/^[a-z]+:/i.test(target)) return whole;
+    const record = posix.normalize(posix.join(posix.dirname(file), target));
+    return isUnder(record, DEVELOPMENT_RECORDS) ? `${open}${url(record)}${anchor}${close}` : whole;
+  });
+}
+
+const LINK = new RegExp(`${LINK_TEXT}\\([^)]*\\)`, 'g');
+
+/** The links of a Markdown text that hold another link in their text; an image there is fine. */
+export function nestedLinks(markdown) {
+  const prose = markdown.replace(/^ *(```|~~~)[\s\S]*?^ *\1/gm, '').replace(/`[^`\n]*`/g, '');
+  return [...prose.matchAll(LINK)]
+    .map(([link]) => link)
+    .filter((link) => /(?<!!)\[[^[\]]*\]\([^)]*\)/.test(link.slice(1)));
 }

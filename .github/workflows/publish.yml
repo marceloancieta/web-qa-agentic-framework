@@ -21,8 +21,58 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A release whose new projects fail their gates is not published (FUT-21): the job below waits for
+  # this one, which makes a project from the tag's package and runs its gates. It installs
+  # dependencies, so it is a job of its own, with no OIDC permission and outside the `npm`
+  # environment.
+  new-project:
+    name: check (a new project passes its gates)
+    if: ${{ github.repository == 'marceloancieta/web-qa-agentic-framework' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      CI: '1'
+      QA_ENV: ci
+      GITLEAKS_VERSION: 8.30.1 # the version of ci.yml
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node from .nvmrc
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Install gitleaks
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz -C /usr/local/bin gitleaks
+
+      - name: Install the dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Restore the apt packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/qa-apt-packages
+          key: apt-packages-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: apt-packages-${{ runner.os }}-
+
+      - name: Install the browsers
+        run: npm run ci:browsers
+        env:
+          QA_APT_CACHE: '1'
+
+      - name: Make a project from the package and run its gates
+        run: npm run create:check
+
   create-web-qa:
     name: publish (create-web-qa)
+    needs: new-project
     # The repository packages/create-web-qa/package.json names (a test keeps them equal).
     if: ${{ github.repository == 'marceloancieta/web-qa-agentic-framework' }}
     runs-on: ubuntu-24.04
@@ -54,7 +104,7 @@ jobs:
       # the three scripts below import only Node and scripts/lib. Staged publishing needs npm 11.15.0
       # or later, newer than the npm that Node 22 bundles; Dependabot does not read this pin.
       - name: Install a pinned npm
-        run: npm install --global npm@11.21.0
+        run: npm install --ignore-scripts --global npm@11.21.0
 
       # Refuses a tag that is not this checkout, clean and on main, or not the package's version.
       - name: Build the package from the tag

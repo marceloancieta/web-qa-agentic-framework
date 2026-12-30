@@ -3,14 +3,19 @@
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { create, GITIGNORE, projectName } from '../../packages/create-web-qa/index.mjs';
-import { linkRecords, PACKAGE_DIR, shippedFiles } from '../create-package.mjs';
-import { REPO_ROOT } from '../lib/cli.mjs';
-import { gitEnv } from '../lib/git.mjs';
-import { FRAMEWORK_REPOSITORY } from '../lib/product.mjs';
+import { create, GITIGNORE, projectName } from '../index.mjs';
+import { buildPackage, shippedFiles } from '../../../scripts/create-package.mjs';
+import { REPO_ROOT } from '../../../scripts/lib/cli.mjs';
+import { gitEnv } from '../../../scripts/lib/git.mjs';
+import {
+  FRAMEWORK_REPOSITORY,
+  linkRecords,
+  nestedLinks,
+  PACKAGE_DIR,
+} from '../../../scripts/lib/product.mjs';
 
 const readJson = (path) => JSON.parse(readFileSync(join(REPO_ROOT, path), 'utf8'));
 
@@ -58,6 +63,7 @@ test('the package ships the product: these top-level entries, and nothing else',
     'eslint.config.mjs',
     'fixtures',
     'helpers',
+    'install-scripts-known.json',
     'package-lock.json',
     'package.json',
     'playwright.config.ts',
@@ -108,6 +114,17 @@ test(
   },
 );
 
+test('no suite that ships imports the package, which does not ship', SHIPPED, () => {
+  const importing = shippedFiles().filter(
+    (file) =>
+      /\.(?:mjs|js|ts|mts)$/.test(file) &&
+      /(?:from|import\()\s*'[^']*packages\/create-web-qa\//.test(
+        readFileSync(join(REPO_ROOT, file), 'utf8'),
+      ),
+  );
+  assert.deepEqual(importing, []);
+});
+
 test('links and paths into a development record point at the framework at the release tag', () => {
   const at = (path) => `${FRAMEWORK_REPOSITORY}/blob/v1.2.3/${path}`;
   const text = [
@@ -130,6 +147,73 @@ test('links and paths into a development record point at the framework at the re
   );
 });
 
+test('a path that is the text of a link stays as text, and the link leads to the record', () => {
+  const at = (path) => `${FRAMEWORK_REPOSITORY}/blob/v1.2.3/${path}`;
+  const linked = (text, file = 'AGENTS.md') => linkRecords(text, file, 'v1.2.3');
+  assert.equal(
+    linked('[`docs/backlog.md`](docs/backlog.md), [the `CHANGELOG.md` of it](CHANGELOG.md#v1)'),
+    `[\`docs/backlog.md\`](${at('docs/backlog.md')}), [the \`CHANGELOG.md\` of it](${at('CHANGELOG.md')}#v1)`,
+  );
+  assert.equal(
+    linked('[`CONTRIBUTING.md`](../CONTRIBUTING.md)', 'docs/repository-settings.md'),
+    `[\`CONTRIBUTING.md\`](${at('CONTRIBUTING.md')})`,
+  );
+  // The text of a link that is not a record, an anchor of the page and a site.
+  for (const same of [
+    '[`docs/backlog.md`](docs/architecture.md)',
+    '[`docs/backlog.md`](#open-work)',
+    '[`docs/backlog.md`](https://example.com/x)',
+  ])
+    assert.equal(linked(same), same);
+  // Brackets that are not a link do not protect the path in them.
+  assert.equal(linked('[see `SECURITY.md`]'), `[see [SECURITY.md](${at('SECURITY.md')})]`);
+});
+
+test('a link inside a link is found; an image in a link, code and separate links are not', () => {
+  const nested = '[[docs/backlog.md](https://x.test/a)](https://x.test/a)';
+  assert.deepEqual(nestedLinks(`See ${nested} now.`), [nested]);
+  assert.equal(nestedLinks('[see [a](b) and more](c)').length, 1);
+  for (const fine of [
+    '[![CI](https://x.test/badge.svg)](https://x.test/runs)',
+    '[a](b) and [c](d)',
+    '[[1] note](c)',
+    '- [ ] a task with [a](b)',
+    '`[[a](b)](c)`',
+    '```md\n[[a](b)](c)\n```\n',
+  ])
+    assert.deepEqual(nestedLinks(fine), [], fine);
+});
+
+/** A repository of its own with the package's source and `files`, for the build to read. */
+function frameworkWith(files) {
+  const root = mkdtempSync(join(tmpdir(), 'framework-'));
+  cpSync(join(REPO_ROOT, PACKAGE_DIR), join(root, PACKAGE_DIR), { recursive: true });
+  for (const [file, text] of Object.entries(files)) writeFileSync(join(root, file), text);
+  for (const args of [
+    ['init', '-q'],
+    ['add', '-A'],
+  ])
+    assert.equal(spawnSync('git', args, { cwd: root, env: gitEnv() }).status, 0);
+  return root;
+}
+
+test('the build refuses a document with a link inside a link, and links the records of the rest', () => {
+  const out = () => mkdtempSync(join(tmpdir(), 'built-'));
+  const good = frameworkWith({ 'README.md': 'See [`CHANGELOG.md`](CHANGELOG.md).\n' });
+  const { dir } = buildPackage(good, out());
+  assert.match(
+    readFileSync(join(dir, 'template', 'README.md'), 'utf8'),
+    /^See \[`CHANGELOG\.md`\]\(https:\/\/\S+\/CHANGELOG\.md\)\.\n$/,
+  );
+  const bad = frameworkWith({ 'README.md': 'See [the [guide](a.md)](b.md).\n' });
+  assert.throws(() => buildPackage(bad, out()), /inside a link:\n {2}README\.md: \[the \[guide/);
+});
+
+test('the product has no link inside a link once its records are linked', SHIPPED, () => {
+  const built = buildPackage(REPO_ROOT, mkdtempSync(join(tmpdir(), 'built-')));
+  assert.ok(built.files.length > 0);
+});
+
 test('the package is the framework release: same version, its repository, its bin and files', () => {
   const manifest = readJson(`${PACKAGE_DIR}/package.json`);
   assert.equal(manifest.name, 'create-web-qa');
@@ -146,6 +230,18 @@ function template() {
   writeFileSync(
     join(dir, 'package.json'),
     JSON.stringify({ name: 'web-qa-agentic-framework', version: '9.9.9', scripts: { gates: 'x' } }),
+  );
+  writeFileSync(
+    join(dir, 'package-lock.json'),
+    JSON.stringify({
+      name: 'web-qa-agentic-framework',
+      version: '9.9.9',
+      lockfileVersion: 3,
+      packages: {
+        '': { name: 'web-qa-agentic-framework', version: '9.9.9', license: 'x' },
+        'node_modules/a': { version: '1.0.0' },
+      },
+    }),
   );
   writeFileSync(join(dir, GITIGNORE), 'node_modules/\n');
   mkdirSync(join(dir, 'docs'));
@@ -169,11 +265,22 @@ test('a project is created from the template, named after its folder, with its r
     scripts: { gates: 'x' },
     private: true,
   });
+  // The lockfile names the project too, so the first install leaves it as it was committed.
+  assert.deepEqual(JSON.parse(readFileSync(join(target, 'package-lock.json'), 'utf8')), {
+    name: 'shop-qa',
+    version: '0.0.0',
+    lockfileVersion: 3,
+    packages: {
+      '': { name: 'shop-qa', version: '0.0.0', license: 'x' },
+      'node_modules/a': { version: '1.0.0' },
+    },
+  });
   assert.deepEqual(JSON.parse(readFileSync(join(target, '.web-qa.json'), 'utf8')), {
     repository: FRAMEWORK_REPOSITORY,
     release: 'v0.2.0',
   });
   assert.match(lines[0], /from web-qa v0\.2\.0/);
+  assert.match(lines.join('\n'), /npm ci --ignore-scripts/);
 });
 
 test('a folder that holds files is refused, an empty one is used, and a name is always valid', () => {

@@ -42,11 +42,14 @@ A request that needs two of them is split, and each part stops at its own gate.
 ## Rules that apply to every change
 
 - **Gates.** `npm run gates` must pass before a push; the `pre-push` hook runs it (installed by
-  `npm run hooks:install`). It runs lint, format, type and configuration checks, the hook, script
-  and core unit tests, the QA linters (`lint:layers`, `lint:harness`, `lint:docs`, `lint:suite`)
+  `npm run hooks:install`). It runs lint, format, type and configuration checks, the check that no
+  dependency has an unreviewed install script (`lint:install-scripts`), the hook, script and core
+  unit tests, the QA linters (`lint:layers`, `lint:harness`, `lint:docs`, `lint:suite`)
   with their self-tests, the case counts and requirement coverage (`coverage:status`,
   `traceability`), the tracker keys the packs cite (`cited-status`, when the tracker
   is kept in the repository), and the denylist, wording and secret scans over the whole history.
+  Every step runs even when an earlier one failed, and the end of the output lists the failed and
+  the skipped ones (`scripts/run-steps.mjs`).
   `npm run audit:deps` needs the registry, so CI runs it beside the gates.
 - **No secrets or real data.** Credentials come from the environment or the local `.env`, never from
   arguments, specs or docs. Browser sessions stay under `.auth/`, which git ignores.

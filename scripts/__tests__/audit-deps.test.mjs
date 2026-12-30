@@ -64,6 +64,41 @@ test('a new advisory, an expired entry and a stale entry are findings', () => {
   assert.deepEqual(auditFindings({ vulnerabilities: {} }, [], ON), [], 'no advisory, no entry');
 });
 
+// The shape npm audit gives a malicious package, as the registry's advisory endpoint returned it for
+// chalk 5.6.1, beside look-alikes that only mention malware.
+const MALWARE = 'GHSA-2v46-p5h4-248w';
+const via = (id, name, title, cwe) => ({ ...advisory(id, name, 'critical'), title, cwe });
+const MALWARE_REPORT = {
+  auditReportVersion: 2,
+  vulnerabilities: {
+    chalk: { name: 'chalk', via: [via(MALWARE, 'chalk', 'Malware in chalk', ['CWE-506'])] },
+    glob: { name: 'glob', via: [via(GLOB, 'glob', 'Misses malware in a scan', ['CWE-78'])] },
+    minimatch: { name: 'minimatch', via: [advisory(MINIMATCH, 'minimatch')] },
+  },
+};
+
+test('a malware advisory is a finding of its own, and no entry excuses it', () => {
+  const others = [entry(GLOB, 'glob'), entry(MINIMATCH, 'minimatch')];
+  const unlisted = auditFindings(MALWARE_REPORT, others, ON);
+  assert.deepEqual(rulesOf(unlisted), [`${MALWARE} malware`]);
+  assert.match(unlisted[0].message, /^chalk \(critical\): Malware in chalk; remove it/);
+  assert.deepEqual(
+    rulesOf(auditFindings(MALWARE_REPORT, [...others, entry(MALWARE, 'chalk')], ON)),
+    [`${MALWARE} malformed`, `${MALWARE} malware`],
+  );
+  // Look-alikes: a title that mentions malware, and an advisory without a CWE, are not malware.
+  assert.deepEqual(
+    rulesOf(auditFindings(MALWARE_REPORT, [], ON)),
+    [`${MALWARE} malware`, `${GLOB} new-advisory`, `${MINIMATCH} new-advisory`].sort(),
+  );
+});
+
+test('an advisory without a GHSA id is reported by its npm number, not dropped', () => {
+  const unnamed = { ...advisory(GLOB, 'glob'), source: 1087060, url: 'https://npmjs.com/x' };
+  const report = { vulnerabilities: { glob: { via: [unnamed] } } };
+  assert.deepEqual(rulesOf(auditFindings(report, [], ON)), ['npm-1087060 new-advisory']);
+});
+
 test('a malformed entry is a finding and does not excuse its advisory', () => {
   const findings = auditFindings(
     REPORT,

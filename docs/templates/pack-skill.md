@@ -23,7 +23,8 @@ writes are allowed in each environment, and what the pack demonstrates.>
 
 - Reachability: <how to start it, or what to check when it does not answer>.
 - Configuration: the pack's entry under `app.environments.<env>.packs.<pack>` in qa-config.
-- The pack's map: `apps/<pack>/README.md`; the app map: `apps/<pack>/docs/app-map.json`.
+- The pack's map: `apps/<pack>/README.md`; the app maps, one per role that was walked:
+  `apps/<pack>/docs/app-map*.json`, written by `npm run app:map -- --pack <pack> --write`.
 
 ## Sessions
 

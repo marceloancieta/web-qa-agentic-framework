@@ -60,7 +60,7 @@ These steps run the framework itself. For a project of your own, use the GitHub 
 `npm create web-qa@latest <dir>`, and follow [Adopting the framework](docs/guides/adopting.md).
 
 ```sh
-npm ci
+npm ci --ignore-scripts
 npx playwright install chromium   # the browser the core's unit tests and the default projects use
 npm run hooks:install             # secret scan and denylist before each commit, gates before each push
 npm run gates

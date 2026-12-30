@@ -125,7 +125,7 @@ web-qa-agentic-framework/
   helpers/  fixtures/        core
   scripts/  lib/ tm/ tracker/ lint-*.mjs app-map.mjs scaffold-app.mjs ...
   docker/                    pinned Playwright image, compose files for the local packs
-  packages/create-web-qa/    the npm package that starts a project
+  packages/create-web-qa/    the npm package that starts a project, with its tests
   docs/  adr/ guides/ templates/ tracker/ architecture.md backlog.md onboarding.md
          repository-settings.md test-management.md
   schemas/qa-config.schema.json
@@ -278,14 +278,19 @@ web-qa-agentic-framework/
 - Supply chain: every action of a workflow is pinned to a commit SHA; Dependabot proposes npm and
   action updates after a cooldown of 14 days ([`.github/dependabot.yml`](../.github/dependabot.yml));
   `npm run audit:deps` keeps `npm audit` clean in the gates job, against a list of advisories with
-  no safe fix yet, each with a reason and an expiry ([`audit-known.json`](../audit-known.json));
+  no safe fix yet, each with a reason and an expiry ([`audit-known.json`](../audit-known.json)), and
+  reports malware, which no list excuses. No dependency runs code when it is installed: the
+  pipelines install with `npm ci --ignore-scripts`, and `npm run lint:install-scripts`, in the gates,
+  fails on a package of the lockfile with an install script that
+  [`install-scripts-known.json`](../install-scripts-known.json) does not name at that version;
   CodeQL scans the sources ([`.github/workflows/codeql.yml`](../.github/workflows/codeql.yml)).
   The gates scan the whole history for secrets, denylisted terms and the wording of every commit
   message. `create-web-qa` is published from a release tag by
   [`.github/workflows/publish.yml`](../.github/workflows/publish.yml) with npm trusted publishing
   and provenance, after the owner approves it; the version is only staged, and reaches the registry
   when the owner approves it again on npm with two-factor authentication. The job installs no
-  dependency.
+  dependency. It waits for one that makes a project from the package and runs the project's gates
+  (`npm run create:check`), which the CI also runs on every change.
 - Advisory review: on each pull request with the `ANTHROPIC_API_KEY` secret, Claude reads the diff
   against [`.github/pr-review-rubric.md`](../.github/pr-review-rubric.md), which leaves out what the
   gates check, and posts one comment (`npm run review:pr`,

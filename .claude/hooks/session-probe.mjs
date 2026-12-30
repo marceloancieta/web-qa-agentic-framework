@@ -137,7 +137,7 @@ function setupNotes(root, configSource) {
     notes.push('Setup: qa-config.json is missing, so qa-config.example.json is in effect.');
   }
   if (!existsSync(join(root, 'node_modules')))
-    notes.push('Setup: dependencies missing; run `npm ci`.');
+    notes.push('Setup: dependencies missing; run `npm ci --ignore-scripts`.');
   return notes;
 }
 

@@ -45,7 +45,8 @@
     "lint:docs:history": "node scripts/lint-docs.mjs --history",
     "lint:suite": "node scripts/lint-suite.mjs",
     "lint:self-test": "node scripts/lint-layers.mjs --self-test && node scripts/lint-harness.mjs --self-test && node scripts/lint-docs.mjs --self-test && node scripts/lint-suite.mjs --self-test",
-    "lint:qa": "npm run lint:layers && npm run lint:harness && npm run lint:docs && npm run lint:suite && npm run lint:self-test",
+    "lint:qa": "node scripts/run-steps.mjs lint:layers lint:harness lint:docs lint:suite lint:self-test",
+    "lint:install-scripts": "node scripts/lint-install-scripts.mjs",
     "coverage:status": "node scripts/coverage-status.mjs",
     "traceability": "node scripts/traceability.mjs",
     "cited-status": "node scripts/cited-status.mjs",
@@ -54,6 +55,7 @@
     "framework:update": "node scripts/framework-update.mjs",
     "remove:app": "node scripts/remove-app.mjs",
     "create:pack": "node scripts/create-package.mjs",
+    "create:check": "node scripts/create-check.mjs",
     "create:publish": "npm stage publish reports/create-web-qa/package --access public --provenance",
     "create:readback": "node scripts/create-readback.mjs",
     "review:pr": "node scripts/pr-review.mjs",
@@ -86,7 +88,7 @@
     "release:check": "node scripts/release-check.mjs",
     "release:notes": "node scripts/release-notes.mjs",
     "release:create": "node scripts/release-notes.mjs --create",
-    "gates": "npm run lint && npm run format:check && npm run types:check && npm run config:check && npm run test:hooks && npm run test:scripts && npm run lint:qa && npm run coverage:status && npm run traceability && npm run cited-status -- --offline && npm run test:unit && npm run scan:denylist:self-test && npm run scan:denylist && npm run scan:denylist:history && npm run lint:docs:history && npm run scan:secrets"
+    "gates": "node scripts/run-steps.mjs lint format:check types:check config:check lint:install-scripts test:hooks test:scripts lint:qa coverage:status traceability \"cited-status -- --offline\" test:unit scan:denylist:self-test scan:denylist scan:denylist:history lint:docs:history scan:secrets"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.18.0",

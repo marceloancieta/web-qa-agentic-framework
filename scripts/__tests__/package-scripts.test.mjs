@@ -1,11 +1,13 @@
 // The npm scripts themselves: CI and the hooks call them, so a chain must stop at the
 // first failure and end with its exit code. `a && b` does; `a; b` and `a || b` run on after a
-// failure, `a | b` ends with the code of b, and `a & b` does not wait for a at all.
+// failure, `a | b` ends with the code of b, and `a & b` does not wait for a at all. `gates` and
+// `lint:qa` run every step and fail at the end, through scripts/run-steps.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { REPO_ROOT } from '../lib/cli.mjs';
+import { expandSteps, scriptOf, stepsOf } from '../run-steps.mjs';
 
 const SCRIPTS = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8')).scripts;
 
@@ -61,9 +63,20 @@ test('every `npm run` target and every script file a script names exists', () =>
     for (const [, target] of command.matchAll(/\bnpm run (\S+)/g)) {
       if (!(target in SCRIPTS)) missing.push(`${name}: npm run ${target}`);
     }
+    for (const target of (stepsOf(command) ?? []).map(scriptOf)) {
+      if (!(target in SCRIPTS)) missing.push(`${name}: step ${target}`);
+    }
     for (const [, file] of command.matchAll(/\bnode (scripts\/\S+\.mjs)/g)) {
       if (!existsSync(join(REPO_ROOT, file))) missing.push(`${name}: ${file}`);
     }
   }
   assert.deepEqual(missing, []);
+});
+
+test('the gates and the QA linters are lists of steps that all run, the linters inside the gates', () => {
+  for (const name of ['gates', 'lint:qa']) assert.ok(stepsOf(SCRIPTS[name]), name);
+  const gates = expandSteps(stepsOf(SCRIPTS.gates), SCRIPTS);
+  for (const step of expandSteps(stepsOf(SCRIPTS['lint:qa']), SCRIPTS))
+    assert.ok(gates.includes(step), step);
+  assert.equal(new Set(gates).size, gates.length, 'no step runs twice');
 });
