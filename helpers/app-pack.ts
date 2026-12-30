@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeListProblems, type PackWrites } from '../scripts/lib/write-policy.mjs';
 import { patternShapeProblems } from '../scripts/lib/evidence-patterns.mjs';
+import { readOriginProblems } from '../scripts/lib/read-scope.mjs';
 import { savedSessionProblems, type SavedSessionSettings } from '../scripts/lib/saved-session.mjs';
 import { ADAPTER_NAME } from './captcha';
 import type { EvidencePattern } from './redact';
@@ -87,6 +88,11 @@ export interface AppManifest {
      * the session (auth, session, token, refresh, login).
      */
     session_writes?: string[];
+    /**
+     * Other origins the walk, a look and an exploratory session may read, such as the API's host:
+     * only `GET`, `HEAD` and `OPTIONS` pass there (scripts/lib/read-scope.mjs).
+     */
+    read_origins?: string[];
   };
 }
 
@@ -161,6 +167,7 @@ export function manifestProblems(manifest: Partial<AppManifest>, dirName: string
       );
     }
   }
+  problems.push(...readOriginProblems(manifest.app_map?.read_origins));
   for (const pattern of manifest.app_map?.exclude ?? []) {
     try {
       new RegExp(pattern);

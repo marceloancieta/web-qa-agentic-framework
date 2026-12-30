@@ -92,7 +92,7 @@ instruction.
 | Limit | Enforced by |
 |---|---|
 | Target, write permission, charter shape | `explore open` refuses |
-| Other origins; writes in a session without them | a route guard on the launcher's context, as in the app map, for person and agent alike |
+| Other origins; writes in a session without them | a route guard on the launcher's context, as in the app map, for person and agent alike; the origins the pack declares in `app_map.read_origins` may be read (CORE-23) |
 | Time box | the launcher saves the record and closes the browser |
 | Agent browser tools | `explore-guard`, a `PreToolUse` hook active only during a session: navigation to the session's origin only, no code run in the page, no Claude in Chrome (it holds the person's real sign-ins) |
 | Repository writes | the same hook keeps Write and Edit to the sheet; `explore close` fails on any other change since `open` |

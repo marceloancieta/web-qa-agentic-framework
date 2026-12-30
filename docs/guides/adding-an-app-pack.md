@@ -200,7 +200,15 @@ npm run app:map -- --pack <pack> --actor <role> --write   # signed in, after a r
 ```
 
 The walk only reads: it aborts every request that is not a `GET`, `HEAD` or `OPTIONS` and never
-leaves the application's origin. A page that renews its session with a write when it loads (a token
+leaves the application's origin. When it blocked another origin, it prints which: if the page takes its data,
+styles or fonts from there, declare it, and only reads pass (an exploratory session reads the same
+list):
+
+```json
+"app_map": { "read_origins": ["https://api.example.test"] }
+```
+
+A page that renews its session with a write when it loads (a token
 refresh) declares that request in `app.json` `app_map.session_writes`, the only write the walk lets
 through. The map, `apps/<pack>/docs/app-map.json`, is tracked, so a change in
 the application shows up as a diff, and it is the structural source of intake. Once the pack has an

@@ -17,7 +17,7 @@
 //     sockets), and the mocks own the endpoints they replace
 //   - `links`: they follow the data (a product, a review); a link to a new route shows up as that
 //     route being added
-//   - `blocked_writes`, `app_version` and `pack`: the walk's own bookkeeping, not the application
+//   - `blocked_writes`, `blocked_origins`, `app_version` and `pack`: the walk's own bookkeeping, not the application
 //
 // A changed label is a field removed and another added: the label is how a spec finds the field.
 

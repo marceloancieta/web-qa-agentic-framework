@@ -36,7 +36,8 @@ with an account that is there before the session; never submit another form or c
 3. **Refresh the map when it is stale or misses a route**:
    `npm run app:map -- --pack <pack> --write`, and with `--actor <role>` for the signed-in routes
    (`docs/app-map.<role>.json`), which walks with the state an actor fixture wrote during a spec
-   run. `npm run app:map:check`, with the same `--actor`, shows what changed since the tracked copy
+   run. When it says it blocked an origin the page takes its data from, declare it in `app.json`
+   `app_map.read_origins` and walk again: the map without it describes an empty page. `npm run app:map:check`, with the same `--actor`, shows what changed since the tracked copy
    (what counts is `scripts/lib/app-map-drift.mjs`); `npm run app:drift` checks every pack of the
    environment, and runs weekly in CI.
 4. **Read the pages.** For each route take, from the map and from the live page through a browser

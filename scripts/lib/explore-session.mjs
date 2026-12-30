@@ -2,7 +2,6 @@
 // scripts/explore.mjs so each one is tested on its own:
 //   planSession    whether a charter may start here and now, and with what: the target, the device,
 //                  the signed-in role. A refusal names the reason.
-//   guardDecision  what the route guard does with one request of the session's browser.
 //   exploreServiceOf / composeArgs
 //                  the disposable copy a writing session runs on: the compose service
 //                  `<pack>-explore` (profile `explore`, a port published on 127.0.0.1), started in a
@@ -18,12 +17,10 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
-import { normalizePath } from '../app-map.mjs';
 import { gitEnv } from './git.mjs';
 import { isProduction } from './production.mjs';
 import { packVariable } from './qa-config.mjs';
 import { timeBox } from './session-sheet.mjs';
-import { READ_METHODS } from './write-policy.mjs';
 
 export const EXPLORE_DIR = 'reports/explore';
 export const OPEN_FILE = `${EXPLORE_DIR}/open.json`;
@@ -160,30 +157,10 @@ export function planSession({
       writes,
       minutes,
       sessionWrites: app.app_map?.session_writes ?? [],
+      readOrigins: app.app_map?.read_origins ?? [],
       cookies: app.cookies ?? {},
     },
   };
-}
-
-/**
- * What the guard does with one request.
- * @param {{ method: string, url: string }} request
- * @param {{ origin: string, writes: 'none'|'allowed', sessionWrites?: string[] }} plan
- * @returns {{ allow: boolean, reason?: 'origin'|'write', write?: string }}
- */
-export function guardDecision({ method, url }, { origin, writes, sessionWrites = [] }) {
-  const parsed = new URL(url);
-  if (parsed.protocol === 'data:' || parsed.protocol === 'blob:') return { allow: true };
-  if (parsed.origin !== origin) return { allow: false, reason: 'origin' };
-  if (writes === 'allowed' || READ_METHODS.has(method.toUpperCase())) return { allow: true };
-  const write = `${method.toUpperCase()} ${normalizePath(parsed.pathname)}`;
-  const renewals = sessionWrites.map((entry) => {
-    const [verb, path] = entry.split(' ');
-    return `${verb.toUpperCase()} ${normalizePath(path)}`;
-  });
-  // A renewal of the session the pack declares changes no data, like the login.
-  if (renewals.includes(write)) return { allow: true };
-  return { allow: false, reason: 'write', write };
 }
 
 function git(args, root) {

@@ -45,7 +45,9 @@ Why:
 - **The app map is read-only by construction.** It aborts every request that is not `GET`, `HEAD` or
   `OPTIONS`, never clicks, types or submits, and lists what it blocked under `blocked_writes`. The
   one exception is a session renewal the pack declares in `app.json` `app_map.session_writes` (a
-  token refresh the page sends when it loads): like the login, it changes no data.
+  token refresh the page sends when it loads): like the login, it changes no data. Other origins are
+  blocked and named under `blocked_origins`; one the pack declares in `app_map.read_origins`, such as
+  its API on another host, is read and never written.
 - **Browser tools follow the same limits.** In design, a browser driven by an agent (Playwright MCP,
   Claude in Chrome) navigates, reads and takes screenshots. It does not type into a form other than
   the login, press a submit button or accept a dialog that changes data. The `browser-guard` hook
@@ -65,7 +67,8 @@ A session's limits are checks, not sentences (ADR 0013):
 - **`npm run explore -- open <sheet>`** refuses a charter whose target qa-config does not name,
   a production one, or a time box past its limit; it starts the browser, signs the role in
   from a spec run's state, and records the session under `reports/explore/<session>/`. The guard on
-  the browser's context aborts other origins, and the writes of a session without them.
+  the browser's context aborts other origins, except reads of those `app_map.read_origins` declares,
+  and the writes of a session without them.
 - **`explore-guard`** keeps an agent, while a session is open, to the `explore-browser` server of
   `.mcp.json` (the session's browser, over CDP) on the session's origin, with no code run in the
   page; to the sheet among the repository's files; and away from `tm:*`.

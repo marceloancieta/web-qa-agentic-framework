@@ -17,7 +17,8 @@
  *       fails; the session is closed either way.
  *
  * In the browser:
- *   - Every request to another origin is aborted. In a session with `writes: none`, so is every
+ *   - Every request to another origin is aborted, except a read of one the pack declares (app.json
+ *     `app_map.read_origins`). In a session with `writes: none`, so is every
  *     request that is not GET, HEAD or OPTIONS, except a session renewal the pack declares (app.json
  *     `app_map.session_writes`); controls may be used, their writes never leave. The guard sits on
  *     the browser's context, so it also holds for a page an agent opens over CDP.
@@ -66,13 +67,13 @@ import {
   OPEN_FILE,
   composeArgs,
   composeServices,
-  guardDecision,
   planSession,
   recordDir,
   repoChanges,
   repoSnapshot,
 } from './lib/explore-session.mjs';
 import { activeEnvironment } from './lib/qa-config.mjs';
+import { requestDecision, socketOrigin } from './lib/read-scope.mjs';
 import { parseSheet, stampSheet } from './lib/session-sheet.mjs';
 
 const TOOL = 'explore';
@@ -320,11 +321,14 @@ async function serve(id, root = REPO_ROOT) {
   const requests = join(dir, 'requests.jsonl');
   const where = (url) => {
     const parsed = new URL(url);
-    return parsed.origin === plan.origin ? parsed.pathname : parsed.origin;
+    if (parsed.origin === plan.origin) return parsed.pathname;
+    return plan.readOrigins.includes(parsed.origin)
+      ? `${parsed.origin}${parsed.pathname}`
+      : parsed.origin;
   };
   await context.route('**/*', (route) => {
     const request = route.request();
-    const decision = guardDecision({ method: request.method(), url: request.url() }, plan);
+    const decision = requestDecision({ method: request.method(), url: request.url() }, plan);
     if (decision.allow) return route.continue();
     counts.blocked += 1;
     blocked.push({
@@ -335,6 +339,16 @@ async function serve(id, root = REPO_ROOT) {
     });
     return route.abort('blockedbyclient');
   });
+  // A socket passes no route: one to an undeclared origin is stopped here.
+  await context.routeWebSocket(
+    (url) => ![plan.origin, ...plan.readOrigins].includes(socketOrigin(url)),
+    (socket) => {
+      counts.blocked += 1;
+      const origin = socketOrigin(socket.url());
+      blocked.push({ at: now(), method: 'WebSocket', where: origin, reason: 'origin' });
+      return socket.close();
+    },
+  );
   const seed = `${plan.origin}${SEED_PATH}`;
   const record = (request, status) => {
     if (request.url().startsWith(seed)) return;
