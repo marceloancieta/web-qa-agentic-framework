@@ -49,6 +49,11 @@ export class HeldRequests {
     return this.#unanswered.length > 0;
   }
 
+  /** What nothing answered so far, `METHOD host/path`. */
+  get unanswered(): string[] {
+    return [...new Set(this.#unanswered)];
+  }
+
   note(method: string, address: string): void {
     this.#unanswered.push(nameOf(method, address));
   }

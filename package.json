@@ -38,6 +38,7 @@
     "app:map": "node scripts/app-map.mjs",
     "session:save": "node scripts/session-save.mjs",
     "explore": "node scripts/explore.mjs",
+    "app:look": "node scripts/look.mjs",
     "app:map:check": "node scripts/app-map.mjs --check",
     "app:drift": "node scripts/app-map-drift.mjs",
     "lint:layers": "node scripts/lint-layers.mjs",

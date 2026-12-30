@@ -44,6 +44,7 @@ import { chromium } from '@playwright/test';
 import { driftLines, mapDrift } from './lib/app-map-drift.mjs';
 import { readState, roleStateFile } from './lib/auth-state.mjs';
 import { REPO_ROOT } from './lib/cli.mjs';
+import { pageReady, settledSnapshot } from './lib/page-reading.mjs';
 import { packEntry } from './lib/qa-config.mjs';
 import {
   blockedOriginsNote,
@@ -52,8 +53,6 @@ import {
   socketOrigin,
 } from './lib/read-scope.mjs';
 
-const SETTLE_MS = 300;
-const SETTLE_TRIES = 10;
 const LANDMARKS = new Set([
   'banner',
   'navigation',
@@ -156,22 +155,6 @@ function readFields(page) {
   );
 }
 
-/**
- * The accessibility tree of the page once it stops changing: the same snapshot twice in a row,
- * SETTLE_MS apart, or the last one after SETTLE_TRIES. A page its scripts render can show its
- * heading a moment before its form, after the network has gone quiet.
- */
-export async function settledSnapshot(page) {
-  let previous = await page.locator('body').ariaSnapshot();
-  for (let tries = 0; tries < SETTLE_TRIES; tries++) {
-    await new Promise((done) => setTimeout(done, SETTLE_MS));
-    const current = await page.locator('body').ariaSnapshot();
-    if (current === previous) return current;
-    previous = current;
-  }
-  return previous;
-}
-
 function readLinks(page) {
   return page.evaluate(() => Array.from(document.querySelectorAll('a[href]')).map((a) => a.href));
 }
@@ -240,15 +223,7 @@ export async function walk({
         calls.add(requestName({ method: request.method(), url: request.url() }, origin));
       });
       await page.goto(`${origin}${route}`, { waitUntil: 'load' });
-      await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {});
-      // A page its scripts render can still be empty when the network first goes quiet: wait for a
-      // heading or the main landmark, then for the requests the rendered page starts.
-      await page
-        .locator('h1, h2, [role="heading"], main, [role="main"]')
-        .first()
-        .waitFor({ timeout: 5_000 })
-        .catch(() => {});
-      await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {});
+      await pageReady(page);
       const summary = summarizeSnapshot(await settledSnapshot(page));
       const links = new Set();
       for (const href of await readLinks(page)) {

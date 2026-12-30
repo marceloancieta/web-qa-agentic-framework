@@ -29,7 +29,8 @@ Each fact has one owner. Other files link to it or name it; they never restate i
 | The layers | ADR 0005; checked by `lint-layers` |
 | What an application shows | `apps/<pack>/docs/app-map.json`, and `app-map.<role>.json` signed in (`npm run app:map`) |
 | What counts as drift of an app map | `scripts/lib/app-map-drift.mjs` (`npm run app:drift`) |
-| What a read-only browser may ask for: the walk and an exploratory session | `scripts/lib/read-scope.mjs`; the declared origins in `apps/<pack>/app.json` `app_map.read_origins` |
+| What a read-only browser may ask for: the walk, a look and an exploratory session | `scripts/lib/read-scope.mjs`; the declared origins in `apps/<pack>/app.json` `app_map.read_origins` |
+| What a look at a page may do, keeps and hides, and the steps it takes | `helpers/look.ts` and `scripts/lib/look-steps.mjs` (`npm run app:look`) |
 | What in a pack relies on a drifted entry, how it is matched and what is not covered | `scripts/lib/drift-reliance.mjs`, listed by `npm run app:drift` |
 | Cookies every context of a pack starts with | `apps/<pack>/app.json` `cookies` |
 | What a run may write in an environment, and what a declared write looks like | `scripts/lib/write-policy.mjs`, applied by `helpers/write-guard.ts`; the decision in ADR 0019 |

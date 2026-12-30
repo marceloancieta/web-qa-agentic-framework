@@ -7,7 +7,7 @@ finishes and shows its result at its gate, and only then does the second start.
 | | Design | Execution | Exploration |
 |---|---|---|---|
 | Phases | intake, design, automate, publish (`qa-intake`, `qa-design`, `qa-automate`, `qa-publish`) | run (`qa-run`) | a chartered session (`qa-explore`, ADR 0013) |
-| May do in the application | navigate and read: open routes, follow links, read the accessibility tree, `npm run app:map`; sign in through the pack's login; run the specs being built, which create their own data | run the suite as written, and the lanes within their own write rules | use every control of the session's browser, which `npm run explore -- open` starts; its writes are stopped in the browser, or, with `writes: allowed`, land on a disposable copy that the session removes |
+| May do in the application | navigate and read: open routes, follow links, read the accessibility tree, `npm run app:map`, `npm run app:look`; sign in through the pack's login; run the specs being built, which create their own data | run the suite as written, and the lanes within their own write rules | use every control of the session's browser, which `npm run explore -- open` starts; its writes are stopped in the browser, or, with `writes: allowed`, land on a disposable copy that the session removes |
 | May write files | feature contracts, registries, specs, pages, components, flows, mocks, builders, pack docs, visual baselines (automate only) | run reports only | the session's sheet, and its record under `reports/explore/` |
 | Test management | publish case definitions | report the results of a run | nothing |
 | Never | submit a form, sign up or change data outside a spec run; report a run's results | edit a spec, a registry, a contract, a case definition or a baseline because of what a run showed | touch the application other work uses, drive another browser, edit a definition, file a defect or report a result |
@@ -48,6 +48,13 @@ Why:
   token refresh the page sends when it loads): like the login, it changes no data. Other origins are
   blocked and named under `blocked_origins`; one the pack declares in `app_map.read_origins`, such as
   its API on another host, is read and never written.
+- **A look uses a page's controls without saving.** `npm run app:look -- --pack <pack> --route
+  </route> --actor <role> --step '<step>'` opens one route with the role's own session, takes the
+  steps and keeps what each one showed under `reports/look/`, with secret and personal values hidden.
+  Its browser aborts and lists every write, so in design its steps may click, type and select, which
+  a browser tool may not; a step never types a credential. It runs wherever the app map does. A `GET`
+  still reaches the application: a route that changes something when it is opened belongs in
+  `app_map.exclude`. It is no substitute for an exploratory session, and is not used during one.
 - **Browser tools follow the same limits.** In design, a browser driven by an agent (Playwright MCP,
   Claude in Chrome) navigates, reads and takes screenshots. It does not type into a form other than
   the login, press a submit button or accept a dialog that changes data. The `browser-guard` hook

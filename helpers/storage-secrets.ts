@@ -116,6 +116,18 @@ export function storedValues(
   return [...found.values()];
 }
 
+/** The values an answer of the application holds under a secret or an identity key, as above. */
+export function answeredValues(
+  body: unknown,
+  policy: Pick<RedactionPolicy, 'secretKeys' | 'identityFields'> = {},
+): StoredValue[] {
+  const items = { '': body } as Record<string, string>;
+  return storedValues(
+    { storageState: { cookies: [], origins: [] }, sessionStorage: [{ origin: '', items }] },
+    policy,
+  );
+}
+
 /** Hide a session's values: from what is attached from now on, and from the run's artifacts. */
 export function rememberSession(
   signedIn: SignedIn,

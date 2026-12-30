@@ -355,6 +355,9 @@ catcher pattern (Mailpit, [ADR 0014](adr/0014-codes-and-mail-from-test-channels.
   against the live application (a route, role, accessible name or form constraint that changed) is
   checked weekly by `npm run app:drift`
   ([app map drift](guides/running-tests.md#app-map-drift)).
+- **A look**, for what the map does not show: `npm run app:look` opens one route as a role, uses its
+  controls with every write aborted, and keeps what each step showed
+  ([`modes.md`](../.claude/rules/modes.md)).
 - **Modes for a UI:** design navigates and reads, plus the pack's login. Submitting forms or signing
   up in design is forbidden outside a spec run.
 - **Feature contract doc for a UI:** source, routes, roles and entry state, elements by accessible

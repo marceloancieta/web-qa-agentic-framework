@@ -216,6 +216,17 @@ entry in the `ci` environment, the weekly [app map drift](running-tests.md#app-m
 compares it with the live application. Once a map exists,
 the accessibility lane sweeps its routes.
 
+To see one page as a role, or what a control opens, without a map and without saving:
+
+```sh
+npm run app:look -- --pack <pack> --route /orders --actor <role> --step 'click button "Filters"'
+```
+
+It aborts and lists every write, and keeps the accessibility tree, the requests and a picture of
+each step under `reports/look/`, with the values of `secret_keys`, `identity_fields` and
+`evidence_patterns` hidden. A name the server writes into the HTML matches none of them unless a
+pattern does: read the first look before you share it. On Git Bash, set `MSYS_NO_PATHCONV=1`.
+
 ## 6. Take a feature through the phases
 
 From here the pack grows feature by feature: intake, design, automate, publish and run, each at its

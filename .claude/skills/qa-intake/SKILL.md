@@ -43,7 +43,10 @@ with an account that is there before the session; never submit another form or c
 4. **Read the pages.** For each route take, from the map and from the live page through a browser
    tool: the elements by role and accessible name, the form constraints (`required`, `maxlength`,
    `pattern`, `type`), what each state shows (empty, loading, error, success) where reading can
-   reach it, the calls the page makes, and what changes at each breakpoint of `app.json`. A state
+   reach it, the calls the page makes, and what changes at each breakpoint of `app.json`. For a page
+   behind a login, or what a control opens (a filter, a dialog, a tab), take a look:
+   `npm run app:look -- --pack <pack> --route </route> --actor <role> --step 'click button "Filters"'`
+   (`--device <project>` for a breakpoint); the writes it lists are what saving would send. A state
    that only a submitted form or a write reaches is marked **unobserved**; when it matters before
    design, propose a spec or an execution run that creates its own data, and write what it showed
    back here.
