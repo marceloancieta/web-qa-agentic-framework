@@ -24,6 +24,7 @@ function harness(singleUseSessions: boolean) {
   const log: string[] = [];
   const written: { role: string; token: string }[] = [];
   const learned: string[] = [];
+  const sessionsLearned: SignedIn[] = [];
   let tokens = 0;
   let accounts = 0;
   const provider: ActorProvider = {
@@ -49,13 +50,14 @@ function harness(singleUseSessions: boolean) {
     contextOf: (role) => ({ role, worker: 0 }) as unknown as ActorContext,
     configOf: (role) => CONFIGS[role] ?? null,
     learn: (secrets) => learned.push(...secrets),
+    learnSession: (signedIn) => sessionsLearned.push(signedIn),
     write(role, signedIn) {
       written.push({ role, token: signedIn.secrets?.[0] ?? '' });
       return `/auth/${role}-0.json`;
     },
     env: ENV,
   });
-  return { store, log, written, learned };
+  return { store, log, written, learned, sessionsLearned };
 }
 
 test('a reusable session is signed in once per role, shared, and written when it is made', async () => {
@@ -73,7 +75,7 @@ test('a reusable session is signed in once per role, shared, and written when it
 });
 
 test('a single-use session: one account, a sign-in per context, one unused session written at the end', async () => {
-  const { store, log, written, learned } = harness(true);
+  const { store, log, written, learned, sessionsLearned } = harness(true);
   const sessions = [
     await store.get('customer'),
     await store.get('customer'),
@@ -84,6 +86,9 @@ test('a single-use session: one account, a sign-in per context, one unused sessi
   expect(sessions.every((s) => s.file === null)).toBe(true);
   expect(written, 'nothing is written while contexts spend the sessions').toEqual([]);
   expect(learned).toEqual(['pw-1', 'token-1', 'token-2', 'token-3']);
+  expect(sessionsLearned, 'the storage of every session is read').toEqual(
+    sessions.map((s) => s.signedIn),
+  );
 
   const admin = await store.get('admin');
   expect(admin.account).toEqual({ username: 'admin', password: PASS });
@@ -134,6 +139,7 @@ test('a missing variable of an existing account is named, and its value never is
     contextOf: (role) => ({ role, worker: 0 }) as unknown as ActorContext,
     configOf: (role) => CONFIGS[role] ?? null,
     learn: () => undefined,
+    learnSession: () => undefined,
     write: () => '',
     env: { STORE_ADMIN_USER: 'admin' },
   });

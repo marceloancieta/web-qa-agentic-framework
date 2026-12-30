@@ -89,11 +89,13 @@ import {
 import { newApiContext, type ApiContextOptions } from '../helpers/api-context';
 import { MailCatcher } from '../helpers/mail-catcher';
 import { applyCaseMeta } from '../helpers/case-meta';
-import { rememberSecret } from '../helpers/run-secrets';
 import { productionRefusal } from '../helpers/preflight';
 import { FIXTURE_TIMEOUT_MS, SettingKeeper, type SharedSetting } from '../helpers/shared-settings';
 import { failRegardless } from '../helpers/test-verdict';
 import { BlockedWriteError, WriteGuard } from '../helpers/write-guard';
+import { dropPageSnapshots, recordingProblem, visualRefusal } from '../helpers/page-evidence';
+import { rememberPatterns, rememberSecret } from '../helpers/run-secrets';
+import { rememberSession } from '../helpers/storage-secrets';
 import { standInFor } from '../scripts/lib/faults.mjs';
 import { PRODUCTION_ANNOTATION, productionWriteNote } from '../scripts/lib/production.mjs';
 import { RUN_ID_VARIABLE } from '../scripts/lib/log.mjs';
@@ -129,6 +131,8 @@ export interface Actor {
 }
 
 export interface CoreTestFixtures {
+  /** Automatic: what the run may keep of its pages (helpers/page-evidence.ts). */
+  evidence: void;
   /** Automatic: the case identity and labels of the results (helpers/case-meta.ts). */
   caseMeta: void;
   /**
@@ -382,6 +386,16 @@ async function openSession(
 /** The `test` of a pack: the core fixtures with the pack's way of signing actors in. */
 export function createTest(provider: ActorProvider) {
   return base.extend<CoreTestFixtures, CoreWorkerFixtures>({
+    // The first of the automatic fixtures, so the last to end: every error of the case is known.
+    evidence: [
+      async ({ redaction: _hidden, trace, screenshot, video }, use, testInfo) => {
+        const problem = recordingProblem({ trace, screenshot, video });
+        if (problem) throw new Error(problem);
+        await use();
+        dropPageSnapshots(testInfo);
+      },
+      { auto: true },
+    ],
     caseMeta: [
       async ({ app }, use, testInfo) => {
         await applyCaseMeta(app, testInfo);
@@ -427,12 +441,16 @@ export function createTest(provider: ActorProvider) {
       { auto: true },
     ],
     redaction: [
-      async ({ app }, use) =>
-        use({
+      async ({ app }, use) => {
+        const patterns = app.evidence_patterns ?? [];
+        rememberPatterns(patterns);
+        await use({
           secretKeys: app.secret_keys ?? [],
           identityFields: app.identity_fields ?? [],
           knownSecrets: [],
-        }),
+          patterns,
+        });
+      },
       { scope: 'worker' },
     ],
     sessions: [
@@ -449,6 +467,7 @@ export function createTest(provider: ActorProvider) {
             // The redaction reporter removes them from Playwright's own artifacts after the run.
             for (const secret of secrets) rememberSecret(secret);
           },
+          learnSession: (signedIn) => rememberSession(signedIn, redaction),
           write(role, signedIn) {
             const file = storageStatePath(authDir, qa, role, workerInfo.workerIndex);
             mkdirSync(dirname(file), { recursive: true });
@@ -637,7 +656,7 @@ export function createTest(provider: ActorProvider) {
       );
     },
 
-    visual: async ({ app }, use) => {
+    visual: async ({ app }, use, testInfo) => {
       const expectScreenshot = async (
         target: Page | Locator,
         name: string,
@@ -645,6 +664,8 @@ export function createTest(provider: ActorProvider) {
         wholePage: boolean,
         negated: boolean,
       ) => {
+        const refusal = visualRefusal();
+        if (refusal) testInfo.skip(true, refusal);
         const page = 'page' in target ? target.page() : target;
         const restore = wholePage ? await fitViewportToContent(page) : undefined;
         // After the resize, so the images a taller viewport brings into view are loaded too.

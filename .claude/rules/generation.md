@@ -110,7 +110,10 @@ created for it, never the worker's shared one, since it changes what the account
 - Playwright's own artifacts (the failure context, traces, the HTML report, the Allure results) record
   what a case types. The redaction reporter removes the run's known secrets from them once the run
   ends (`helpers/redact-reporter.ts`), so a typed secret must be one the run knows: a password from
-  `generatedPassword()` or an actor's account, never one a spec makes up.
+  `generatedPassword()` or an actor's account, never one a spec makes up. What a saved session keeps
+  under a secret or an identity key is known by itself; a value the application writes in several
+  ways is remembered with its `forms` (`rememberSecret`), and a format of personal data is a pattern
+  in `app.json` `evidence_patterns`.
 - Modules do no I/O at import time, so one failure cannot abort the collection of a whole project.
 
 ## Before calling a spec done

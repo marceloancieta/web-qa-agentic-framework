@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { mergePlan } from '../ci-merge.mjs';
@@ -30,6 +30,12 @@ test('the pinned image is read from compose and must match @playwright/test', ()
     null,
     'the repository pins the image of its own Playwright version',
   );
+});
+
+test('the page evidence setting reaches the image, and an unset one leaves the .env in charge', () => {
+  const compose = readFileSync(join(REPO_ROOT, 'docker', 'compose.yml'), 'utf8');
+  // With `${QA_PAGE_EVIDENCE:-}` the image would get an empty value, which wins over the .env file.
+  assert.match(compose, /^ {6}QA_PAGE_EVIDENCE:$/m);
 });
 
 test('host addresses become host.docker.internal; other hosts stay', () => {

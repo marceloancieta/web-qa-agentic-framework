@@ -34,6 +34,10 @@ Each fact has one owner. Other files link to it or name it; they never restate i
 | What a run may write in an environment, and what a declared write looks like | `scripts/lib/write-policy.mjs`, applied by `helpers/write-guard.ts`; the decision in ADR 0019 |
 | Which environment is production, and when a run may write there | `scripts/lib/production.mjs`; its exceptions in qa-config `production_exception` |
 | How a shared setting is put back, and what a run leaves on record | `helpers/shared-settings.ts` and `scripts/lib/setting-holds.mjs`; for a pack in `docs/guides/adding-an-app-pack.md` |
+| Which values of a saved session the evidence hides, and which only beside their key | `helpers/storage-secrets.ts` |
+| Formats of personal data a pack's evidence hides | `apps/<pack>/app.json` `evidence_patterns`; what a pattern may be in `scripts/lib/evidence-patterns.mjs` and `evidence-pattern-check.mjs` |
+| What a run keeps of the pages it saw, and how `QA_PAGE_EVIDENCE=off` keeps nothing | `helpers/page-evidence.ts` |
+| Which reporters a run may start with | `helpers/require-redaction.ts` |
 | Where an application departs from what it shows | `apps/<pack>/docs/app-notes.md` |
 | The security header and cookie rules | `helpers/security-headers.ts`; the decision in ADR 0011 |
 | Which packs the ZAP lane may scan, and that it scans only their disposable copy | `targetProblem` and `scanServiceOf` in `scripts/zap-lane.mjs` |

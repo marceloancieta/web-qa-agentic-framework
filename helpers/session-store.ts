@@ -36,6 +36,8 @@ export interface SessionStoreOptions {
   configOf(role: string): ActorConfig | null;
   /** Secrets the evidence must hide: an account's password and a session's tokens. */
   learn(secrets: string[]): void;
+  /** What the evidence must hide of a session's own storage (helpers/storage-secrets.ts). */
+  learnSession(signedIn: SignedIn): void;
   /** Write the role's browser state for the tools that walk as it; returns the file. */
   write(role: string, signedIn: SignedIn): string;
   env?: NodeJS.ProcessEnv;
@@ -55,7 +57,7 @@ interface Used {
 }
 
 export function sessionStore(options: SessionStoreOptions): SessionStore {
-  const { provider, contextOf, configOf, learn, write, env = process.env } = options;
+  const { provider, contextOf, configOf, learn, learnSession, write, env = process.env } = options;
   const singleUse = provider.singleUseSessions === true;
   /** The first session of each role: shared, or (single-use) the one the first context opened. */
   const shared = new Map<string, Promise<Session>>();
@@ -90,6 +92,7 @@ export function sessionStore(options: SessionStoreOptions): SessionStore {
   const signIn = async (role: string, account: Account): Promise<SignedIn> => {
     const signedIn = await provider.signIn({ ...contextOf(role), account });
     learn(signedIn.secrets ?? []);
+    learnSession(signedIn);
     return signedIn;
   };
 

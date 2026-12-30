@@ -32,8 +32,13 @@ any application belongs to that application's project, not this one.
   whole history before every push. The denylist lives in `.git/info/denylist`, so the terms it
   protects can never be committed.
 - **Evidence is redacted.** Attachments and HAR files are redacted by key, screenshots mask the
-  fields that show what was typed, and after each run the last reporter removes the run's secrets
-  from traces, the HTML report and the Allure results.
+  fields that show what was typed, and after each run the last reporter removes the run's secrets,
+  the secret and identity values of its saved sessions and the formats a pack declares from traces,
+  the HTML report and the Allure results. A run started without that reporter stops before its first
+  case.
+- **On real data, no page is recorded.** Redaction cannot read a picture, so `QA_PAGE_EVIDENCE=off`
+  turns off the screenshots, the trace, the video and the page snapshot of a run
+  ([running tests](docs/guides/running-tests.md#on-an-application-with-real-data)).
 - **Browser sessions stay under `.auth/`**, which git ignores.
 - **The supply chain is pinned.** Workflow actions are pinned to commit SHAs, dependency updates wait
   for a cooldown, `npm audit` is held clean, and container images are pinned by digest.

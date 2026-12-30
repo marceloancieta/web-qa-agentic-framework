@@ -117,6 +117,18 @@ test('pack cookies: plain names and values, never a session; actor routes start 
   expect(contextCookies({}, 'http://shop.test')).toEqual([]);
 });
 
+test('the evidence patterns of a manifest are checked with the rest of it', () => {
+  const problems = (evidence_patterns: unknown) =>
+    manifestProblems(
+      { ...valid, evidence_patterns } as Parameters<typeof manifestProblems>[0],
+      'shop',
+    );
+  expect(problems([{ name: 'phone', pattern: '\\+\\d{11}' }])).toEqual([]);
+  expect(problems([{ name: 'phone', pattern: '\\d*' }])).toEqual([
+    'evidence_patterns[0] (phone) matches the empty text, so it would mask between letters',
+  ]);
+});
+
 test('the app map lets through only writes that name the session', () => {
   const problems = (session_writes: string[]) =>
     manifestProblems({ ...valid, app_map: { session_writes } }, 'shop');

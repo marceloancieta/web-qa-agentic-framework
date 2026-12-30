@@ -30,12 +30,14 @@ vendor.
 | Suite tree | the pack's title and version, set by the core fixture |
 | Device | the project's `device` label |
 | Tags | the title and `{ tag }` (`.claude/rules/tagging.md`) |
-| Evidence | the trace, screenshots with sensitive fields masked, the axe result of an accessibility check, the diff images of a visual check; attached through `helpers/evidence.ts`, redacted; what Playwright writes on its own (the failure context, the trace) is redacted of the run's known secrets after the run by `helpers/redact-reporter.ts` |
+| Evidence | the trace, screenshots with sensitive fields masked, the axe result of an accessibility check, the diff images of a visual check; attached through `helpers/evidence.ts`, redacted; what Playwright writes on its own (the failure context, the trace) is redacted after the run by `helpers/redact-reporter.ts` of the run's known secrets, of what a saved session keeps under a secret or an identity key, and of what the pack's `evidence_patterns` match |
 | Issue link | `knownGap(key, why)` for a known gap |
 | Run id | the `run` label (`QA_RUN_ID`), shared with `tm:report` |
 
 A failure whose only evidence is "element not found" is incomplete: the trace and a screenshot of
-the state the page was in are what make it reviewable.
+the state the page was in are what make it reviewable. The exception is a run on real data, which sets
+`QA_PAGE_EVIDENCE=off` and keeps no copy of a page (`helpers/page-evidence.ts`): its failures are
+reviewed from the steps and the message, and reproduced where the data is invented.
 
 ## Runs
 
@@ -46,7 +48,8 @@ the state the page was in are what make it reviewable.
   Fix the target or publish; never treat a report that sent nothing as done.
 - `npm run tm:publish` sends only `automated` and `published` cases; `--case <id>` repairs one case
   without touching the others.
-- Do not pass `--reporter` to Playwright; it replaces the configured reporters. Every run writes
+- Do not pass `--reporter` to Playwright; it replaces the configured reporters, the redaction among
+  them, so `helpers/require-redaction.ts` stops the run. Every run writes
   its JSON report (`reports/playwright.json`, a lane's to `reports/lanes/<lane>.json`; another
   file through `QA_JSON_REPORT`), and its id goes into the report's metadata. Add JUnit through
   `QA_JUNIT_REPORT`, and the blob report of a CI shard through `QA_BLOB_REPORT=1`
