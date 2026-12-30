@@ -2,8 +2,8 @@
 //
 // A measurement is what the `vitals` fixture attaches to a test as `web vitals <route>`: the medians
 // of its visits, with the environment, the pack, the route, the role and the budget. The device
-// project is the test's own. Two measurements are compared only when all five of environment, pack,
-// route, role and device project agree, metric by metric.
+// project is the test's own. Two measurements are compared only when environment, pack, route, role,
+// kind of session (ADR 0021) and device project agree, metric by metric.
 //
 // A metric got worse when it grew by more than `review_above_pct` of the previous value and by more
 // than its `min_change`. The second condition is what gives small values a meaning: a CLS from 0.001
@@ -34,7 +34,7 @@ export function measurementsOf(tests, read) {
     for (const attachment of test.attachments) {
       if (!attachment.name?.startsWith(ATTACHMENT_PREFIX)) continue;
       const data = read(attachment);
-      const { environment, pack, route, role } = data ?? {};
+      const { environment, pack, route, role, session = 'form' } = data ?? {};
       if (![environment, pack, route, role, test.project].every(isText) || !data.medians) {
         unnamed += 1;
         continue;
@@ -44,6 +44,7 @@ export function measurementsOf(tests, read) {
         pack,
         route,
         role,
+        session,
         project: test.project,
         passed: test.status === 'expected' || test.status === 'flaky',
         medians: data.medians,
@@ -54,7 +55,8 @@ export function measurementsOf(tests, read) {
   return { measurements, unnamed };
 }
 
-const keyOf = (m) => JSON.stringify([m.environment, m.pack, m.route, m.role, m.project]);
+const keyOf = (m) =>
+  JSON.stringify([m.environment, m.pack, m.route, m.role, m.session ?? 'form', m.project]);
 const nameOf = (m) => `${m.route} [${m.project}${m.role === 'anonymous' ? '' : `, ${m.role}`}]`;
 
 /** The measurements by key, and the names of those a run made more than once (`--repeat-each`). */

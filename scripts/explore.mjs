@@ -58,7 +58,7 @@ import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium, devices } from '@playwright/test';
-import { latestStatePath, readState } from './lib/auth-state.mjs';
+import { readState, roleStateFile } from './lib/auth-state.mjs';
 import { REPO_ROOT } from './lib/cli.mjs';
 import { deviceProjects } from './lib/devices.mjs';
 import {
@@ -192,12 +192,19 @@ async function open({ sheet, headed, cdpPort, root = REPO_ROOT }) {
   const { plan } = decided;
   let stateFile = null;
   if (plan.role !== 'anonymous') {
-    stateFile = latestStatePath(join(root, '.auth'), plan.environment, plan.pack, plan.role);
-    if (!stateFile)
-      throw new Refusal(
-        `no signed-in state for "${plan.role}" in "${plan.environment}" yet. Run a spec that signs ` +
-          `${plan.role} in first, such as npx playwright test --project=${plan.pack}-${plan.device} --grep @smoke.`,
-      );
+    try {
+      stateFile = roleStateFile({
+        authDir: join(root, '.auth'),
+        environment: plan.environment,
+        pack: plan.pack,
+        role: plan.role,
+        actor: environment.packs[plan.pack]?.actors?.[plan.role],
+        app,
+        device: plan.device,
+      });
+    } catch (error) {
+      throw new Refusal(error.message);
+    }
   }
   if (!(await portFree(cdpPort)))
     throw new Refusal(`port ${cdpPort} is taken; pass --cdp-port <a free port>.`);

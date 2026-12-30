@@ -14,8 +14,17 @@ import type { WebVitalsConfig } from './web-vitals';
 export const REPO_ROOT = resolve(__dirname, '..');
 
 export type ActorConfig =
-  | { account: 'provisioned'; role?: string }
-  | { account: 'existing'; username_env: string; password_env: string };
+  | { account: 'provisioned'; role?: string; session?: 'form' }
+  | { account: 'existing'; username_env: string; password_env: string; session?: 'form' }
+  /** A person signed in and `npm run session:save` kept the session (CORE-25). */
+  | { session: 'saved'; account?: undefined }
+  /** An invented session whose requests the pack's mocks answer (CORE-30). */
+  | { session: 'simulated'; account?: undefined };
+
+/** How an actor gets its session; `form` stands for every sign-in the pack does by itself. */
+export type SessionKind = 'form' | 'saved' | 'simulated';
+
+export const sessionKind = (actor: ActorConfig): SessionKind => actor.session ?? 'form';
 
 export interface RecoveryConfig {
   command: string;

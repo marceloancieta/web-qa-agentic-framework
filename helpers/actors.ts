@@ -10,6 +10,7 @@ import { missingVariableMessage } from '../scripts/lib/env-names.mjs';
 import type { ApiContextOptions } from './api-context';
 import type { ActorConfig, QaRuntime } from './config';
 import { rememberSecret } from './run-secrets';
+import type { SimulatedAnswer } from './simulated-session';
 
 function variable(env: NodeJS.ProcessEnv, name: string, why: string): string {
   const value = env[name]?.trim();
@@ -81,6 +82,15 @@ export interface ActorProvider {
   signIn(context: ActorContext & { account: Account }): Promise<SignedIn>;
   /** Remove an account the provider created. Runs once per worker, at the end. */
   remove?(context: ActorContext & { account: Account; session: SignedIn }): Promise<void>;
+  /**
+   * What a session a person saved needs besides its browser state (CORE-25): the headers the pack's
+   * API client sends for it, read from the state, and any secret kept under no telling key.
+   */
+  fromSaved?(
+    context: ActorContext & { saved: SignedIn },
+  ): Promise<Pick<SignedIn, 'apiHeaders' | 'secrets'>>;
+  /** The answers of the API for a role with a simulated session, all invented (CORE-30). */
+  simulate?(context: { qa: QaRuntime; role: string }): readonly SimulatedAnswer[];
 }
 
 /** The account of an `existing` actor, read from the variables its entry names. */

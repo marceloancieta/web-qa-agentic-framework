@@ -22,6 +22,7 @@ const production: Record<string, Partial<NestedOptions>> = {
 export default defineConfig<object, NestedOptions>({
   projects: [
     { name: 'reads', testMatch: 'write-guard.spec.ts' },
+    { name: 'sessions', testMatch: 'person-sessions.spec.ts', use: { allowWrites: true } },
     { name: 'settings', testMatch: 'settings*.spec.ts', use: { allowWrites: 'declared' } },
     ...Object.entries(production).map(([tag, use]) => ({
       name: tag,

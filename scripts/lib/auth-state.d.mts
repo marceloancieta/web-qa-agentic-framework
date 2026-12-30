@@ -17,3 +17,12 @@ export function readState(file: string): {
   storageState: { cookies: unknown[]; origins: unknown[] };
   sessionStorage: { origin: string; items: Record<string, string> }[];
 };
+export function roleStateFile(options: {
+  authDir: string;
+  environment: string;
+  pack: string;
+  role: string;
+  actor: { session?: string } | undefined;
+  app: { saved_session?: object };
+  device: string;
+}): string;

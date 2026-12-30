@@ -44,6 +44,8 @@ that does. ADR 0005 gives the layers, ADR 0008 the configuration.
 | `pages/`, `components/` | page objects; locate and act, never assert |
 | `flows/` | business tasks used by two or more specs |
 | `mocks/` | the pack's network handlers, over the core `helpers/network.ts` |
+| `simulated-sessions.json` | the invented browser state of each actor with a simulated session (ADR 0021), when the pack has one |
+| `captcha/` | the pack's own CAPTCHA adapters, when it brings one (`helpers/captcha.ts`) |
 | `rules/` | decision tables as YAML |
 | `specs/` | Playwright specs |
 | `visual/` | visual baselines, one folder per device project, rendered only in the pinned container |

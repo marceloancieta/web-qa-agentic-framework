@@ -14,6 +14,8 @@ the locator order in ADR 0007; `apps/juice-shop/` is the worked example.
 |---|---|---|
 | Locators and actions | `pages/`, and `components/` for a part of a page several pages share | asserts on the `Locator`s a page object returns; never builds one (`lint-layers` spec-builds-locator) |
 | A signed-in user | the pack's role fixtures (`customer`) or `actor(role)`; `actor(role, { fresh: true })` for an account of the case's own | starts signed in; only the case about the login form goes through it |
+| A user only a person can sign in | the same `actor(role)`; qa-config says whether the role's session is `saved` or `simulated` (`docs/guides/signing-in.md`) | works as with any actor, except that `account` is null; carries `@mocked` when its claim depends on an answer of a simulated session |
+| A login page with a CAPTCHA | the `captcha` fixture: `captcha.standIn(page, { login })` before the page opens (`helpers/captcha.ts`) | solves, expires or fails the widget; carries `@mocked` |
 | State before and after | `api/` clients bound to the actor's session | prepares data and checks what the UI claims through them; never sends HTTP itself (`lint-layers` spec-sends-request) |
 | A setting of an account others use | the `settings` fixture over a `SharedSetting` in `api/` (`helpers/shared-settings.ts`): how it is read, and the steps that restore it | calls `settings.keep(setting, { role })` before the change; never restores in the body or an `afterEach`, which a timeout cuts short |
 | Data | `builders/`, unique per run, with boundary and very long texts | never types an email or a password |

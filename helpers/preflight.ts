@@ -1,7 +1,10 @@
 // The checks of the preflight project, as functions a unit test can call without a browser.
 
-import type { ActorConfig, QaRuntime } from './config';
+import type { AppPack } from './app-pack';
+import { sessionKind, type ActorConfig, type QaRuntime } from './config';
+import { loadSimulatedState } from './simulated-session';
 import { redactUnlessVariableName } from '../scripts/lib/env-names.mjs';
+import { readSavedSession } from '../scripts/lib/saved-session.mjs';
 import { productionWriteProblem } from '../scripts/lib/production.mjs';
 import { leftoverSettings, leftoverText, SETTINGS_DIR } from '../scripts/lib/setting-holds.mjs';
 
@@ -63,4 +66,51 @@ export function missingActorVariables(
     `in ${qa.source} at app.environments.${qa.environment}.packs.${qa.pack}.actors. Set them in ` +
     'the shell, the CI secret store or the local .env file.'
   );
+}
+
+/** The roles of the pack whose session is of one kind. */
+export const rolesWith = (qa: Pick<QaRuntime, 'actors'>, kind: 'saved' | 'simulated'): string[] =>
+  Object.entries(qa.actors)
+    .filter(([, actor]) => sessionKind(actor) === kind)
+    .map(([role]) => role);
+
+/**
+ * The message for the sessions a person has to start before the run (CORE-25): one that is missing,
+ * over, or that would end during the run. Null when every saved actor can be used.
+ */
+export function savedSessionsMessage(
+  qa: Pick<QaRuntime, 'pack' | 'environment' | 'actors'>,
+  app: Pick<AppPack, 'saved_session'>,
+  authDir: string,
+  now = Date.now(),
+): string | null {
+  const problems = rolesWith(qa, 'saved').flatMap((role) => {
+    const { problem } = readSavedSession({
+      authDir,
+      environment: qa.environment,
+      pack: qa.pack,
+      role,
+      settings: app.saved_session,
+      forRun: true,
+      now,
+    });
+    return problem ? [problem] : [];
+  });
+  return problems.length > 0 ? problems.join('\n') : null;
+}
+
+/** The message for simulated actors the pack does not describe, or null (CORE-30). */
+export function simulatedStatesMessage(
+  qa: Pick<QaRuntime, 'actors'>,
+  packDir: string,
+): string | null {
+  const problems = rolesWith(qa, 'simulated').flatMap((role) => {
+    try {
+      loadSimulatedState(packDir, role);
+      return [];
+    } catch (error) {
+      return [(error as Error).message];
+    }
+  });
+  return problems.length > 0 ? problems.join('\n') : null;
 }

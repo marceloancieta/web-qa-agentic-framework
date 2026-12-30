@@ -6,6 +6,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeListProblems, type PackWrites } from '../scripts/lib/write-policy.mjs';
 import { patternShapeProblems } from '../scripts/lib/evidence-patterns.mjs';
+import { savedSessionProblems, type SavedSessionSettings } from '../scripts/lib/saved-session.mjs';
+import { ADAPTER_NAME } from './captcha';
 import type { EvidencePattern } from './redact';
 
 /** How the accessibility sweep reads that a route is ready (helpers/a11y-sweep.ts). */
@@ -62,6 +64,14 @@ export interface AppManifest {
    * environment, `declared` only where it is "declared".
    */
   writes?: PackWrites;
+  /** How long a session a person starts lasts, for actors with `"session": "saved"` (CORE-25). */
+  saved_session?: SavedSessionSettings;
+  /**
+   * The stand-in for the application's CAPTCHA, by the name of its adapter: one in the pack's
+   * `captcha/` folder, else one that comes with the framework (`helpers/captcha-adapters/`). A pack
+   * that names none loads none.
+   */
+  captcha?: { adapter: string };
   /**
    * The app map's walk: routes to start from, route patterns never to visit, and per role the
    * routes only a signed-in user reaches (`npm run app:map -- --actor <role>`).
@@ -181,6 +191,9 @@ export function manifestProblems(manifest: Partial<AppManifest>, dirName: string
     problems.push('a11y_sweep.exclude must be a list of CSS selectors');
   }
   problems.push(...writeListProblems(manifest.writes));
+  problems.push(...savedSessionProblems(manifest.saved_session));
+  if (manifest.captcha !== undefined && !ADAPTER_NAME.test(manifest.captcha?.adapter ?? ''))
+    problems.push('captcha.adapter must be the name of an adapter, such as recaptcha-v2');
   return problems;
 }
 

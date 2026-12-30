@@ -40,7 +40,7 @@ import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
 import { driftLines, mapDrift } from './lib/app-map-drift.mjs';
-import { latestStatePath, readState } from './lib/auth-state.mjs';
+import { readState, roleStateFile } from './lib/auth-state.mjs';
 import { REPO_ROOT } from './lib/cli.mjs';
 import { packEntry } from './lib/qa-config.mjs';
 
@@ -297,20 +297,21 @@ export function walkStart(app, actor) {
 }
 
 /**
- * The newest browser state an actor fixture wrote for a role, found by role so the command line
- * never names the file. A spec run that signs the role in writes it.
+ * The signed-in state of a role, found by role so the command line never names the file: the
+ * session a person saved, or the newest one a spec run wrote.
  */
-export function actorSession(root, environment, pack, actor) {
-  const file = latestStatePath(join(root, '.auth'), environment, pack, actor);
-  if (!file) {
-    throw new Error(
-      `no signed-in state for "${actor}" in environment "${environment}" yet. Run a spec that ` +
-        `signs ${actor} in first, such as npx playwright test --project=${pack}-desktop-chromium ` +
-        `--grep @smoke.`,
-    );
-  }
+export function actorSession(root, environment, pack, role, actor, app = {}) {
+  const file = roleStateFile({
+    authDir: join(root, '.auth'),
+    environment,
+    pack,
+    role,
+    actor,
+    app,
+    device: 'desktop-chromium',
+  });
   const written = statSync(file).mtime.toISOString().slice(0, 16).replace('T', ' ');
-  console.error(`app-map: using the ${actor} session a spec run wrote at ${written} UTC`);
+  console.error(`app-map: using the ${role} session written at ${written} UTC`);
   return readState(file);
 }
 
@@ -322,9 +323,9 @@ export async function mapPack({ root = REPO_ROOT, pack, actor, state, maxPages =
   const appFile = join(root, 'apps', pack, 'app.json');
   if (!existsSync(appFile)) throw new Error(`no app pack "${pack}" (missing ${appFile}).`);
   const app = JSON.parse(readFileSync(appFile, 'utf8'));
-  const { baseUrl, environment } = packEntry(pack, root);
+  const { baseUrl, environment, entry } = packEntry(pack, root);
   let session = null;
-  if (actor) session = actorSession(root, environment, pack, actor);
+  if (actor) session = actorSession(root, environment, pack, actor, entry.actors?.[actor], app);
   else if (state) session = readState(resolve(state));
   const as = actor ? ` as ${actor}` : '';
   console.error(`app-map: walking ${pack} at ${baseUrl}${as} (read-only)`);
