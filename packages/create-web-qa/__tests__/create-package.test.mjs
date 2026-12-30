@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { parse } from 'yaml';
 import { create, GITIGNORE, projectName } from '../index.mjs';
 import { buildPackage, shippedFiles } from '../../../scripts/create-package.mjs';
@@ -25,7 +25,10 @@ import {
   linkRecords,
   nestedLinks,
   PACKAGE_DIR,
+  readRecord,
 } from '../../../scripts/lib/product.mjs';
+import { ownProject } from '../../../scripts/own-project.mjs';
+import { removeApp, trackedRepository } from '../../../scripts/remove-app.mjs';
 
 const readJson = (path) => JSON.parse(readFileSync(join(REPO_ROOT, path), 'utf8'));
 
@@ -395,4 +398,34 @@ test('a package name trims its ends, and a long run of hyphens costs linear time
   assert.equal(projectName(`/tmp/a${run}b`), `a${run}b`);
   // Retrying from every hyphen would take seconds here; the trim by position takes milliseconds.
   assert.ok(performance.now() - started < 500, 'trimming a long hyphen run is not quadratic');
+});
+
+// A copy of the GitHub template reaches the same place in two commands.
+test('a copy of the repository becomes the project npm create makes', SHIPPED, () => {
+  const copy = mkdtempSync(join(tmpdir(), 'copy-'));
+  for (const path of trackedRepository(REPO_ROOT).paths) {
+    mkdirSync(dirname(join(copy, path)), { recursive: true });
+    cpSync(join(REPO_ROOT, path), join(copy, path));
+  }
+  for (const args of [
+    ['init', '-q'],
+    ['add', '-A'],
+  ])
+    assert.equal(spawnSync('git', args, { cwd: copy, env: gitEnv() }).status, 0);
+  assert.equal(ownProject(copy, { name: 'No Name' }).code, 2);
+  const plan = ownProject(copy, { name: 'shop-qa' });
+  assert.match(plan.lines.at(-1), /^Nothing changed/);
+  assert.ok(existsSync(join(copy, 'CHANGELOG.md')));
+
+  assert.equal(removeApp(copy, { examples: true, write: true }).code, 0);
+  assert.equal(ownProject(copy, { name: 'shop-qa', write: true }).code, 0);
+  const { target, read, paths } = made();
+  const version = readJson('package.json').version;
+  // The package is built as release 9.9.9, or links to the one its manifest names.
+  const same = (text) => text.replaceAll('v9.9.9', `v${version}`);
+  const files = filesUnder(copy).filter((path) => !path.startsWith('.git/'));
+  assert.deepEqual(files.sort(), paths.sort());
+  for (const path of paths.filter((file) => file !== '.web-qa.json'))
+    assert.equal(readFileSync(join(copy, path), 'utf8'), same(read(path)), path);
+  assert.deepEqual(readRecord(copy), { ...readRecord(target), release: `v${version}` });
 });

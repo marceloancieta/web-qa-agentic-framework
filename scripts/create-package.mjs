@@ -124,12 +124,27 @@ export function buildPackage(
       write('examples', file, whole.edited);
   if (nested.length > 0) throw new Error(`a link inside a link:\n  ${nested.join('\n  ')}`);
 
-  // Its links are written from where it is kept, so lint:docs checks them; a project has it at the root.
-  const kept = readFileSync(join(root, PACKAGE_DIR, PROJECT_README), 'utf8');
-  const readme = kept.replaceAll('](../../', '](');
+  const readme = projectReadme(root);
   place('template', 'README.md', readme);
-  place('examples', 'README.md', withPackRows(readme, examples));
+  place('examples', 'README.md', projectReadme(root, { packs: examples }));
   return { dir, files: [...files, 'README.md'], examples };
+}
+
+/**
+ * The README of a new project, from the one the package keeps. The generator fills `{{name}}` and
+ * `{{release}}` when this does not. Its links are written from where it is kept, so lint:docs checks
+ * them; a project has it at the root.
+ */
+export function projectReadme(
+  root,
+  { name = '{{name}}', release = '{{release}}', packs = [] } = {},
+) {
+  const kept = readFileSync(join(root, PACKAGE_DIR, PROJECT_README), 'utf8');
+  const readme = kept
+    .replaceAll('](../../', '](')
+    .replaceAll('{{name}}', name)
+    .replaceAll('{{release}}', release);
+  return withPackRows(readme, packs);
 }
 
 /** The README of a project with a row for each pack in its table of applications. */

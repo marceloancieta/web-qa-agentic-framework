@@ -36,14 +36,18 @@ npm run gates
 of its whole repository in a history of its own. That includes what a project made by the command
 does not get, so after the install above:
 
-1. Remove the examples ([below](#remove-the-examples)).
-2. Replace the framework's own records with yours, or delete them: `CHANGELOG.md`, `CONTRIBUTING.md`,
-   `SECURITY.md`, `CODE_OF_CONDUCT.md`, `docs/backlog.md`, `docs/adr/` and the test of those files,
-   `scripts/__tests__/community-files.test.mjs`. Write your own `README.md` too.
-3. Put your project's name in `package.json` and in `project.name` of qa-config.
+```sh
+npm run examples:remove -- --write
+npm run project:own -- --name <project> --write
+npm install --package-lock-only --ignore-scripts
+npm run gates
+```
 
-The first update names the release the copy was made from (`--from` in section 4): the tag the
-template page showed, such as `v0.1.0`.
+Without `--write` each one prints its plan and changes nothing. `project:own` makes the copy what the
+command makes: it takes out the framework's changelog, backlog, decisions and community files, and
+what publishes the framework, points the documents to those records in the framework's repository,
+gives the project its name and a README of its own, and records the release. Run it before you
+write a backlog or decisions of your own in those places.
 
 ## 2. Choose the packs
 

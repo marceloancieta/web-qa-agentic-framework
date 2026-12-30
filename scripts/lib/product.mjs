@@ -43,6 +43,7 @@ export const REPOSITORY_FILES = [
   'README.md',
   'scripts/create-check.mjs',
   'scripts/create-package.mjs',
+  'scripts/own-project.mjs',
   'scripts/__tests__/readme.test.mjs',
   'scripts/create-readback.mjs',
 ];
