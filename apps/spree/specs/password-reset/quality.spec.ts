@@ -6,7 +6,7 @@
 
 import { generatedPassword } from '../../../../helpers/actors';
 import { knownGap } from '../../../../helpers/case-meta';
-import { horizontalOverflow, unloadedImages } from '../../../../helpers/layout';
+import { fontsSettled, horizontalOverflow, unloadedImages } from '../../../../helpers/layout';
 import { storedText } from '../../../../helpers/storage';
 import { aMadeUpToken, aPasswordOfLength } from '../../builders/password-builder';
 import { anUnknownEmail } from '../../builders/staff-builder';
@@ -25,6 +25,7 @@ const DEAD_TOKEN = 'Password reset token is invalid or has expired.';
 const ON_STORE = /\/dashboard\/store_[^/]+\/?$/;
 const ANSWER = { timeout: 15_000 };
 
+// Firefox logs an error for a font download that a navigation cut off (ABORTED_FONT_DOWNLOAD).
 test.use({ pageHealth: { allowConsole: [ABORTED_FONT_DOWNLOAD] } });
 
 test('TC-PWRESET-17 neither <STAFF_EMAIL> nor the password appears in the URL or in browser storage after "Send reset link" and after the reset, and once the reset is done the URL no longer holds the token @regression @security', async ({
@@ -107,26 +108,33 @@ test('TC-PWRESET-18 neither page scrolls sideways: the forgot page in its initia
   await noScroll('reset, missing token');
 });
 
-test('TC-PWRESET-19 both pages load with no broken image, failed request, console error or uncaught exception, in the sent state and with a refused token too @regression @layout', async ({
-  page,
-}) => {
-  // The page health guard checks the requests, the console and the exceptions when the case ends.
-  const forgot = new ForgotPasswordPage(page);
-  const reset = new ResetPasswordPage(page);
+test.describe('the health of both pages', () => {
+  // The case claims there is no console error, so the guard allows none here. The fonts are waited
+  // for before each navigation, which would cut them off (ABORTED_FONT_DOWNLOAD).
+  test.use({ pageHealth: {} });
 
-  await forgot.open();
-  await expect(forgot.heading()).toBeVisible();
-  await expect.poll(() => unloadedImages(forgot.images()), { message: 'forgot' }).toEqual([]);
-  await forgot.request(anUnknownEmail(test.info().workerIndex));
-  await expect(forgot.confirmation()).toBeVisible(ANSWER);
-  await expect.poll(() => unloadedImages(forgot.images()), { message: 'sent' }).toEqual([]);
+  test('TC-PWRESET-19 both pages load with no broken image, failed request, console error or uncaught exception, in the sent state and with a refused token too @regression @layout', async ({
+    page,
+  }) => {
+    // The page health guard checks the requests, the console and the exceptions when the case ends.
+    const forgot = new ForgotPasswordPage(page);
+    const reset = new ResetPasswordPage(page);
 
-  await reset.open(aMadeUpToken());
-  await expect(reset.title()).toBeVisible();
-  await expect.poll(() => unloadedImages(reset.images()), { message: 'reset' }).toEqual([]);
-  await reset.choose(generatedPassword());
-  await expect(reset.message(DEAD_TOKEN)).toBeVisible(ANSWER);
-  await expect.poll(() => unloadedImages(reset.images()), { message: 'refused' }).toEqual([]);
+    await forgot.open();
+    await expect(forgot.heading()).toBeVisible();
+    await expect.poll(() => unloadedImages(forgot.images()), { message: 'forgot' }).toEqual([]);
+    await forgot.request(anUnknownEmail(test.info().workerIndex));
+    await expect(forgot.confirmation()).toBeVisible(ANSWER);
+    await expect.poll(() => unloadedImages(forgot.images()), { message: 'sent' }).toEqual([]);
+
+    await fontsSettled(page);
+    await reset.open(aMadeUpToken());
+    await expect(reset.title()).toBeVisible();
+    await expect.poll(() => unloadedImages(reset.images()), { message: 'reset' }).toEqual([]);
+    await reset.choose(generatedPassword());
+    await expect(reset.message(DEAD_TOKEN)).toBeVisible(ANSWER);
+    await expect.poll(() => unloadedImages(reset.images()), { message: 'refused' }).toEqual([]);
+  });
 });
 
 test('TC-PWRESET-20 the forgot page (initial, invalid, sent) and the reset page (initial, invalid, refused, missing token) have no axe violation beyond the baseline @regression @a11y', async ({

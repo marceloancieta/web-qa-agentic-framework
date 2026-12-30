@@ -11,6 +11,7 @@ import { TwoFactorSetupPage } from '../../pages/two-factor-setup-page';
 const QR_ERROR = /\[angularx-qrcode\] Error generating QR Code/;
 
 test.describe('the setup page', () => {
+  // LOCAL-61: every load of the setup page logs it.
   test.use({ pageHealth: { allowConsole: [QR_ERROR] } });
 
   test('TC-TWOFACTOR-26 the setup page with two-factor authentication off looks as designed, the QR code masked @regression @visual @layout', async ({

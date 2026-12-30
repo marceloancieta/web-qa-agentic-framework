@@ -645,7 +645,8 @@ test.describe('the basket page', () => {
       true,
       await knownGap('LOCAL-23', 'the header row of the products table has no column headers'),
     );
-    await expect(basketPage.columnHeaders()).toContainText(['Product', 'Quantity', 'Price']);
+    for (const name of ['Product', 'Quantity', 'Price'])
+      await expect(basketPage.columnHeader(name), name).toHaveCount(1);
   });
 
   test('TC-BASKET-22 the title with <LONG_EMAIL> stays inside the page @regression @content @known-gap', async ({

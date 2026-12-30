@@ -38,6 +38,48 @@ test('each rule keeps to its layers', () => {
   assert.deepEqual(lintFile(untagged, 'apps/shop/specs/helpers.ts'), [], 'not a spec file');
 });
 
+test('a navigation is known by what the pack declares, not by the name of a method', () => {
+  const spec = (receiver) =>
+    `const x = new ${receiver}(page);\nexport const f = () => expect(async () => { await x.open(); }).toPass();\n`;
+  const known = new Set(['CatalogPage.open']);
+  const file = 'apps/shop/pages/a.ts';
+  assert.deepEqual(rules(lintFile(spec('CatalogPage'), file, known)), ['repeated-navigation']);
+  assert.deepEqual(lintFile(spec('Menu'), file, known), []);
+  assert.deepEqual(lintFile(spec('CatalogPage'), 'apps/shop/mocks/a.ts', known), []);
+});
+
+test('a // inside a string or a pattern is not a reason', () => {
+  const use = (list, comment = '') =>
+    `test.use({ pageHealth: { allowRequests: [${list}] } });${comment}\n`;
+  const file = 'apps/shop/specs/a.spec.ts';
+  assert.deepEqual(rules(lintFile(use("'https://shop.test/x'"), file)), ['wide-allowance']);
+  assert.deepEqual(rules(lintFile(use('/api\\//'), file)), ['wide-allowance']);
+  assert.deepEqual(lintFile(use('/api/', ' // LOCAL-3'), file), []);
+});
+
+test('the claims a title makes, and what only looks like one', () => {
+  const claims = (title) =>
+    rules(
+      lintFile(
+        `// a reason\ntest.use({ pageHealth: { allowConsole: [/x/] } });\ntest('${title} @smoke', async () => {});\n`,
+        'apps/shop/specs/a.spec.ts',
+      ),
+    ).includes('allowance-hides-claim');
+  for (const title of [
+    'loads without a console error',
+    'loads with no failed request or console errors',
+    'loads with no broken image, failed request, console error or uncaught exception',
+    'leaves no errors in the console',
+  ])
+    assert.equal(claims(title), true, title);
+  for (const title of [
+    'shows a console error to the developer',
+    'without a session a console error names the login',
+    'loads without a failed request',
+  ])
+    assert.equal(claims(title), false, title);
+});
+
 test('--root lints another tree and exits 1 on findings', () => {
   assert.equal(run('--root', FIXTURES).status, 1);
 });

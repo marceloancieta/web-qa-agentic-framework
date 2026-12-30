@@ -15,6 +15,7 @@ import {
   settledHorizontalOverflow,
   pastTheWidth,
   textSpill,
+  fontsSettled,
   unloadedImages,
 } from '../layout';
 
@@ -287,6 +288,28 @@ test('a settled overflow waits out a moment of width, and keeps one that lasts',
     setTimeout(() => document.getElementById('wide')?.remove(), 150);
   });
   expect(await settledHorizontalOverflow(page), 'an overflow gone within the window').toBe(0);
+});
+
+test('a page has settled its fonts once their downloads ended, also one that failed', async ({
+  page,
+}) => {
+  let answered = false;
+  await page.route('http://fonts.test/**', async (route) => {
+    if (!route.request().url().endsWith('.woff2'))
+      return route.fulfill({
+        contentType: 'text/html',
+        body: `<!doctype html><html lang="en"><head><title>Fonts</title><style>
+          @font-face { font-family: Slow; src: url(/slow.woff2); }
+          p { font-family: Slow, serif; }</style></head><body><p>Text</p></body></html>`,
+      });
+    await new Promise((done) => setTimeout(done, 400));
+    answered = true;
+    return route.fulfill({ status: 404 });
+  });
+  await page.goto('http://fonts.test/', { waitUntil: 'commit' });
+  await expect(page.getByText('Text')).toBeVisible();
+  await fontsSettled(page);
+  expect(answered).toBe(true);
 });
 
 test('an image that did not load is named, and one that did is not', async ({ page }) => {

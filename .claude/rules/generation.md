@@ -70,9 +70,13 @@ changed in review.
 3. **Arrange through actors and `api/`, act through pages, assert with web-first assertions**:
    `await expect(locator).toBeVisible()`, `toHaveText`, `toHaveURL`, `toBeDisabled`, `toBeFocused`,
    `toMatchAriaSnapshot`. A value read once (`isVisible()`, `textContent()`) and compared does not
-   retry and passes or fails by timing.
+   retry and passes or fails by timing. `toContainText` with a list passes when a row is repeated:
+   count the elements too, or use `toHaveText` (uncounted-list).
 4. **No fixed waits** (`waitForTimeout`, `setTimeout`: fixed-wait). Wait for what the user would
    see: an element, a URL, a response.
+   Nor a `toPass`, a poll or a loop that opens or reloads the page until it works
+   (repeated-navigation): a page that fails once then passes. When the application needs the reload,
+   a comment says why.
 5. **Every assertion runs every time.** No assertion only in one branch of an `if` or in a `catch`
    (optional-assertion). A difference between devices is a tag and a registry reason, not a branch.
 6. **The case proves its own result.** Assert on what the case created, and check through `api/`
@@ -88,7 +92,11 @@ changed in review.
    (`test.use({ pageHealth: { off: '<why>' } })`). A failure the case expects is allowed one by one
    instead: `allowRequests` for a URL, `allowConsole` for a console error, and `allowErrors`
    (`[{ match, reason }]`) for an uncaught error of a third party, with words only that party
-   writes, since the message does not say who threw it. On a case armed with `knownGap` it never fails
+   writes, since the message does not say who threw it. An allowance of a whole file or describe has its
+   tracker key or its reason in a comment beside it (wide-allowance), and never covers a case whose
+   title claims there is no such error: that case gets a describe with `pageHealth: {}`, and waits for
+   `fontsSettled(page)` (`helpers/layout.ts`) before it navigates again, since Firefox logs a font
+   download cut off (allowance-hides-claim). On a case armed with `knownGap` it never fails
    the case, so a fixed gap shows as an unexpected pass; it notes its report, and
    `lanes:known-gap` lists those cases.
 9. **Steps** (`test.step`) are optional; a step's name says what it does to the page.

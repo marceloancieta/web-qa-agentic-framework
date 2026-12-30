@@ -18,6 +18,7 @@ const ON_LOGIN = /\/dashboard\/login$/;
 // The reset request answers at once; the email follows from a job (docs/app-notes.md, Mail).
 const ANSWER = { timeout: 15_000 };
 
+// Firefox logs an error for a font download that a navigation cut off (ABORTED_FONT_DOWNLOAD).
 test.use({ pageHealth: { allowConsole: [ABORTED_FONT_DOWNLOAD] } });
 
 type ActorOf = (role: string, options: { fresh: true }) => Promise<Actor>;

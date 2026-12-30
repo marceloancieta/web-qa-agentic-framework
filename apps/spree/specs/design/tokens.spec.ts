@@ -60,6 +60,7 @@ const LABEL = {
 const LINK_AT_REST = { color: 'color.link', 'font-size': 'font.size.sm' } as const;
 const LINK_HOVERED = { color: 'color.link-hover' } as const;
 
+// Firefox logs an error for a font download that a navigation cut off (ABORTED_FONT_DOWNLOAD).
 test.use({ pageHealth: { allowConsole: [ABORTED_FONT_DOWNLOAD] } });
 
 /**

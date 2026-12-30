@@ -174,6 +174,16 @@ export async function unloadedImages(images: Locator): Promise<string[]> {
 }
 
 /**
+ * Wait until the page has finished the font downloads it started. Firefox logs a console error for a
+ * download that a navigation cuts off, so a case that claims a clean console waits before it leaves.
+ */
+export async function fontsSettled(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+}
+
+/**
  * How many CSS pixels the text of `scope` runs past the box of `container`, and past the viewport;
  * 0 or less while it stays inside. It measures the rendered text, not the element around it: a long
  * unbroken word leaves its element the size the layout gave it and runs out of it, and a clipping

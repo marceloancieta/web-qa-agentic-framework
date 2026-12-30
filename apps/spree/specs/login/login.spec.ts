@@ -29,6 +29,7 @@ const LOCK_AFTER = 5;
 // A sign-in answer took up to a few seconds on a local container busy with parallel workers.
 const ANSWER = { timeout: 15_000 };
 
+// Firefox logs an error for a font download that a navigation cut off (ABORTED_FONT_DOWNLOAD).
 test.use({ pageHealth: { allowConsole: [ABORTED_FONT_DOWNLOAD] } });
 const ON_LOGIN = /\/dashboard\/login$/;
 // How long a watch waits for data that must not show: longer than a redirect takes.
@@ -398,19 +399,25 @@ test('TC-LOGIN-16 the login page has no horizontal scroll, in its initial, inval
   await expect.poll(() => horizontalOverflow(page), { message: 'refused' }).toBe(0);
 });
 
-test('TC-LOGIN-17 the login page loads with no broken image, failed request, console error or uncaught exception, and the same after a refused sign-in @regression @layout', async ({
-  page,
-}) => {
-  // The page health guard checks the requests, the console and the exceptions when the case ends.
-  const login = new LoginPage(page);
-  await login.open();
-  await expect(login.heading()).toBeVisible();
-  await expect.poll(() => unloadedImages(login.images()), { message: 'initial' }).toEqual([]);
+test.describe('the health of the login page', () => {
+  // The case claims there is no console error, so the guard allows none here. It navigates once, so
+  // no font download is cut off.
+  test.use({ pageHealth: {} });
 
-  await login.signIn(anUnknownEmail(test.info().workerIndex), generatedPassword());
+  test('TC-LOGIN-17 the login page loads with no broken image, failed request, console error or uncaught exception, and the same after a refused sign-in @regression @layout', async ({
+    page,
+  }) => {
+    // The page health guard checks the requests, the console and the exceptions when the case ends.
+    const login = new LoginPage(page);
+    await login.open();
+    await expect(login.heading()).toBeVisible();
+    await expect.poll(() => unloadedImages(login.images()), { message: 'initial' }).toEqual([]);
 
-  await expect(login.message(REFUSAL)).toBeVisible(ANSWER);
-  await expect.poll(() => unloadedImages(login.images()), { message: 'refused' }).toEqual([]);
+    await login.signIn(anUnknownEmail(test.info().workerIndex), generatedPassword());
+
+    await expect(login.message(REFUSAL)).toBeVisible(ANSWER);
+    await expect.poll(() => unloadedImages(login.images()), { message: 'refused' }).toEqual([]);
+  });
 });
 
 test('TC-LOGIN-18 the login page, in its initial, invalid and refused states, has no axe violation beyond the baseline @regression @a11y', async ({
