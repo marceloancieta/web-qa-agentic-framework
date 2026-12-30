@@ -13,6 +13,10 @@
 //                        client with the same session; `anonymous` gives a fresh context.
 //                        actor(role, { fresh: true }) signs in an account created for this test
 //                        alone, for a case that changes what the account holds
+//                        actor(role) of a role whose session a person saved, or whose session is
+//                        simulated, works the same way; the case's `session` annotation says which
+//   captcha     test     captcha.standIn(page, { login }) puts the pack's stand-in in place of a real
+//                        CAPTCHA and answers the login request itself (helpers/captcha.ts)
 //   settings    test     settings.keep(setting) saves a setting of a shared account before the case
 //                        changes it and puts it back when the test ends, after a failure or a timeout
 //                        too (helpers/shared-settings.ts)
@@ -54,18 +58,38 @@ import {
   violationReport,
   type BaselineComparison,
 } from '../helpers/accessibility';
-import { storageStatePath, type Account, type ActorProvider } from '../helpers/actors';
+import {
+  storageStatePath,
+  type Account,
+  type ActorProvider,
+  type SignedIn,
+} from '../helpers/actors';
 import { sessionStore, type Session } from '../helpers/session-store';
 import { contextCookies, loadAppPack, type AppPack } from '../helpers/app-pack';
+import {
+  loadCaptchaAdapter,
+  standInForCaptcha,
+  type CaptchaOptions,
+  type CaptchaStandIn,
+} from '../helpers/captcha';
 import {
   actorConfig,
   ANONYMOUS_ACTOR,
   loadRuntime,
   projectPack,
   REPO_ROOT,
+  sessionKind,
   type QaRuntime,
+  type SessionKind,
 } from '../helpers/config';
 import { attachJson } from '../helpers/evidence';
+import type { HeldRequests } from '../helpers/held-requests';
+import {
+  loadSimulatedState,
+  simulateContext,
+  simulatedRequests,
+  simulatedSession,
+} from '../helpers/simulated-session';
 import { blockThirdParties } from '../helpers/network';
 import {
   checkOptions,
@@ -99,6 +123,7 @@ import { dropPageSnapshots, recordingProblem, visualRefusal } from '../helpers/p
 import { rememberPatterns, rememberSecret } from '../helpers/run-secrets';
 import { rememberSession } from '../helpers/storage-secrets';
 import { standInFor } from '../scripts/lib/faults.mjs';
+import { readSavedSession } from '../scripts/lib/saved-session.mjs';
 import { PRODUCTION_ANNOTATION, productionWriteNote } from '../scripts/lib/production.mjs';
 import { RUN_ID_VARIABLE } from '../scripts/lib/log.mjs';
 import { SETTINGS_DIR } from '../scripts/lib/setting-holds.mjs';
@@ -122,13 +147,19 @@ import {
 
 export { expect };
 
+/** The annotation that says how an actor of the case got its session. */
+export const SESSION_ANNOTATION = 'session';
+
 export interface Actor {
   role: string;
   page: Page;
   context: BrowserContext;
   /** The pack's base URL with the same session as the page. */
   api: APIRequestContext;
-  /** The account behind the role; null for `anonymous`. */
+  /**
+   * The account behind the role; null for `anonymous`, for a session a person saved and for a
+   * simulated one.
+   */
   account: Account | null;
 }
 
@@ -154,6 +185,13 @@ export interface CoreTestFixtures {
      * test fails when the setting could not be put back.
      */
     keep<T>(setting: SharedSetting<T>, options?: { role?: string }): Promise<T>;
+  };
+  captcha: {
+    /**
+     * Put the stand-in of the pack's CAPTCHA on a page before it opens the login. The case solves,
+     * expires or fails the widget, and says what the login answers; the login is never sent.
+     */
+    standIn(page: Page, options: CaptchaOptions): Promise<CaptchaStandIn>;
   };
   pageHealth: PageHealthOptions;
   a11y: {
@@ -274,13 +312,14 @@ async function verifyHealth(
   options: PageHealthOptions,
   testInfo: TestInfo,
   writeGuard: WriteGuard,
+  held?: HeldRequests,
 ) {
   if (options.off) return;
   const notes = healthNotes(guard.notes());
   if (notes) testInfo.annotations.push({ type: HEALTH_NOTES_ANNOTATION, description: notes });
   // A stopped write is a failed request, and often an error the page logs: the write guard reports
   // the cause, without the address's query.
-  if (writeGuard.stoppedAny) return;
+  if (writeGuard.stoppedAny || held?.stoppedAny) return;
   const problems = await guard.problems();
   if (problems.length > 0) await attachJson(testInfo, 'page-health', problems);
   const report = healthReport(problems);
@@ -321,6 +360,9 @@ interface OpenedSession {
   page: Page;
   api: APIRequestContext;
   account: Account | null;
+  kind: SessionKind | null;
+  /** The requests of a simulated session. */
+  held?: HeldRequests;
   close(): Promise<void>;
 }
 
@@ -365,7 +407,16 @@ async function openSession(
       { origin, entries: Object.entries(items) },
     );
   }
-  const page = await context.newPage();
+  const held =
+    session?.kind === 'simulated'
+      ? simulatedRequests({
+          role,
+          pack: qa.pack,
+          baseUrl: qa.baseUrl,
+          state: loadSimulatedState(app.dir, signedInAs),
+          answers: provider.simulate?.({ qa, role: signedInAs }) ?? [],
+        })
+      : undefined;
   const api = await newApiContext(
     playwright,
     {
@@ -375,10 +426,15 @@ async function openSession(
     },
     writeGuard,
   );
+  // After the pack prepared the context, so its answers are asked before any other route.
+  if (held) await simulateContext(held, context, api);
+  const page = await context.newPage();
   return {
     context,
     page,
     api,
+    kind: session?.kind ?? null,
+    held,
     account: session?.account ?? null,
     async close() {
       writeGuard.closing(context);
@@ -459,7 +515,7 @@ export function createTest(provider: ActorProvider) {
       { scope: 'worker' },
     ],
     sessions: [
-      async ({ qa, authDir, redaction, playwright, writeGuard }, use, workerInfo) => {
+      async ({ qa, app, authDir, redaction, playwright, writeGuard }, use, workerInfo) => {
         const openApi = (options: ApiContextOptions) =>
           newApiContext(playwright, options, writeGuard);
         const api = await openApi({ baseURL: `${qa.baseUrl}/` });
@@ -473,6 +529,19 @@ export function createTest(provider: ActorProvider) {
             for (const secret of secrets) rememberSecret(secret);
           },
           learnSession: (signedIn) => rememberSession(signedIn, redaction),
+          saved(role) {
+            const { session, problem } = readSavedSession({
+              authDir,
+              environment: qa.environment,
+              pack: qa.pack,
+              role,
+              settings: app.saved_session,
+            });
+            if (problem !== null) throw new Error(problem);
+            const { storageState, sessionStorage } = session;
+            return { storageState, sessionStorage } satisfies SignedIn;
+          },
+          simulated: (role) => simulatedSession(loadSimulatedState(app.dir, role), qa.baseUrl),
           write(role, signedIn) {
             const file = storageStatePath(authDir, qa, role, workerInfo.workerIndex);
             mkdirSync(dirname(file), { recursive: true });
@@ -548,22 +617,53 @@ export function createTest(provider: ActorProvider) {
       testInfo,
     ) => {
       checkOptions(pageHealth);
-      const opened: { close(): Promise<void>; guard: PageHealthGuard }[] = [];
+      const opened: { close(): Promise<void>; guard: PageHealthGuard; held?: HeldRequests }[] = [];
       const sources = { browser, playwright, qa, app, sessions, writeGuard };
       await use(async (role = qa.defaultActor, options: ActorOptions = {}) => {
         if (options.fresh && role === ANONYMOUS_ACTOR)
           throw new Error('The anonymous actor has no account.');
         if (options.account && !options.fresh)
           throw new Error('A built account needs an actor of its own: fresh.');
-        const { close, ...session } = await openSession(sources, provider, testInfo, role, options);
+        const { close, held, kind, ...session } = await openSession(
+          sources,
+          provider,
+          testInfo,
+          role,
+          options,
+        );
+        const how = `${role}: ${kind}`;
+        const isNoted = testInfo.annotations.some(
+          ({ type, description }) => type === SESSION_ANNOTATION && description === how,
+        );
+        if (kind && !isNoted)
+          testInfo.annotations.push({ type: SESSION_ANNOTATION, description: how });
         const guard = watchPageHealth(session.page, pageHealth);
         recordResponses(session.page, qa.baseUrl);
-        opened.push({ close, guard });
+        opened.push({ close, guard, held });
         await bodyClients.add(close);
         return { role, ...session };
       });
-      for (const { close, guard } of opened)
-        await verifyHealth(guard, pageHealth, testInfo, writeGuard).finally(close);
+      for (const { close, guard, held } of opened) {
+        await verifyHealth(guard, pageHealth, testInfo, writeGuard, held).finally(close);
+        const report = held?.takeReport();
+        if (report) failRegardless(testInfo, report);
+      }
+    },
+
+    captcha: async ({ app }, use, testInfo) => {
+      const all: HeldRequests[] = [];
+      await use({
+        async standIn(page, options) {
+          const adapter = await loadCaptchaAdapter(app.dir, app.captcha?.adapter);
+          const { standIn, held } = await standInForCaptcha(page, adapter, options);
+          all.push(held);
+          return standIn;
+        },
+      });
+      for (const held of all) {
+        const report = held.takeReport();
+        if (report) failRegardless(testInfo, report);
+      }
     },
 
     bodyClients: async ({}, use) => use(new BodyClients()),
@@ -583,7 +683,14 @@ export function createTest(provider: ActorProvider) {
             if (role === ANONYMOUS_ACTOR)
               throw new Error('settings: the anonymous actor has no account to keep a setting of.');
             const session = await openSession(sources, provider, testInfo, role);
-            return { ...session, account: session.account as Account };
+            if (session.kind === 'simulated') {
+              await session.close();
+              throw new Error(
+                `settings: the simulated session of "${role}" has no setting to keep.`,
+              );
+            }
+            // A person's session names no account; the role stands for the one they signed in with.
+            return { ...session, account: session.account ?? { username: role, password: '' } };
           },
         });
         await use({
@@ -704,6 +811,8 @@ export function createTest(provider: ActorProvider) {
           const config = qa.performance?.web_vitals;
           const at = `${qa.source} app.environments.${qa.environment}.packs.${qa.pack}.performance.web_vitals`;
           const budget = budgetFor(config, device);
+          const signedInAs = actorConfig(qa, role);
+          const kind = signedInAs ? sessionKind(signedInAs) : 'form';
           if (budget === null) testInfo.skip(true, `no web vitals budget for ${device} in ${at}`);
           const kept = budget as VitalsBudget;
           let engine = 'this engine';
@@ -733,6 +842,8 @@ export function createTest(provider: ActorProvider) {
               pack: qa.pack,
               route: subject,
               role,
+              // Invented data hides what real data shows, so the two are never compared.
+              ...(kind === 'form' ? {} : { session: kind }),
               device,
               budget: kept,
               medians: middle,

@@ -10,6 +10,8 @@ import { sessionStore } from '../session-store';
 
 const CONFIGS: Record<string, ActorConfig> = {
   customer: { account: 'provisioned' },
+  guest: { session: 'saved' },
+  demo: { session: 'simulated' },
   admin: {
     account: 'existing',
     username_env: 'STORE_ADMIN_USER',
@@ -19,6 +21,13 @@ const CONFIGS: Record<string, ActorConfig> = {
 // Built while the test runs: the test data carries no credential-shaped literal.
 const PASS = ['fake', 'admin', 'pass'].join('-');
 const ENV = { STORE_ADMIN_USER: 'admin', STORE_ADMIN_PASS: PASS };
+
+const stateOf = (value: string): SignedIn => ({
+  storageState: {
+    cookies: [],
+    origins: [{ origin: 'http://store.test', localStorage: [{ name: 'who', value }] }],
+  },
+});
 
 function harness(singleUseSessions: boolean) {
   const log: string[] = [];
@@ -55,6 +64,8 @@ function harness(singleUseSessions: boolean) {
       written.push({ role, token: signedIn.secrets?.[0] ?? '' });
       return `/auth/${role}-0.json`;
     },
+    saved: (role) => stateOf(`saved-${role}`),
+    simulated: (role) => stateOf(`simulated-${role}`),
     env: ENV,
   });
   return { store, log, written, learned, sessionsLearned };
@@ -81,7 +92,7 @@ test('a single-use session: one account, a sign-in per context, one unused sessi
     await store.get('customer'),
     await store.get('customer'),
   ];
-  expect(new Set(sessions.map((s) => s.account.username))).toEqual(new Set(['customer-1']));
+  expect(new Set(sessions.map((s) => s.account?.username))).toEqual(new Set(['customer-1']));
   expect(sessions.map((s) => s.signedIn.secrets?.[0])).toEqual(['token-1', 'token-2', 'token-3']);
   expect(sessions.every((s) => s.file === null)).toBe(true);
   expect(written, 'nothing is written while contexts spend the sessions').toEqual([]);
@@ -113,8 +124,8 @@ test('fresh accounts are made per call, never written, and removed; only provisi
     await store.get('customer');
     const own = await store.fresh('customer');
     const built = await store.fresh('customer', { username: 'built', password: 'pw-built' });
-    expect(own.account.username).toBe('customer-2');
-    expect(built.account.username).toBe('built');
+    expect(own.account?.username).toBe('customer-2');
+    expect(built.account?.username).toBe('built');
     expect([own.file, built.file]).toEqual([null, null]);
     await expect(store.fresh('admin')).rejects.toThrow(/only a provisioned role can be fresh/);
     await expect(store.get('anonymous')).rejects.toThrow(/anonymous actor has no session/);
@@ -141,8 +152,34 @@ test('a missing variable of an existing account is named, and its value never is
     learn: () => undefined,
     learnSession: () => undefined,
     write: () => '',
+    saved: stateOf,
+    simulated: stateOf,
     env: { STORE_ADMIN_USER: 'admin' },
   });
   await expect(missing.get('admin')).rejects.toThrow(/STORE_ADMIN_PASS, which is not set/);
+  await store.close();
+});
+
+test('a saved and a simulated session are read once, never signed in, written or removed', async () => {
+  const { store, log, written, sessionsLearned } = harness(false);
+  for (const [role, kind] of [
+    ['guest', 'saved'],
+    ['demo', 'simulated'],
+  ] as const) {
+    const session = await store.get(role);
+    expect(await store.get(role)).toBe(session);
+    expect(session).toMatchObject({ kind, account: null, file: null, provisioned: false });
+    expect(session.signedIn.storageState).toEqual(stateOf(`${kind}-${role}`).storageState);
+    await expect(store.fresh(role)).rejects.toThrow(/only a provisioned role can be fresh/);
+  }
+  await store.close();
+  expect(log).toEqual([]);
+  expect(written).toEqual([]);
+  expect(sessionsLearned).toHaveLength(2);
+});
+
+test('a saved session is refused where a session works for one context only', async () => {
+  const { store } = harness(true);
+  await expect(store.get('guest')).rejects.toThrow(/singleUseSessions/);
   await store.close();
 });

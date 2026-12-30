@@ -36,6 +36,7 @@
     "test:smoke": "playwright test --grep @smoke",
     "scaffold:app": "node scripts/scaffold-app.mjs",
     "app:map": "node scripts/app-map.mjs",
+    "session:save": "node scripts/session-save.mjs",
     "explore": "node scripts/explore.mjs",
     "app:map:check": "node scripts/app-map.mjs --check",
     "app:drift": "node scripts/app-map-drift.mjs",

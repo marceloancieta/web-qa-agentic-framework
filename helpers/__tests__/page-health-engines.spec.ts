@@ -120,6 +120,29 @@ for (const engine of ENGINES) {
       });
     }
 
+    test('a file the browser says twice it refused is one problem, and another file is its own', async () => {
+      // Chromium wrote this line twice for one stylesheet in a CI run, and does not do it on demand.
+      const url = await started((path) =>
+        path === '/'
+          ? {
+              body: html(
+                '',
+                `<script>
+                  for (const file of ['/theme.css', '/theme.css', '/print.css'])
+                    console.error("Refused to apply style from '" + location.origin + file +
+                      "' because its MIME type ('text/html') is not a supported stylesheet MIME type");
+                  ${DONE};
+                </script>`,
+              ),
+            }
+          : undefined,
+      );
+      const { problems } = await guarded(url);
+      expect(
+        problems.map(({ kind, detail }) => `${kind} ${/\/\w+\.css/.exec(detail)?.[0]}`),
+      ).toEqual(['failed-request /theme.css', 'failed-request /print.css']);
+    });
+
     test('a missing script, font and background image are reported once each', async () => {
       const url = await started((path) =>
         path === '/'

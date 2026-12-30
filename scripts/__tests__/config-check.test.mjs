@@ -57,6 +57,26 @@ test('an existing account names its variables, never values', () => {
   assert.ok(configErrors(withPack('demo', entry)).length > 0);
 });
 
+test('an actor says how it gets its session, and mixes no two ways', () => {
+  const errorsOf = (actor) =>
+    configErrors(withPack('demo', { base_url: 'http://demo.test', actors: { a: actor } }));
+  const form = { account: 'existing', username_env: 'DEMO_USER', password_env: 'DEMO_PASS' };
+  for (const actor of [
+    form,
+    { ...form, session: 'form' },
+    { session: 'saved' },
+    { session: 'simulated' },
+  ])
+    assert.deepEqual(errorsOf(actor), [], JSON.stringify(actor));
+  for (const actor of [
+    { session: 'form' },
+    { session: 'copied' },
+    { ...form, session: 'saved' },
+    {},
+  ])
+    assert.ok(errorsOf(actor).length > 0, JSON.stringify(actor));
+});
+
 test('anonymous is built in and cannot be redefined', () => {
   const entry = { base_url: 'http://demo.test', actors: { anonymous: { account: 'provisioned' } } };
   assert.ok(configErrors(withPack('demo', entry)).length > 0);

@@ -126,6 +126,7 @@ test('only the same environment, pack, route, role and device project are compar
     ['route', '/login'],
     ['role', 'customer'],
     ['project', 'shop-mobile-chrome'],
+    ['session', 'simulated'],
   ]) {
     const result = compareVitals([now], [measured({}, { [field]: value })], SETTINGS);
     assert.equal(result.compared, 0, field);

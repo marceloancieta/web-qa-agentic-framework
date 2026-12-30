@@ -667,6 +667,28 @@
     "actor": {
       "oneOf": [
         {
+          "description": "A person signs in, because a CAPTCHA, a second factor or an identity provider asks for one, and `npm run session:save` keeps the session (CORE-25). The pack says how long it lasts in app.json saved_session. It does not run unattended.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["session"],
+          "properties": {
+            "session": {
+              "const": "saved"
+            }
+          }
+        },
+        {
+          "description": "An invented session: the browser state comes from the pack's simulated-sessions.json and its mocks answer every request for data, so no credential is needed (CORE-30). Only for an application whose pages ask an API for their data from the browser.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["session"],
+          "properties": {
+            "session": {
+              "const": "simulated"
+            }
+          }
+        },
+        {
           "description": "The pack creates a fresh account for this role through its API, one per worker, and removes it afterwards. Needs allow_writes; with \"declared\", the pack declares the requests that create and remove it.",
           "type": "object",
           "additionalProperties": false,
@@ -674,6 +696,10 @@
           "properties": {
             "account": {
               "const": "provisioned"
+            },
+            "session": {
+              "description": "The pack signs the account in by itself. The default.",
+              "const": "form"
             },
             "role": {
               "description": "The application's own role name, when it differs from the actor name.",
@@ -690,6 +716,10 @@
           "properties": {
             "account": {
               "const": "existing"
+            },
+            "session": {
+              "description": "The pack signs the account in by itself. The default.",
+              "const": "form"
             },
             "username_env": {
               "$ref": "#/$defs/envVar"
