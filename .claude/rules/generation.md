@@ -6,7 +6,8 @@ paths:
 # Generation: from an approved case to a spec
 
 How an approved registry case becomes code in a pack. The layers and their reasons are in ADR 0005,
-the locator order in ADR 0007; `apps/juice-shop/` is the worked example.
+the locator order in ADR 0007; the framework's repository has the
+[worked example](https://github.com/marceloancieta/web-qa-agentic-framework/tree/main/apps).
 
 ## Where things go
 
@@ -23,7 +24,7 @@ the locator order in ADR 0007; `apps/juice-shop/` is the worked example.
 | A business task used by two or more specs | `flows/` | calls the flow; a flow does not assert |
 | Combinations of conditions | `rules/<case id>.yaml` decision tables | iterates `loadDecisionTable` (`scripts/lib/decision-table.mjs`), one step per combination |
 | Accessibility | the `a11y` fixture: `a11y.expectNoNewViolations(page)` against `a11y-known.json` | scans the state the case is about, after it settles |
-| Security headers | the `securityHeaders` fixture: `securityHeaders.expectNoNewGaps(page)` against `headers-known.json`, over every response of the pack's origin the page received; each pack's `specs/security/headers.spec.ts` already sweeps its documents | checks the page after the step whose answer the case is about |
+| Security headers | the `securityHeaders` fixture: `securityHeaders.expectNoNewGaps(page)` against `headers-known.json`, over every response of the pack's origin the page received; each pack's `apps/<pack>/specs/security/headers.spec.ts` already sweeps its documents | checks the page after the step whose answer the case is about |
 | Visual | the `visual` fixture: `visual.expectToMatch(target, name, mask, { wholePage })`; masks belong to the page object; `wholePage` when the case claims more than the first screen; `visual.expectNotToMatch` with the same arguments when the case claims a view differs from a baseline another step wrote | carries `@visual`; runs only in the visual lane |
 | Keyboard, overflow, time, files | `helpers/keyboard.ts`, `helpers/layout.ts`, `helpers/time.ts`, `helpers/files.ts` | asserts on what they return |
 | The content of a downloaded CSV | `csvProblems(text, { separator, columns })` and `readCsv` in `helpers/files.ts`; the separator and the columns are the pack's | asserts the problems are `[]`, then the values the case claims; a name and a size alone pass for a file that holds only its header |

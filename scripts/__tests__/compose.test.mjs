@@ -2,7 +2,7 @@
 // project carries its own name, and the application of a pack is started, restarted and removed.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { appService, composeRunner, runEnvironment } from '../lib/app-service.mjs';
@@ -14,6 +14,7 @@ import {
   composeServices,
   hasService,
   laneContainerArgs,
+  packNames,
   packServices,
   serviceUrl,
 } from '../lib/compose.mjs';
@@ -168,7 +169,7 @@ test("a pack's own module starts it, and makes up what a CI agent does not hold"
 
 // The files of this repository, whichever packs it holds.
 const services = composeServices(REPO_ROOT);
-const packs = readdirSync(join(REPO_ROOT, 'apps')).filter((pack) => hasService(REPO_ROOT, pack));
+const packs = packNames(REPO_ROOT).filter((pack) => hasService(REPO_ROOT, pack));
 
 test('every image is pinned by digest, and every published port is on this machine only', () => {
   for (const [name, { image, ports = [] }] of Object.entries(services)) {

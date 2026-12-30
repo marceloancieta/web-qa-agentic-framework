@@ -120,7 +120,11 @@ test('the command writes the outputs a workflow step reads, and refuses without 
       env: { ...process.env, QA_ENV: 'ci', GITHUB_OUTPUT: '', ...env },
     });
   assert.equal(run({ GITHUB_OUTPUT: file }).status, 0);
-  assert.match(readFileSync(file, 'utf8'), /^suite=\[\{"pack":/);
+  // One line per job, whichever packs the project configures.
+  const lines = readFileSync(file, 'utf8').trim().split('\n');
+  assert.ok(lines.length > 0);
+  for (const line of lines)
+    assert.ok(Array.isArray(JSON.parse(/^[a-z]+=(.*)$/.exec(line)[1])), line);
   const without = run({});
   assert.equal(without.status, 2);
   assert.match(without.stderr, /needs GITHUB_OUTPUT/);

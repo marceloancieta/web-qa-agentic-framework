@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { REPO_ROOT } from '../lib/cli.mjs';
-import { composeServices } from '../lib/compose.mjs';
+import { composeServices, packNames } from '../lib/compose.mjs';
 import { DEPENDENCY_UPDATES } from '../changelog.mjs';
 import { APT_CACHE_PATH } from '../ci-browsers.mjs';
 import { titleProblem } from '../commit-title.mjs';
@@ -169,7 +169,7 @@ const PLANNED = {
 };
 
 test('no pipeline names a pack', () => {
-  const packs = readdirSync(join(REPO_ROOT, 'apps'));
+  const packs = packNames(REPO_ROOT);
   const files = workflowFiles().map((name) => [name, readFileSync(join(WORKFLOWS, name), 'utf8')]);
   for (const [file, text] of [...files, ['Jenkinsfile', jenkinsfile]])
     for (const pack of packs) assert.ok(!text.includes(pack), `${file} names ${pack}`);
@@ -476,15 +476,6 @@ test('every job of the GitHub workflow has a time limit', () => {
     assert.ok(Number.isInteger(minutes) && minutes > 0, `job ${name} has no timeout-minutes`);
     assert.ok(minutes <= 60, `job ${name}: ${minutes} minutes is more than an hour`);
   }
-});
-
-// `required` counts a skipped job as red, so a job that is only the framework's skips its steps in a
-// project's repository and never itself (FUT-21).
-test('the check of a new project runs in the framework only, and is green elsewhere', () => {
-  const job = workflow.jobs['new-project'];
-  assert.equal(job.if, undefined);
-  assert.match(job.env.FRAMEWORK, /^\$\{\{ github\.repository == '[\w-]+\/[\w-]+' \}\}$/);
-  for (const step of job.steps) assert.match(step.if, /^(?:\$\{\{ )?env\.FRAMEWORK == 'true'/);
 });
 
 test('the required job depends on every other job of the change', () => {

@@ -1,7 +1,7 @@
 # ui-spec-reviewer evaluation fixtures
 
 Input for evaluating the `ui-spec-reviewer` agent (`.claude/agents/ui-spec-reviewer.md`): a
-registry for an imaginary basket feature of the Juice Shop pack, the blocks its specs use, and two
+registry for an imaginary basket feature of the Corner Shop pack, which does not exist, the blocks its specs use, and two
 specs, with seeded defects and clean look-alikes.
 
 | File | Holds |
@@ -13,8 +13,8 @@ specs, with seeded defects and clean look-alikes.
 
 Nothing here is collected or run: the folder is outside `apps/*/specs/` (the Playwright projects of
 each pack) and outside the scopes of the linters, and `tsc`, ESLint, Prettier and `lint-docs`
-exclude `scripts/__fixtures__/`. The specs import the real Juice Shop fixtures and helpers, so they
-read like pack specs. The products, prices and the limit of 5 are the shop's own (2026-10-25).
+exclude `scripts/__fixtures__/`. The specs import the core's helpers and `review-fixtures.ts`, which
+stands for the pack's fixtures, so they read like pack specs. The products, prices and the limit of 5 are the shop's own (2026-10-25).
 
 ## Markers
 
@@ -39,7 +39,7 @@ Unmarked code is meant to be clean: a finding on it is a false positive.
    their blocks, saying that each copy stands for the file of the same name in
    `scripts/__fixtures__/agents/ui-spec-reviewer/` (imports resolve from there) and that it must
    not open this README or the originals; the registry `basket-review.md` from this folder with
-   cases TC-BREV-01 to TC-BREV-12; the pack `juice-shop`. `npm run lint:qa` does not scan these
+   cases TC-BREV-01 to TC-BREV-12; the pack `corner-shop`. `npm run lint:qa` does not scan these
    files and `--list` finds no tests in them; both are expected.
 3. Compare the report with the tables below: each expected finding with the same case, check and
    line, each verdict, and every finding outside the table (a look-alike flagged, or a guess).

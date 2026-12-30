@@ -60,8 +60,7 @@ health guard, and the skill `.claude/skills/<pack>-ui/SKILL.md` from
    The `preflight-<pack>` project names a missing variable or an application that does not answer
    before any case runs.
 6. Optionally, give the pack performance budgets in an environment (`performance` in its entry)
-   and a `specs/perf/web-vitals.spec.ts` that visits its main pages through their page objects, as
-   Juice Shop's does; the web vitals and Lighthouse lanes then cover it
+   and a `specs/perf/web-vitals.spec.ts` that visits its main pages through their page objects; the web vitals and Lighthouse lanes then cover it
    ([ADR 0012](../adr/0012-performance-lanes.md)). On a host someone else runs, keep the routes
    and runs few.
 
@@ -262,4 +261,5 @@ pattern does: read the first look before you share it. On Git Bash, set `MSYS_NO
 
 From here the pack grows feature by feature: intake, design, automate, publish and run, each at its
 own review gate. [Working with Claude Code](working-with-claude-code.md) shows how, and the
-[Juice Shop pack](../../apps/juice-shop/README.md) is the worked example of every part.
+framework's repository has a
+[worked example of every part](https://github.com/marceloancieta/web-qa-agentic-framework/tree/main/apps).

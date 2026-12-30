@@ -18,7 +18,7 @@ with an account that is there before the session; never submit another form or c
 ## Inputs
 
 - The pack (`.claude/rules/app-packs.md`), its skill `.claude/skills/<pack>-ui/SKILL.md` and its
-  `docs/app-notes.md`.
+  `apps/<pack>/docs/app-notes.md`.
 - The app map `apps/<pack>/docs/app-map.json`, and `app-map.<role>.json` per signed-in role:
   routes, landmarks, the summarized accessibility tree, forms with their HTML constraints, the
   endpoints each page calls.
@@ -32,7 +32,7 @@ with an account that is there before the session; never submit another form or c
    map or answer live; a route the application does not have is reported and the work stops there.
    Never swap in a page that looks similar.
 2. **Check reachability** (`.claude/rules/reachability.md`). A local pack down means
-   starting it (`npm run app:up -- --pack juice-shop`, `npm run app:up -- --pack spree`); anything else that does not answer means stopping with what to check.
+   starting it (`npm run app:up -- --pack <pack>`); anything else that does not answer means stopping with what to check.
 3. **Refresh the map when it is stale or misses a route**:
    `npm run app:map -- --pack <pack> --write`, and with `--actor <role>` for the signed-in routes
    (`docs/app-map.<role>.json`), which walks with the state an actor fixture wrote during a spec
@@ -66,7 +66,7 @@ with an account that is there before the session; never submit another form or c
    that stated it; a rule that will not be tested goes to out of scope with the reason. Work through
    the quality-dimensions checklist: `applies`, or `n/a` with a reason a reviewer could dispute.
    Link the contract from the pack README, and add facts about the application that tests will rely
-   on to `docs/app-notes.md`.
+   on to `apps/<pack>/docs/app-notes.md`.
 8. **Check**: `npm run lint:suite` (the `contract-shape` rule reads the business rules table) and
    `npm run lint:docs`.
 9. **Review gate.** Show the contract, its gaps with their tracker searches, the unobserved states

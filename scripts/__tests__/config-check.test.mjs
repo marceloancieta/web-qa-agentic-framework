@@ -34,7 +34,7 @@ test('the envVar pattern of the schema and the one messages use are the same', (
 test('schema problems name the path and the unknown key', () => {
   const config = example();
   config.app.environments.local.projects = ['desktop-chrome'];
-  config.app.environments.local.packs['juice-shop'].baseurl = 'http://x.test';
+  config.app.environments.local.packs.demo = { baseurl: 'http://x.test' };
   const errors = configErrors(config).join('\n');
   assert.match(
     errors,

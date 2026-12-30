@@ -20,7 +20,7 @@ nothing to test management and file nothing.
 ## Inputs
 
 - The pack (`.claude/rules/app-packs.md`), its skill `.claude/skills/<pack>-ui/SKILL.md`, its
-  `docs/app-notes.md` and app map, and the contract and registry of the feature when they exist, so
+  `apps/<pack>/docs/app-notes.md` and app map, and the contract and registry of the feature when they exist, so
   the session looks past what is already written down.
 - What the user wants found, in their words. That becomes the mission.
 - [The session sheet template](../../../docs/templates/session-sheet.md): the charter keys, the

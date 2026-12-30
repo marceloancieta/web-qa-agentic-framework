@@ -26,10 +26,19 @@ export const packComposeFile = (pack) => `apps/${pack}/service/compose.yml`;
 /** Whether the pack brings an application this machine can start. */
 export const hasService = (root, pack) => existsSync(join(root, packComposeFile(pack)));
 
+/** The folders of `apps/`, sorted: none in a project that has no pack yet. */
+export function packNames(root) {
+  const apps = join(root, 'apps');
+  if (!existsSync(apps)) return [];
+  return readdirSync(apps, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
+}
+
 /** Every compose file of the project, the lanes' first. */
 export function composeFiles(root) {
-  const apps = join(root, 'apps');
-  const packs = existsSync(apps) ? readdirSync(apps).sort() : [];
+  const packs = packNames(root);
   const lanes = existsSync(join(root, LANES_FILE)) ? [LANES_FILE] : [];
   return [...lanes, ...packs.filter((pack) => hasService(root, pack)).map(packComposeFile)];
 }

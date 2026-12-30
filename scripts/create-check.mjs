@@ -4,7 +4,9 @@
  * changes (FUT-21). It builds and packs `create-web-qa` from this checkout, installs the tarball in
  * a folder outside the repository, makes a project with it as a person would (git, a first commit,
  * `npm ci --ignore-scripts`) and runs the project's own `npm run gates`. The project must come out
- * with the files it was committed with.
+ * with the files it was committed with. Then it adds a pack of the project's own with
+ * `npm run scaffold:app`, configures it as the guide says and runs the gates again (FUT-23): a
+ * project has to pass with no pack and with only its own.
  *
  *   node scripts/create-check.mjs [--keep]      (--keep leaves the folder and prints where it is)
  *
@@ -15,17 +17,19 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { buildPackage, packPackage } from './create-package.mjs';
+import { buildPackage, packPackage, withPackRows } from './create-package.mjs';
 import { REPO_ROOT } from './lib/cli.mjs';
 import { gitEnv } from './lib/git.mjs';
 import { describeExit, exitCodeOf } from './lib/spawn.mjs';
+import { configEntry } from './scaffold-app.mjs';
 
 export const TOOL = 'create-check';
+const OWN_PACK = 'our-shop';
 const GENERATOR = join('node_modules', 'create-web-qa', 'index.mjs');
 const AUTHOR = ['-c', 'user.name=Create check', '-c', 'user.email=create-check@example.invalid'];
 
@@ -34,7 +38,7 @@ const AUTHOR = ['-c', 'user.name=Create check', '-c', 'user.email=create-check@e
  * `{ code, lines }`. `run(command, args, cwd)` runs one command and returns its `spawnSync` result
  * (replaced in the tests).
  */
-export function checkProject({ dir, tarball, run }) {
+export function checkProject({ dir, tarball, run, configure = configurePack }) {
   const project = join(dir, 'project');
   const steps = [
     // From the tarball, not the folder it was packed from: npm leaves some files out of a package.
@@ -46,16 +50,17 @@ export function checkProject({ dir, tarball, run }) {
     ['npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], project],
     ['npm', ['run', 'gates'], project],
   ];
-  for (const [command, args, cwd] of steps) {
-    const result = run(command, args, cwd);
-    if (exitCodeOf(result) !== 0)
-      return {
-        code: 1,
-        lines: [
-          `${[command, ...args].join(' ')} failed in the new project (${describeExit(result)}).`,
-        ],
-      };
-  }
+  /** Run the steps in order; the line that says which one failed, or null. */
+  const failureOf = (list) => {
+    for (const [command, args, cwd] of list) {
+      const result = run(command, args, cwd);
+      if (exitCodeOf(result) !== 0)
+        return `${[command, ...args].join(' ')} failed in the new project (${describeExit(result)}).`;
+    }
+    return null;
+  };
+  const failed = failureOf(steps);
+  if (failed) return { code: 1, lines: [failed] };
   const status = run('git', ['status', '--porcelain'], project);
   const changed = (status.stdout ?? '').trim();
   if (exitCodeOf(status) !== 0 || changed)
@@ -63,7 +68,39 @@ export function checkProject({ dir, tarball, run }) {
       code: 1,
       lines: [`installing and running the gates changed the project: ${changed || 'git failed'}`],
     };
-  return { code: 0, lines: ['a new project passes its gates before anything in it changes.'] };
+  const scaffold = ['--name', OWN_PACK, '--base-url', 'http://localhost:4000', '--write'];
+  const added = failureOf([['npm', ['run', 'scaffold:app', '--', ...scaffold], project]]);
+  if (added) return { code: 1, lines: [added] };
+  configure(project);
+  const own = failureOf([
+    ['git', ['add', '-A'], project],
+    ['git', [...AUTHOR, 'commit', '-q', '-m', 'test: add our pack'], project],
+    ['npm', ['run', 'gates'], project],
+  ]);
+  if (own) return { code: 1, lines: [`with a pack of its own: ${own}`] };
+  return {
+    code: 0,
+    lines: ['a new project passes its gates with no pack, and with one of its own.'],
+  };
+}
+
+/** What a person adds after scaffold:app: the pack's entry in each environment, its README row. */
+export function configurePack(project) {
+  const file = join(project, 'qa-config.example.json');
+  const config = JSON.parse(readFileSync(file, 'utf8'));
+  const entry = configEntry({ name: OWN_PACK, baseUrl: 'http://localhost:4000' });
+  for (const environment of Object.values(config.app.environments))
+    Object.assign(environment.packs, entry);
+  writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
+  const readme = join(project, 'README.md');
+  const text = readFileSync(readme, 'utf8');
+  writeFileSync(readme, withPackRows(text, [{ name: OWN_PACK, title: 'Our Shop' }]));
+  const format = spawnSync(
+    process.execPath,
+    [join('node_modules', 'prettier', 'bin', 'prettier.cjs'), '--write', file, readme],
+    { cwd: project, encoding: 'utf8' },
+  );
+  if (exitCodeOf(format) !== 0) throw new Error(`prettier failed: ${format.stderr}`);
 }
 
 /** Run a command, its output shown except for `git status`, which the caller reads. */

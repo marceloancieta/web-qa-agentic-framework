@@ -1,55 +1,70 @@
 # Adopting the framework
 
 How a team starts its own test project from the framework, gets its CI green, and later takes a
-newer release. The framework is published as a GitHub template, and as the `create-web-qa` package
-for a start without GitHub:
+newer release.
+
+## 1. Make the project
 
 ```sh
 npm create web-qa@latest <dir>
 ```
 
 `latest` is the newest of the [releases](https://github.com/marceloancieta/web-qa-agentic-framework/releases);
-put a version there to start from an older one. The package's project holds the same product as a
-template copy and records its release in
-`.web-qa.json` at once; it starts without git, so `git init` and a first commit come before step 1.2.
-The framework builds the package with `npm run create:pack` (`scripts/create-package.mjs`).
+put a version there to start from an older one. The project is named after its folder, in
+`package.json` and in `project.name` of qa-config, which its containers take, so two projects on one
+machine never share them. Its README is a short one of its own, and `.web-qa.json` records the release
+it is based on. It holds no app pack. To look at the framework's examples first, add them, and take
+them out when you are done ([below](#remove-the-examples)):
 
-## 1. Make the copy
+```sh
+npm create web-qa@latest <dir> -- --with-examples
+```
 
-1. On the framework's GitHub page, choose **Use this template**, then **Create a new repository**.
-   The copy has the framework's files in a history of its own: one commit, no link to the
-   framework's history.
-2. Clone the copy, then on the machine:
+Then, in the folder:
 
-   ```sh
-   npm ci --ignore-scripts
-   npm run ci:browsers      # the three engines; onboarding has a lighter install for one
-   npm run hooks:install
-   ```
+```sh
+git init && git add -A && git commit -m "chore: start from web-qa"
+npm ci --ignore-scripts
+npm run ci:browsers      # the three engines; onboarding has a lighter install for one
+npm run hooks:install
+npm run gates
+```
 
-3. Record the release the copy was made from, so a later update knows where it starts. The first
-   update does it (`--from` in section 4); until then, the release is the tag the template page
-   showed, such as `v0.1.0`.
+### From the GitHub template
+
+**Use this template**, then **Create a new repository**, on the framework's GitHub page gives a copy
+of its whole repository in a history of its own. That includes what a project made by the command
+does not get, so after the install above:
+
+1. Remove the examples ([below](#remove-the-examples)).
+2. Replace the framework's own records with yours, or delete them: `CHANGELOG.md`, `CONTRIBUTING.md`,
+   `SECURITY.md`, `CODE_OF_CONDUCT.md`, `docs/backlog.md`, `docs/adr/` and the test of those files,
+   `scripts/__tests__/community-files.test.mjs`. Write your own `README.md` too.
+3. Put your project's name in `package.json` and in `project.name` of qa-config.
+
+The first update names the release the copy was made from (`--from` in section 4): the tag the
+template page showed, such as `v0.1.0`.
 
 ## 2. Choose the packs
 
-The copy starts with three example packs. Juice Shop is the worked example: the core's own tests
-read it, so it stays. Spree stays too, since the script that starts it and the tests of the CI read
-it; a team that does not want to run it takes its entry out of the environments of qa-config.
-SauceDemo can go:
-
-```sh
-npm run remove:app -- --name saucedemo           # prints what it would remove and change
-npm run remove:app -- --name saucedemo --write
-```
-
-It removes `apps/saucedemo/` and its skill, takes the pack out of every environment of
-`qa-config.example.json` (and `qa-config.json`), and drops the table rows that link into the
-removed folders. The files that still name the pack are listed: edit them by hand, then run
-`npm run gates`. A pack the core reads is refused with the list of files that read it.
-
 Add the team's own applications with `npm run scaffold:app`
 ([adding an app pack](adding-an-app-pack.md)).
+
+### Remove the examples
+
+```sh
+npm run examples:remove               # prints what it would remove and change
+npm run examples:remove -- --write
+```
+
+It removes every pack whose `app.json` says `"example": true`, with its application, its skill, its
+entries in qa-config, its variables in `.env.example`, its issues in the local tracker and its rows in
+the documents. Your packs, issues and configuration stay as they are. The files that still name an
+example are listed: edit them by hand. `.web-qa.json` keeps the names, so `npm run lint:removed`, in
+the gates, finds a mention that was missed, and an update does not bring them back. `LICENSE` and
+`NOTICE` stay.
+
+`npm run remove:app -- --name <pack>` does the same for one pack, an example or your own.
 
 ## 3. Get the CI green
 
@@ -80,26 +95,30 @@ working tree and the index with a three-way merge, so the project's own changes 
 stay, and records the release in `.web-qa.json`; commit that file with the update. It refuses a tree
 with uncommitted changes and a release that is not later than the recorded one.
 
-Both releases are read as the project received them: under the project's own name and version, and,
-in a project made by the package, with the links of its documents to the framework's records. None
-of that is a conflict.
+Both releases are read as the project received them: under the project's own name and version,
+without the examples it removed, and, in a project made by the command, with the links of its
+documents to the framework's records. None of that is a conflict, and none of it comes back.
 
 A project made by `npm create web-qa@0.4.0` needs the updater of the later release first, since the
 one it holds stops at the source of the package, which the project does not have:
 
 ```sh
 git fetch --no-tags https://github.com/marceloancieta/web-qa-agentic-framework refs/tags/v0.5.0
-git checkout FETCH_HEAD -- scripts/framework-update.mjs scripts/lib/product.mjs
+git checkout FETCH_HEAD -- scripts/framework-update.mjs scripts/remove-app.mjs \
+  scripts/lib/product.mjs scripts/lib/project-files.mjs scripts/lib/pack-removal.mjs
 git commit -m "chore: take the updater of web-qa v0.5.0"
 npm run framework:update -- --to v0.5.0 --write
 ```
+
+Such a project also holds what only the framework's repository uses. Delete it by hand once:
+`.github/workflows/publish.yml`, `scripts/create-*.mjs` and `scripts/__tests__/readme.test.mjs`.
 
 What it never touches:
 
 - the framework's development records: its backlog, changelog, decisions (`docs/adr/`), community
   files; the project keeps its own;
-- the source of the package that makes a project (`packages/create-web-qa/`), which only the
-  framework publishes;
+- the `README.md`, which is the project's;
+- what serves only the framework's repository, such as the source of the command that makes a project;
 - the app packs and their skills (`apps/<pack>/`, `.claude/skills/<pack>-ui/`), which are the
   project's.
 

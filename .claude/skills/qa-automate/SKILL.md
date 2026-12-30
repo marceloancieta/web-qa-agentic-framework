@@ -20,7 +20,7 @@ writes go to data they create, in an environment whose entry for the pack has `a
 - The registry `apps/<pack>/registry/<feature>.md`, `approved` rows only, and its contract.
 - `.claude/rules/generation.md` (layers, locators, the shape of a case, data) and
   `.claude/rules/tagging.md`.
-- `apps/juice-shop/` as the worked example, and the pack's existing pages, components, flows,
+- the framework's [worked example](https://github.com/marceloancieta/web-qa-agentic-framework/tree/main/apps), and the pack's existing pages, components, flows,
   builders and mocks.
 
 ## Steps

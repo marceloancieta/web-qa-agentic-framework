@@ -2,6 +2,7 @@
   "name": "juice-shop",
   "version": "20.3.0",
   "title": "OWASP Juice Shop",
+  "example": true,
   "description": "A deliberately insecure web shop, run locally from its official image. The fully worked pack: every phase, actors, mocks, accessibility and visual checks.",
   "login_path": "/#/login",
   "breakpoints": {

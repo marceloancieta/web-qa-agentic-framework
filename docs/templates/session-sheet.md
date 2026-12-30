@@ -47,7 +47,7 @@ the sheet as exploration notes, a disagreement to `qa-report-bug`, a question to
 ```markdown
 ---
 mission: Find where the cart badge and the cart page disagree
-pack: saucedemo
+pack: my-shop
 environment: local
 routes:
   - /inventory.html

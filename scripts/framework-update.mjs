@@ -10,8 +10,10 @@
  *
  * What the project was given is not the release byte for byte: its package.json and lockfile carry
  * its own name and version, and in a project of `npm create web-qa` the documents link to the
- * framework's records. Both releases are read as the project would have received them, so none of
- * that is taken for a change of the project's own (FUT-21).
+ * framework's records and leave out what serves only its repository. A project without the example
+ * packs has no trace of them (`removed` in .web-qa.json). Both releases are read as the project would
+ * have received them (scripts/lib/project-files.mjs), so none of that is taken for a change of the
+ * project's own, and an update brings none of it back (FUT-21, FUT-23).
  *
  *   node scripts/framework-update.mjs --to <tag> [--from <tag>] [--repository <url>] [--write]
  *
@@ -34,6 +36,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { REPO_ROOT } from './lib/cli.mjs';
 import { gitEnv } from './lib/git.mjs';
+import { examplePacks } from './lib/pack-removal.mjs';
 import {
   DEVELOPMENT_RECORDS,
   FRAMEWORK_REPOSITORY,
@@ -41,15 +44,18 @@ import {
   isProduct,
   isUnder,
   linkRecords,
+  ownManifest,
+  readRecord,
+  RECORD_FILE,
 } from './lib/product.mjs';
+import { MANIFESTS, projectFiles } from './lib/project-files.mjs';
 
-export const RECORD_FILE = '.web-qa.json';
 const TAG = /^v(\d+)\.(\d+)\.(\d+)$/;
 const REF_PREFIX = 'refs/web-qa/';
-/** The files that carry the name and version of the project. */
-const MANIFESTS = ['package.json', 'package-lock.json'];
 /** The last release whose documents had a link inside a link (FUT-22). */
 const LAST_NESTED = 'v0.4.0';
+/** The last release that gave a project the framework's author, description and own scripts. */
+const LAST_WHOLE = 'v0.4.0';
 
 /** `[major, minor, patch]` of a release tag, or null when it is not `v<x.y.z>`. */
 export function releaseOf(tag) {
@@ -66,12 +72,6 @@ export function isLater(a, b) {
 
 /** True when a path changed between releases belongs to the update. */
 export const isUpdated = (path) => isProduct(path) && !isAdopterOwned(path);
-
-/** The record of the release a project holds, or `{}` when it has none. */
-export function readRecord(root) {
-  const file = join(root, RECORD_FILE);
-  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
-}
 
 function git(root, args, input, env = {}) {
   const run = spawnSync('git', args, {
@@ -91,25 +91,25 @@ function must(root, args, input, env) {
   return run.stdout;
 }
 
-/** A release's package.json or lockfile (`text`) under the name and version of the project's own. */
-function withOwnName(text, own) {
-  const json = JSON.parse(text);
-  const pairs = [[json, own]];
-  if (json.packages?.[''] && own.packages?.['']) pairs.push([json.packages[''], own.packages['']]);
-  for (const [released, project] of pairs)
-    for (const key of ['name', 'version'])
-      if (key in released && key in project) released[key] = project[key];
-  return `${JSON.stringify(json, null, 2)}\n`;
-}
-
 /** A release's document as `npm create web-qa` of that release wrote it. */
-function withRecordLinks(text, path, tag) {
+const linkedAsIn = (tag) => (text, path) => {
   const linked = linkRecords(text, path, tag);
   if (isLater(tag, LAST_NESTED)) return linked;
   return linked.replace(/`([\w./-]+\.md)`/g, (whole, record) =>
     isUnder(record, DEVELOPMENT_RECORDS)
       ? `[${record}](${FRAMEWORK_REPOSITORY}/blob/${tag}/${record})`
       : whole,
+  );
+};
+
+/** The project's own name and version for its manifests, and what a release up to 0.4.0 left in. */
+function ownManifests(root, tag) {
+  const manifests = MANIFESTS.filter((file) => existsSync(join(root, file)));
+  return Object.fromEntries(
+    manifests.map((file) => {
+      const own = JSON.parse(readFileSync(join(root, file), 'utf8'));
+      return [file, (json) => (isLater(tag, LAST_WHOLE) ? ownManifest : renamed)(json, own)];
+    }),
   );
 }
 
@@ -119,27 +119,71 @@ function isGenerated(root, tag) {
   return git(root, ['grep', '-q', '-F', '-e', link, '--', '*.md']).ok;
 }
 
-/** The tree of a fetched release as the project received it, or would have: its object id. */
-function receivedTree(root, tag, generated) {
+/** A manifest under the project's name and version, with everything else as released. */
+function renamed(json, own) {
+  const { name, version } = ownManifest(json, own);
+  const mine = { ...(name ? { name } : {}), ...(version ? { version } : {}) };
+  const packages = json.packages?.['']
+    ? { packages: { ...json.packages, '': { ...json.packages[''], ...mine } } }
+    : {};
+  return { ...json, ...mine, ...packages };
+}
+
+/** The name the project gives itself in its example configuration, or undefined. */
+function configuredName(root) {
+  const file = join(root, 'qa-config.example.json');
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).project?.name : undefined;
+}
+
+/**
+ * The tree of a fetched release as the project received it, or would have: its object id, and the
+ * example packs it leaves out. A project that removed the examples takes no new one either.
+ */
+function receivedTree(root, tag, { generated, record }) {
   const dir = mkdtempSync(join(tmpdir(), 'web-qa-update-'));
   const index = { GIT_INDEX_FILE: join(dir, 'index') };
   try {
     must(root, ['read-tree', `${REF_PREFIX}${tag}`], undefined, index);
-    const entries = must(root, ['ls-files', '--stage', '-z'], undefined, index);
-    for (const entry of entries.split('\0').filter(Boolean)) {
-      const [info, path] = entry.split('\t');
-      const [mode, object] = info.split(' ');
-      const own = MANIFESTS.includes(path) && existsSync(join(root, path));
-      if (!own && !(generated && path.endsWith('.md') && isUpdated(path))) continue;
-      const text = must(root, ['cat-file', 'blob', object]);
-      const received = own
-        ? withOwnName(text, JSON.parse(readFileSync(join(root, path), 'utf8')))
-        : withRecordLinks(text, path, tag);
-      if (received === text) continue;
-      const written = must(root, ['hash-object', '-w', '--stdin'], received).trim();
+    const entries = new Map(
+      must(root, ['ls-files', '--stage', '-z'], undefined, index)
+        .split('\0')
+        .filter(Boolean)
+        .map((entry) => {
+          const [info, path] = entry.split('\t');
+          const [mode, object] = info.split(' ');
+          return [path, { mode, object }];
+        }),
+    );
+    const texts = new Map();
+    const read = (path) => {
+      if (!texts.has(path))
+        texts.set(path, must(root, ['cat-file', 'blob', entries.get(path).object]));
+      return texts.get(path);
+    };
+    // What the update never takes needs no reading, but the packs say which of them are examples.
+    const paths = [...entries.keys()].filter((path) => isUpdated(path) || isAdopterOwned(path));
+    const known = record.removed ?? [];
+    const names = new Set(known.map(({ name }) => name));
+    const added = known.length
+      ? examplePacks({ paths, read }).filter(({ name }) => !names.has(name))
+      : [];
+    const removed = [...known, ...added];
+    const { edited } = projectFiles(
+      { paths, read },
+      {
+        removed,
+        generated,
+        link: linkedAsIn(tag),
+        own: ownManifests(root, tag),
+        projectName: configuredName(root),
+      },
+    );
+    for (const [path, text] of edited) {
+      const written = must(root, ['hash-object', '-w', '--stdin'], text).trim();
+      const { mode } = entries.get(path);
       must(root, ['update-index', '--cacheinfo', `${mode},${written},${path}`], undefined, index);
     }
-    return must(root, ['write-tree'], undefined, index).trim();
+    return { tree: must(root, ['write-tree'], undefined, index).trim(), removed };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -210,7 +254,8 @@ export function frameworkUpdate(root, { to, from, repository, write = false }) {
 
   fetchReleases(root, source.repository, [source.from, to]);
   const generated = isGenerated(root, source.from);
-  const [fromTree, toTree] = [source.from, to].map((tag) => receivedTree(root, tag, generated));
+  const { tree: fromTree } = receivedTree(root, source.from, { generated, record });
+  const { tree: toTree, removed } = receivedTree(root, to, { generated, record });
   const changes = plannedChanges(root, fromTree, toTree);
   const lines = [
     `${source.from} -> ${to}: ${changes.length} product file(s) change`,
@@ -226,11 +271,14 @@ export function frameworkUpdate(root, { to, from, repository, write = false }) {
     toTree,
     changes.map((change) => change.path),
   );
-  writeFileSync(
-    join(root, RECORD_FILE),
-    `${JSON.stringify({ ...record, repository: source.repository, release: to }, null, 2)}\n`,
-  );
-  const next = changes.some((change) => change.path === 'package-lock.json')
+  const next = {
+    ...record,
+    repository: source.repository,
+    release: to,
+    ...(removed.length > 0 ? { removed } : {}),
+  };
+  writeFileSync(join(root, RECORD_FILE), `${JSON.stringify(next, null, 2)}\n`);
+  const then = changes.some((change) => change.path === 'package-lock.json')
     ? 'Then run npm ci --ignore-scripts, and npm run gates.'
     : 'Then run npm run gates.';
   if (conflicts.length)
@@ -240,10 +288,10 @@ export function frameworkUpdate(root, { to, from, repository, write = false }) {
         ...lines,
         `Applied with ${conflicts.length} conflict(s); resolve the markers and git add each file:`,
         ...conflicts.map((path) => `  ${path}`),
-        next,
+        then,
       ],
     };
-  return { code: 0, lines: [...lines, `Applied; the changes are staged. ${next}`] };
+  return { code: 0, lines: [...lines, `Applied; the changes are staged. ${then}`] };
 }
 
 function main() {

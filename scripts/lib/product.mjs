@@ -13,9 +13,15 @@
 //   adopter-owned        the example packs and their skills: shipped so the project starts with
 //                        a worked example, then the project's own to change or remove
 //                        (`npm run remove:app`), so a framework update never touches them.
+//   the repository       what serves only the framework's own repository: its README, and the
+//                        workflow and scripts that publish the package. A new project gets a README
+//                        of its own (packages/create-web-qa/project-readme.md). The parts of a
+//                        product file that serve only it stand between `framework-only` marks, and
+//                        a new project does not get them either.
 //   product              every other tracked file.
 
-import { posix } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, posix } from 'node:path';
 
 /** Where the framework's releases are published, as `v<x.y.z>` tags. */
 export const FRAMEWORK_REPOSITORY = 'https://github.com/marceloancieta/web-qa-agentic-framework';
@@ -31,6 +37,25 @@ export const DEVELOPMENT_RECORDS = [
   'scripts/__tests__/community-files.test.mjs',
 ];
 
+/** What serves only the framework's own repository: never shipped, never brought by an update. */
+export const REPOSITORY_FILES = [
+  '.github/workflows/publish.yml',
+  'README.md',
+  'scripts/create-check.mjs',
+  'scripts/create-package.mjs',
+  'scripts/__tests__/readme.test.mjs',
+  'scripts/create-readback.mjs',
+];
+
+/** The record of the release a project holds, and of the examples it removed. */
+export const RECORD_FILE = '.web-qa.json';
+
+/** That record, or `{}` when the project has none. */
+export function readRecord(root) {
+  const file = join(root, RECORD_FILE);
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+}
+
 /** The source of the package that makes a project, where the framework keeps it. */
 export const PACKAGE_DIR = 'packages/create-web-qa';
 
@@ -38,9 +63,43 @@ export const PACKAGE_DIR = 'packages/create-web-qa';
 export const isUnder = (path, prefixes) =>
   prefixes.some((prefix) => (prefix.endsWith('/') ? path.startsWith(prefix) : path === prefix));
 
-/** True when `path` is product: neither a development record nor the package's source. */
+/** True when `path` is product: no record, not the package's source, not the repository's own. */
 export const isProduct = (path) =>
-  !isUnder(path, DEVELOPMENT_RECORDS) && !isUnder(path, [`${PACKAGE_DIR}/`]);
+  !isUnder(path, [...DEVELOPMENT_RECORDS, ...REPOSITORY_FILES, `${PACKAGE_DIR}/`]);
+
+const FRAMEWORK_ONLY =
+  /^[ \t]*(?:#|<!--) framework-only:begin\b[^\n]*\n[\s\S]*?^[ \t]*(?:#|<!--) framework-only:end\b[^\n]*(?:\n|$)(\n?)/gm;
+
+/**
+ * A text without the parts between `framework-only:begin` and `framework-only:end`. One that stood
+ * between blank lines leaves one of them, as Prettier would.
+ */
+export const withoutFrameworkParts = (text) =>
+  text.replace(FRAMEWORK_ONLY, (_, blank, at) => (text.slice(at - 2, at) === '\n\n' ? '' : blank));
+
+/**
+ * The framework's package.json, or its lockfile, as a project of the name and version `own` holds
+ * it: without who wrote the framework, what it says of itself and the scripts of its own repository.
+ */
+export function ownManifest(json, own) {
+  const manifest = { ...json };
+  delete manifest.author;
+  delete manifest.description;
+  const mine = Object.fromEntries(
+    ['name', 'version'].filter((key) => key in json && key in own).map((key) => [key, own[key]]),
+  );
+  const root = json.packages?.[''];
+  const scripts = Object.entries(json.scripts ?? {}).filter(
+    ([name, command]) =>
+      !name.startsWith('create:') && !REPOSITORY_FILES.some((file) => command.includes(file)),
+  );
+  return {
+    ...manifest,
+    ...mine,
+    ...(json.scripts ? { scripts: Object.fromEntries(scripts) } : {}),
+    ...(root ? { packages: { ...json.packages, '': { ...root, ...mine } } } : {}),
+  };
+}
 
 /** A pack's files and its skill: `apps/<pack>/` and `.claude/skills/<pack>-ui/`. */
 export function packPaths(pack) {

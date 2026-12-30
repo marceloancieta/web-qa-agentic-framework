@@ -15,7 +15,9 @@ function check(answers = {}) {
     calls.push({ line, cwd });
     return Object.entries(answers).find(([start]) => line.startsWith(start))?.[1] ?? ok;
   };
-  return { calls, ...checkProject({ dir: 'work', tarball: 'create-web-qa-1.2.3.tgz', run }) };
+  const configure = (project) => calls.push({ line: 'configure', cwd: project });
+  const options = { dir: 'work', tarball: 'create-web-qa-1.2.3.tgz', run, configure };
+  return { calls, ...checkProject(options) };
 }
 
 test('the project comes from the packed file, is committed, installed without scripts and gated', () => {
@@ -47,4 +49,17 @@ test('a project the install or the gates changed fails the check', () => {
   const { code, lines } = check({ 'git status': { ...ok, stdout: ' M package-lock.json\n' } });
   assert.equal(code, 1);
   assert.match(lines[0], /changed the project: M package-lock\.json$/);
+});
+
+test('a pack of its own is added after the first gates, and gated in turn', () => {
+  const { code, calls } = check();
+  assert.equal(code, 0);
+  const lines = calls.map(({ line }) => line);
+  const scaffold = lines.findIndex((line) => line.startsWith('npm run scaffold:app'));
+  assert.ok(lines.indexOf('npm run gates') < scaffold);
+  assert.ok(scaffold < lines.indexOf('configure'));
+  assert.ok(lines.indexOf('configure') < lines.lastIndexOf('npm run gates'));
+  const failed = check({ 'npm run scaffold:app': { ...ok, status: 1 } });
+  assert.equal(failed.code, 1);
+  assert.ok(failed.calls.at(-1).line.startsWith('npm run scaffold:app'));
 });

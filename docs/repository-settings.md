@@ -36,7 +36,7 @@ The copies take later releases from the `v<x.y.z>` tags, so every release is tag
 
   | Check | Workflow | Proves |
   |---|---|---|
-  | `required` | [`ci.yml`](../.github/workflows/ci.yml) | every job of the change succeeded: the gates, each shard of the suite, each lane, the check of a new project and the report |
+  | `required` | [`ci.yml`](../.github/workflows/ci.yml) | every job of the change succeeded: the gates, each shard of the suite, each lane and the report |
   | `title` | [`pr-title.yml`](../.github/workflows/pr-title.yml) | the title follows `type(scope): <BACKLOG-ID> summary` (ADR 0006) |
   | `CodeQL` | [`codeql.yml`](../.github/workflows/codeql.yml) | the change adds no code scanning alert of the severities that fail the check |
 
@@ -77,7 +77,7 @@ until the repository has the secret `QA_SUMMARY_API_KEY`.
 
 - **Workflow permissions**: **Read repository contents and packages permissions**. Each workflow
   asks for more only where it needs it (CodeQL's `security-events: write`, the advisory review's
-  `pull-requests: write` to post its comment, the publish job's OIDC token).
+  `pull-requests: write` to post its comment).
 - **Allow GitHub Actions to create and approve pull requests**: off.
 
 **Settings → Secrets and variables → Actions → New repository secret**
@@ -91,6 +91,8 @@ until the repository has the secret `QA_SUMMARY_API_KEY`.
   billed to its organization.
 - `JIRA_USER` and `JIRA_TOKEN`, only with a `jira` tracker, above. Nothing else in the workflows
   needs a secret.
+
+<!-- framework-only:begin -->
 
 ## Publishing
 
@@ -133,6 +135,8 @@ once:
 
 A repository created from the framework keeps the workflow, but the job runs only in the repository
 the package names, so a copy's tags skip it and GitHub never creates the environment there.
+
+<!-- framework-only:end -->
 
 ## After applying them
 
