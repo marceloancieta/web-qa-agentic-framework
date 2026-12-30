@@ -89,7 +89,8 @@ async function fromTheEditor(out: string, values: Values, grep: string) {
     const answers = new Map<number, (answer: { result?: { status?: string } }) => void>();
     socket.addEventListener('message', ({ data }) => {
       const message = JSON.parse(String(data)) as { id?: number; result?: { status?: string } };
-      if (message.id !== undefined) answers.get(message.id)?.(message);
+      const answer = message.id === undefined ? undefined : answers.get(message.id);
+      if (typeof answer === 'function') answer(message);
     });
     let id = 0;
     const call = (method: string, params: object) =>

@@ -86,7 +86,9 @@ const CODE = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.css', '.ma
 /** The pages of the HTML report and of the trace viewer it carries. */
 const REPORT_PAGES = new Set(['index.html', 'uiMode.html', 'snapshot.html']);
 /** Where the evidence keeps what the page sent and what a case attached. */
-const PAGE_DATA = /(?:^|[\\/])(?:resources|attachments|data)[\\/]|-attachment(?:\.\w+)?$/;
+const PAGE_FOLDER = /(?:^|[\\/])(?:resources|attachments|data)[\\/]/;
+const ATTACHMENT_NAME = /-attachment(?:\.\w+)?$/;
+const isPageData = (path: string) => PAGE_FOLDER.test(path) || ATTACHMENT_NAME.test(path);
 const EMBEDDED_ZIP = /data:application\/zip;base64,([A-Za-z0-9+/=]+)/g;
 const BASE64 = /^[A-Za-z0-9+/]{8,}={0,2}$/;
 const BASE64_KEYS = new Set(['body', 'base64']);
@@ -392,7 +394,7 @@ function scrubber(hidden: Hidden) {
     const reportPage = !archived && REPORT_PAGES.has(basename(name));
     const reading: Reading = {
       patterns: !CODE.has(extension) && !reportPage,
-      own: !PAGE_DATA.test(name),
+      own: !isPageData(name),
       html: extension === '.html' && !reportPage,
     };
     let scrubbed = LINES.has(extension) ? lines(text, reading) : content(text, reading);
