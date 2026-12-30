@@ -38,10 +38,12 @@ export function runNested(
   suite: string,
   { env, args = [] }: { env: Record<string, string>; args?: string[] },
 ): Promise<NestedRun> {
-  // The outer runner's own variables would make the inner one a worker of it.
+  // The outer runner's own variables would make the inner one a worker of it. Where the browsers are
+  // is kept: the official Playwright image has them outside the default folder.
   const inherited = Object.fromEntries(
     Object.entries(process.env).filter(
-      ([name]) => !/^(TEST_|PW_|PLAYWRIGHT_|FORCE_COLOR)/.test(name),
+      ([name]) =>
+        !/^(TEST_|PW_|PLAYWRIGHT_|FORCE_COLOR)/.test(name) || name === 'PLAYWRIGHT_BROWSERS_PATH',
     ),
   );
   const child = spawn(
