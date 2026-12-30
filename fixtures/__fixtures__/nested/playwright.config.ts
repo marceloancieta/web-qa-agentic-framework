@@ -34,6 +34,8 @@ export default defineConfig<object, NestedOptions>({
   timeout: 15_000,
   workers: 1,
   reporter: 'json',
+  // In a pull request the report would hold its diff, and so the source of the tests that read it.
+  captureGitInfo: { commit: false, diff: false },
   outputDir: process.env.NESTED_OUTPUT,
   use: { trace: 'off', screenshot: 'off' },
 });

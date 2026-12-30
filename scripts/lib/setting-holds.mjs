@@ -19,12 +19,14 @@
 
 import { createHash, randomUUID } from 'node:crypto';
 import {
+  closeSync,
+  fstatSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
   renameSync,
   rmSync,
-  statSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
@@ -68,12 +70,17 @@ function processRuns(pid) {
 function readLock(file, now) {
   let age;
   let holder = null;
+  let opened;
   try {
-    age = now - statSync(file).mtimeMs;
-    holder = JSON.parse(readFileSync(file, 'utf8'));
+    // Opened once, so the time and the holder are of the same lock when another one replaces it.
+    opened = openSync(file, 'r');
+    age = now - fstatSync(opened).mtimeMs;
+    holder = JSON.parse(readFileSync(opened, 'utf8'));
   } catch (error) {
     if (error.code === 'ENOENT') return null;
     // Being written this moment, or cut off while it was: its time tells which.
+  } finally {
+    if (opened !== undefined) closeSync(opened);
   }
   const gone = holder !== null && holder.host === digest(hostname()) && !processRuns(holder.pid);
   return { holder, stale: gone || age > STALE_MS };
