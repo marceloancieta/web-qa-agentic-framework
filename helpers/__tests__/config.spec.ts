@@ -1,15 +1,17 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import {
   actorConfig,
   configuredPacks,
+  DEFAULT_A11Y_TAGS,
   loadRuntime,
   loadSettings,
   missingEnvVars,
   packVariable,
   projectPack,
+  REPO_ROOT,
   requiredEnvVars,
 } from '../config';
 
@@ -57,7 +59,16 @@ test('the default environment, its default devices and accessibility tags', () =
   expect(settings.source).toBe('qa-config.json');
   expect(settings.environment).toBe('local');
   expect(settings.devices).toEqual(['desktop-chromium', 'mobile-chrome']);
-  expect(settings.accessibilityTags).toEqual(['wcag2a', 'wcag2aa', 'wcag21aa']);
+  expect(settings.accessibilityTags).toEqual(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
+});
+
+test('the default accessibility tags are the ones the schema and the example name', () => {
+  const read = (file: string) => JSON.parse(readFileSync(join(REPO_ROOT, file), 'utf8'));
+  const schema = read('schemas/qa-config.schema.json');
+  expect(schema.properties.app.properties.accessibility.properties.tags.default).toEqual(
+    DEFAULT_A11Y_TAGS,
+  );
+  expect(read('qa-config.example.json').app.accessibility.tags).toEqual(DEFAULT_A11Y_TAGS);
 });
 
 test('QA_ENV picks another environment with its own devices', () => {

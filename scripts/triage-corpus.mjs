@@ -16,8 +16,9 @@
  *   node scripts/triage-corpus.mjs --write    run the suite again and rewrite report.json, after a
  *                                             change to the suite or a Playwright upgrade
  *
- * The run reaches no application: pages come from setContent and a closed local port stands for an
- * application that does not answer. The report keeps only what the triage reads, with paths relative
+ * The run reaches no application: pages come from setContent or a route of the suite, and a closed
+ * local port stands for an application that does not answer. The failures of the core's own checks
+ * are thrown by the real fixtures of fixtures/index.ts. The report keeps only what the triage reads, with paths relative
  * to the suite. Exit codes: 0 every case as expected; 1 a case classified otherwise, or a run that
  * wrote no report; 2 usage error.
  */
@@ -100,10 +101,11 @@ export async function measureSummary(report, expected, provider, { root = SUITE 
 /**
  * A Playwright JSON report cut to what the triage reads: titles, tags, projects, statuses,
  * annotations, errors and attachment names, with no timing. Paths are relative to `root`, the
- * suite, or to `out`, the run's own folder, so no path of the machine that ran it remains.
+ * suite, to `out`, the run's own folder, or to the repository for the core's fixtures, so no path of
+ * the machine that ran it remains.
  */
 export function normalizeReport(report, root, out = root) {
-  const roots = [out, root].map((dir) => slash(dir).replace(/\/$/, ''));
+  const roots = [out, root, REPO_ROOT].map((dir) => slash(dir).replace(/\/$/, ''));
   const local = (path) => {
     if (!path) return path;
     const forward = slash(path);
@@ -184,11 +186,9 @@ function runCorpus() {
   const config = join(SUITE, 'playwright.config.ts');
   const env = { ...process.env, TRIAGE_CORPUS_OUT: out };
   try {
-    // The visual case compares with a baseline the suite writes first, in another colour.
-    playwright(
-      ['test', '-c', config, '--project=demo-chromium', '-g', 'TC-CORPUS-11', '--update-snapshots'],
-      { ...env, TRIAGE_CORPUS_BASELINE: '1' },
-    );
+    // The visual cases compare with baselines the suite writes first, in another colour.
+    const visual = ['--project=demo-chromium', '-g', 'TC-CORPUS-(11|26)', '--update-snapshots'];
+    playwright(['test', '-c', config, ...visual], { ...env, TRIAGE_CORPUS_BASELINE: '1' });
     playwright(['test', '-c', config], env);
     const file = join(out, 'report.json');
     if (!existsSync(file)) throw new Error(`no report at ${file}`);

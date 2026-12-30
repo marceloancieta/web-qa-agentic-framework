@@ -185,3 +185,12 @@ test('switching the guard off needs a reason', () => {
   expect(() => checkOptions({ off: 'the widget logs errors upstream' })).not.toThrow();
   expect(healthReport([])).toBeNull();
 });
+
+test('an allowed error needs a reason and a match that says something', () => {
+  const allow = (match: string | RegExp, reason: string) => () =>
+    checkOptions({ allowErrors: [{ match, reason }] });
+  expect(allow('widget timeout', 'the captcha throws in its own frame')).not.toThrow();
+  expect(allow('widget timeout', '  ')).toThrow(/needs a reason for widget timeout/);
+  for (const anything of ['', /.*/, /(?:)/])
+    expect(allow(anything, 'the captcha throws'), String(anything)).toThrow(/excuses every error/);
+});

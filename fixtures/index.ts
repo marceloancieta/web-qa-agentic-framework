@@ -70,6 +70,8 @@ import { blockThirdParties } from '../helpers/network';
 import {
   checkOptions,
   HEALTH_ANNOTATION,
+  HEALTH_NOTES_ANNOTATION,
+  healthNotes,
   healthReport,
   healthVerdict,
   watchPageHealth,
@@ -264,7 +266,8 @@ function projectContextOptions(testInfo: TestInfo): Partial<PlaywrightTestOption
 /**
  * Fail the test with the guard's findings, unless the test switched the guard off. A test that
  * already failed keeps its own error, and a case armed with `knownGap` keeps its own verdict and
- * carries the report as an annotation (`healthVerdict`); the findings are attached either way.
+ * carries the report as an annotation (`healthVerdict`); the findings are attached either way. What
+ * the guard only notes, such as a report-only policy, is an annotation of its own on any test.
  */
 async function verifyHealth(
   guard: PageHealthGuard,
@@ -273,6 +276,8 @@ async function verifyHealth(
   writeGuard: WriteGuard,
 ) {
   if (options.off) return;
+  const notes = healthNotes(guard.notes());
+  if (notes) testInfo.annotations.push({ type: HEALTH_NOTES_ANNOTATION, description: notes });
   // A stopped write is a failed request, and often an error the page logs: the write guard reports
   // the cause, without the address's query.
   if (writeGuard.stoppedAny) return;

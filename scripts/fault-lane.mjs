@@ -12,7 +12,7 @@
  * a spec asks for the actor it replaces. Each run is one Playwright run without retries of the
  * declared cases, on the pack's device projects or the ones named. It passes only when, on every
  * project,
- * - every case under `fails` failed by an assertion of its own (`defect-candidate` in
+ * - every case under `fails` failed by an assertion of its own (the rule `assertion-failed` of
  *   scripts/triage.mjs), and
  * - every case under `passes` passed.
  * A case under `fails` that passes has stopped detecting its fault. Anything else (a preflight or a
@@ -50,8 +50,11 @@ export const USAGE =
   'usage: npm run lanes:faults -- [--pack <pack>]... [--run <name>]... ' +
   '[--project <device project>]... [--workers <n>] [--headed]';
 
-/** The only triage category that counts as detection: an assertion of the case failed. */
-const DETECTION = 'defect-candidate';
+/**
+ * The only triage rule that counts as detection: an assertion of the case failed. The findings of
+ * the core's own checks are defect candidates too, but no assertion of the case noticed them.
+ */
+const DETECTION = 'assertion-failed';
 
 /** Variables of an ordinary run that would hand this one's results to someone else. */
 const OTHER_REPORTS = ['QA_BLOB_REPORT', 'QA_JUNIT_REPORT', 'QA_RETRIES'];
@@ -197,7 +200,7 @@ export function judgeRun(run, selected, report, { root = REPO_ROOT } = {}) {
     const at = `${pair.id} (${pair.project})`;
     // A timeout with an assertion still waiting is not the assertion's verdict.
     const byAssertion =
-      failure?.category === DETECTION &&
+      failure?.rule === DETECTION &&
       ran.every((e) => e.outcome === 'unexpected' && e.last === 'failed');
     if (mustFail && byAssertion) detected.push({ ...pair, error: placeOf(failure.error) });
     else {

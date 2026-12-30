@@ -84,7 +84,7 @@ test('the mutation check bands the score like the pass rate, and skips without a
   ]);
   assert.deepEqual(evaluate({ suites: [] }, {}, '.', { mutation: [strykerReport(['Survived'])] }), {
     checks: [],
-    overall: 'PASS',
+    overall: 'SKIPPED',
     notes: [],
   });
 });

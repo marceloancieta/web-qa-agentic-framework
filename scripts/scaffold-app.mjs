@@ -15,7 +15,8 @@
  * security headers sweep, which checks the root until there is a map.
  * Accounts, pages and cases come later, through the phases. The pack's skill,
  * .claude/skills/<pack>-ui/SKILL.md, is the example of docs/templates/pack-skill.md with the pack's
- * name and title filled in.
+ * name and title filled in. When the qa-config in effect has no quality gate thresholds, the ones to
+ * start from are printed with the entry.
  *
  * Exit codes: 0 planned or written; 1 refused (the pack exists); 2 usage error.
  */
@@ -25,6 +26,7 @@ import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { REPO_ROOT } from './lib/cli.mjs';
+import { gateChecks, readConfig, STARTER_GATE } from './lib/qa-config.mjs';
 
 const NAME = /^[a-z][a-z0-9-]*$/;
 const VERSION = /^[a-z0-9][a-z0-9.-]*$/;
@@ -285,6 +287,29 @@ export function configEntry(plan) {
   };
 }
 
+/**
+ * What to add to qa-config for the pack, as text: its entry, and the thresholds the quality gate
+ * starts from when the configuration in effect under `root` has none.
+ */
+export function configAdvice(plan, root = REPO_ROOT) {
+  const block = (value) => JSON.stringify(value, null, 2);
+  const lines = [
+    `Add to app.environments.<env>.packs in qa-config.json:\n${block(configEntry(plan))}`,
+  ];
+  let current = null;
+  try {
+    current = readConfig(root);
+  } catch {
+    // A missing or malformed file is for config:check to report, not a file without thresholds.
+  }
+  if (current && gateChecks(current.config).length === 0)
+    lines.push(
+      `${current.source} has no quality gate thresholds, and npm run quality:gate judges nothing ` +
+        `without them. Add at its top level:\n${block({ quality_gate: STARTER_GATE })}`,
+    );
+  return lines.join('\n\n');
+}
+
 /** Every file of the skeleton: path relative to the repository root, and its content. */
 export function scaffoldFiles(plan) {
   const dir = `apps/${plan.name}`;
@@ -338,17 +363,16 @@ function main() {
     console.error(`scaffold-app: ${error.message}`);
     process.exit(2);
   }
-  const entry = JSON.stringify(configEntry(plan), null, 2);
   if (!values.write) {
     console.log(`scaffold-app: plan for apps/${plan.name}/ (nothing written; add --write):`);
     for (const [path] of scaffoldFiles(plan)) console.log(`  ${path}`);
-    console.log(`\nAdd to app.environments.<env>.packs in qa-config.json:\n${entry}`);
+    console.log(`\n${configAdvice(plan)}`);
     return;
   }
   try {
     const written = writeScaffold(plan);
     console.log(`scaffold-app: wrote ${written.length} files under apps/${plan.name}/.`);
-    console.log(`\nAdd to app.environments.<env>.packs in qa-config.json:\n${entry}`);
+    console.log(`\n${configAdvice(plan)}`);
   } catch (error) {
     console.error(`scaffold-app: ${error.message}`);
     process.exit(1);

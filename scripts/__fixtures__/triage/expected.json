@@ -19,5 +19,14 @@
   "TC-CORPUS-18": "undetermined/no-rule",
   "TC-CORPUS-19": "not-listed",
   "TC-CORPUS-20": "not-listed",
-  "TC-CORPUS-21": "environment/connection"
+  "TC-CORPUS-21": "environment/connection",
+  "TC-CORPUS-22": "accessibility/new-violations",
+  "TC-CORPUS-23": "defect-candidate/page-health",
+  "TC-CORPUS-24": "defect-candidate/page-health",
+  "TC-CORPUS-25": "defect-candidate/security-headers",
+  "TC-CORPUS-26": "visual/screenshot-differs",
+  "TC-CORPUS-27": "defect-candidate/web-vitals",
+  "TC-CORPUS-28": "test-error/fixture-or-hook",
+  "TC-CORPUS-29": "test-error/fixture-or-hook",
+  "TC-CORPUS-30": "test-error/fixture-or-hook"
 }

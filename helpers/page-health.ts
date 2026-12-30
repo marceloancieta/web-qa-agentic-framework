@@ -2,8 +2,12 @@
 // a page for the whole test and reports, at the end:
 //   console-error    a console message of type error, with the fields of any error object it logged
 //   uncaught-error   an exception no page script caught
-//   failed-request   a same-origin request that failed at the network level, or answered 5xx
+//   failed-request   a same-origin request that failed at the network level or answered 5xx, and a
+//                    static file of the application that answered 4xx (`isStaticFile` says which
+//                    requests are files; a refused API call is not one, since a case may expect it)
 //   broken-image     an <img> that finished loading without an image
+// A violation of a report-only Content Security Policy blocks nothing, so it is noted in the report
+// and fails no test (`reportOnlyPolicy`); one of an enforced policy is a console-error.
 // The core fixtures attach a guard to every page they open; a test opts out with a reason.
 
 import type { Page } from '@playwright/test';
@@ -21,12 +25,36 @@ export interface PageHealthOptions {
   off?: string;
   /** Console errors that are expected (text or pattern), such as a known third-party warning. */
   allowConsole?: readonly (string | RegExp)[];
-  /** Same-origin URLs whose failure is expected, such as a probe of a missing route. */
+  /**
+   * Same-origin URLs whose failure is expected, such as a probe of a missing route. A static file
+   * excused here is excused in the console lines the browser adds about it too.
+   */
   allowRequests?: readonly (string | RegExp)[];
+  /**
+   * Uncaught errors that are expected, each with the reason: a third party's widget that throws in
+   * its own frame. What it excused is noted in the report with that reason.
+   */
+  allowErrors?: readonly AllowedError[];
 }
 
+/**
+ * An uncaught error a case expects. The message is all that is matched: it does not say which script
+ * threw, so an error of the application with the same message is excused too, and `match` should hold
+ * words only the third party writes. WebKit puts the error's name before the message of a promise
+ * rejected with nobody to catch it (`Error: <message>`), so a pattern is not anchored at its start.
+ */
+export interface AllowedError {
+  /** Text the message holds, or a pattern it matches. */
+  match: string | RegExp;
+  /** Why the error is not the application's; an empty reason is refused. */
+  reason: string;
+}
+
+const matchesOne = (text: string, entry: string | RegExp) =>
+  typeof entry === 'string' ? text.includes(entry) : text.search(entry) !== -1;
+
 const matches = (text: string, allowed: readonly (string | RegExp)[] = []) =>
-  allowed.some((entry) => (typeof entry === 'string' ? text.includes(entry) : entry.test(text)));
+  allowed.some((entry) => matchesOne(text, entry));
 
 function sameOrigin(url: string, pageUrl: string): boolean {
   try {
@@ -36,9 +64,100 @@ function sameOrigin(url: string, pageUrl: string): boolean {
   }
 }
 
+/** Requests the page's markup, styles or module graph makes for a file, by the browser's type. */
+const FILE_TYPES = new Set([
+  'stylesheet',
+  'script',
+  'font',
+  'image',
+  'media',
+  'texttrack',
+  'manifest',
+]);
+/** File names a page is built from. Exports (csv, pdf, xml, txt) are left out: APIs produce them. */
+const FILE_NAME =
+  /\.(?:css|m?js|json|webmanifest|wasm|html|woff2?|ttf|otf|eot|svg|png|jpe?g|gif|webp|avif|ico|mp4|webm|mp3|ogg|wav|vtt)$/i;
+
+/**
+ * Whether a request asks for a static file of the application rather than calling its API. The
+ * browser's request type says so for a stylesheet, a script, a font, an image or media. A script's
+ * own `fetch` or XHR has the same type for a file and for an API call, so there the URL decides: a
+ * GET whose path ends in the name of a file a page is built from (`/i18n/en.json`) is a file, and
+ * any other (`/api/products/9`, a POST to `/orders.json`) is a call. A document is never one: a case
+ * may open a route that does not exist.
+ *
+ * The URL cannot tell everything. An API whose routes end in `.json` is read as files, so a refusal
+ * a case expects there needs `allowRequests`; a file served without an extension is read as a call,
+ * so its 404 is not reported; and a missing file the server answers with 200 and its home page looks
+ * like any other answer.
+ */
+export function isStaticFile(request: { type: string; method: string; url: string }): boolean {
+  if (FILE_TYPES.has(request.type)) return true;
+  if (request.type === 'document' || request.method !== 'GET') return false;
+  try {
+    return FILE_NAME.test(new URL(request.url).pathname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The file a browser's own console line says it refused or could not load, or null. The line follows
+ * from the answer the request checks judge: a missing stylesheet answered as HTML is refused for its
+ * MIME type, a missing font is a failed download. Chromium names no file in "Failed to load
+ * resource", which is left out altogether.
+ */
+export function refusedFile(text: string): string | null {
+  const patterns = [
+    // Chromium
+    /^Refused to (?:apply style|execute script) from '([^']+)' because its MIME type/,
+    // Firefox
+    /^\[JavaScript Error: "(?:The resource|Loading module|Loading Worker) from “([^”]+)” was blocked .*MIME type/,
+    /^\[JavaScript Error: "downloadable font: download failed .* source: (\S+)"/,
+    // WebKit
+    /^Refused to execute (\S+) as script because .*MIME type/,
+  ];
+  for (const pattern of patterns) {
+    const url = pattern.exec(text)?.[1];
+    if (url) return url;
+  }
+  return null;
+}
+
+/**
+ * Whether a console line is the browser's word on a report-only Content Security Policy, which
+ * blocks nothing. Chromium logs an error for a frame or a form and a plain message for the rest;
+ * Firefox and WebKit log an error for every directive. Chromium and WebKit also complain about the
+ * policy itself (a directive it ignores, no `report-to`). The start of the line is matched, so an
+ * application that logs an error of its own quoting one stays a problem, and the line of an
+ * enforced policy has none of these forms. `Unrecognized Content-Security-Policy directive` does not say
+ * which kind of policy it is about, so it stays a problem too.
+ */
+export function reportOnlyPolicy(text: string): boolean {
+  return [
+    // Chromium
+    /^(?:Framing|Sending form data to) '[^'\n]*' violates the following report-only Content Security Policy directive: /,
+    // Firefox
+    /^\[JavaScript Error: "Content-Security-Policy: \(Report-Only policy\) /,
+    // WebKit
+    /^\[Report Only\] /,
+    /^The Content Security Policy '.*' was delivered in report-only mode, /s,
+    // Chromium and WebKit
+    /^The Content Security Policy directive '[^']*' is ignored when delivered in a report-only policy\./,
+  ].some((pattern) => pattern.test(text));
+}
+
+/** Something the guard saw that fails no test, kept in the report for whoever reads it. */
+export interface HealthNote {
+  kind: 'report-only-policy' | 'allowed-error';
+  detail: string;
+}
+
 export interface PageHealthGuard {
   /** Every problem seen so far, plus broken images on the page as it is now. */
   problems(): Promise<HealthProblem[]>;
+  /** What was seen and fails nothing, each once. */
+  notes(): HealthNote[];
 }
 
 /**
@@ -130,13 +249,21 @@ export function describeErrorObjects(): void {
 /** Start watching a page. Call before navigating, so early problems are not missed. */
 export function watchPageHealth(page: Page, options: PageHealthOptions = {}): PageHealthGuard {
   const seen: HealthProblem[] = [];
+  // A policy is broken by every load of the page, so a note is kept once.
+  const noted = new Map<string, HealthNote>();
+  const note = (entry: HealthNote) => noted.set(`${entry.kind} ${entry.detail}`, entry);
   // A request the page cancels is not a problem, and neither is the error a framework logs for it
   // (Angular in Firefox: an HttpErrorResponse with status 0 when a reload cuts its request). The
   // two events come in either order, so the console error is excused when problems are read.
   const cancelled = new Set<string>();
   const blamed = new Map<HealthProblem, string[]>();
+  // The static files that answered 4xx, by URL: each is reported once, however often the page asks
+  // for it, and the console line the browser adds about it is not a second problem.
+  const missing = new Map<string, HealthProblem>();
+  const aboutFile = new Map<HealthProblem, string>();
   const excused = (problem: HealthProblem) =>
-    blamed.get(problem)?.every((url) => cancelled.has(url)) ?? false;
+    (blamed.get(problem)?.every((url) => cancelled.has(url)) ?? false) ||
+    missing.has(aboutFile.get(problem) ?? '');
   // Ordered before the caller's first navigation on the same connection; a page already closed has
   // nothing left to watch.
   void page.addInitScript(describeErrorObjects).catch(() => undefined);
@@ -145,14 +272,31 @@ export function watchPageHealth(page: Page, options: PageHealthOptions = {}): Pa
     // already judge (and would flag third-party hosts a mock blocked on purpose).
     if (message.text().startsWith('Failed to load resource')) return;
     if (message.type() === 'error' && !matches(message.text(), options.allowConsole)) {
+      if (reportOnlyPolicy(message.text())) {
+        note({ kind: 'report-only-policy', detail: message.text().trim() });
+        return;
+      }
       const problem: HealthProblem = { kind: 'console-error', detail: message.text() };
       const urls = unansweredRequestUrls(message.text(), page.url());
       if (urls) blamed.set(problem, urls);
+      const file = refusedFile(message.text());
+      if (file && sameOrigin(file, page.url())) {
+        if (matches(file, options.allowRequests)) return;
+        aboutFile.set(problem, file);
+        // With `nosniff`, Chromium reports no answer for a stylesheet it refuses, so this line is
+        // all there is: the file failed, whether it is missing or has the wrong type.
+        if (message.text().includes('MIME type')) problem.kind = 'failed-request';
+      }
       seen.push(problem);
     }
   });
   page.on('pageerror', (error) => {
     if (cutOffSameOriginFetch(error.message, page.url())) return;
+    const allowed = options.allowErrors?.find(({ match }) => matchesOne(error.message, match));
+    if (allowed) {
+      note({ kind: 'allowed-error', detail: `${error.message} (${allowed.reason})` });
+      return;
+    }
     seen.push({ kind: 'uncaught-error', detail: error.message });
   });
   page.on('requestfailed', (request) => {
@@ -162,6 +306,8 @@ export function watchPageHealth(page: Page, options: PageHealthOptions = {}): Pa
       cancelled.add(url);
       return;
     }
+    // Firefox also fails the request of a missing file it refuses for its MIME type.
+    if (missing.has(url)) return;
     seen.push({
       kind: 'failed-request',
       detail: `${request.method()} ${url}: ${request.failure()?.errorText}`,
@@ -169,19 +315,23 @@ export function watchPageHealth(page: Page, options: PageHealthOptions = {}): Pa
   });
   page.on('response', (response) => {
     const url = response.url();
-    if (
-      response.status() < 500 ||
-      !sameOrigin(url, page.url()) ||
-      matches(url, options.allowRequests)
-    )
-      return;
-    seen.push({
+    const status = response.status();
+    if (status < 400 || !sameOrigin(url, page.url()) || matches(url, options.allowRequests)) return;
+    const request = response.request();
+    const method = request.method();
+    const problem: HealthProblem = {
       kind: 'failed-request',
-      detail: `${response.request().method()} ${url}: ${response.status()}`,
-    });
+      detail: `${method} ${url}: ${status}`,
+    };
+    if (status < 500) {
+      if (missing.has(url) || !isStaticFile({ type: request.resourceType(), method, url })) return;
+      missing.set(url, problem);
+    }
+    seen.push(problem);
   });
 
   return {
+    notes: () => [...noted.values()],
     async problems() {
       const kept = seen.filter((problem) => !excused(problem));
       if (page.isClosed()) return kept;
@@ -197,7 +347,9 @@ export function watchPageHealth(page: Page, options: PageHealthOptions = {}): Pa
       const images = broken
         .filter((src) => !matches(src, options.allowRequests))
         .map((src): HealthProblem => ({ kind: 'broken-image', detail: src }));
-      return [...kept, ...images];
+      // A missing image the page still shows broken is one problem, not two.
+      const shown = new Set(broken.map((src) => missing.get(src)));
+      return [...kept.filter((problem) => !shown.has(problem)), ...images];
     },
   };
 }
@@ -208,13 +360,23 @@ export function healthReport(problems: readonly HealthProblem[]): string | null 
   const lines = problems.map((problem) => `  ${problem.kind}: ${problem.detail}`);
   return (
     `The page health guard found ${problems.length} problem(s):\n${lines.join('\n')}\n` +
-    'Fix the page, allow an expected one (allowConsole, allowRequests), or switch the guard off ' +
+    'Fix the page, allow an expected one (allowConsole, allowRequests, allowErrors), or switch the guard off ' +
     "for this test with a reason: test.use({ pageHealth: { off: '<why>' } })."
   );
 }
 
+/** The notes as text for the report, or null when there are none. */
+export function healthNotes(notes: readonly HealthNote[]): string | null {
+  if (notes.length === 0) return null;
+  const lines = notes.map((note) => `  ${note.kind}: ${note.detail}`);
+  return `The page health guard noted ${notes.length} thing(s) that fail no test:\n${lines.join('\n')}`;
+}
+
 /** The annotation that carries the guard's report on a case armed with `knownGap`. */
 export const HEALTH_ANNOTATION = 'page-health';
+
+/** The annotation that carries the guard's notes, on any case. */
+export const HEALTH_NOTES_ANNOTATION = 'page-health-notes';
 
 /** The parts of a finished test that decide what the guard's report does. */
 export interface HealthVerdictInput {
@@ -240,9 +402,17 @@ export function healthVerdict(
   return test.status === 'passed' ? 'fail' : 'none';
 }
 
-/** Refuse an opt-out without a reason. */
+/** Refuse an opt-out or an allowed error without a reason, and an allowance that matches anything. */
 export function checkOptions(options: PageHealthOptions): void {
   if (options.off !== undefined && !options.off.trim()) {
     throw new Error('pageHealth.off needs a reason: say why this test cannot keep the guard on.');
+  }
+  for (const { match, reason } of options.allowErrors ?? []) {
+    if (!reason?.trim())
+      throw new Error(
+        `pageHealth.allowErrors needs a reason for ${String(match)}: say whose error it is.`,
+      );
+    if (matchesOne('', match))
+      throw new Error('pageHealth.allowErrors has a match that excuses every error.');
   }
 }

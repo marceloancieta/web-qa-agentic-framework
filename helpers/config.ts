@@ -72,7 +72,7 @@ interface QaConfigFile {
 }
 
 export const ANONYMOUS_ACTOR = 'anonymous';
-export const DEFAULT_A11Y_TAGS = ['wcag2a', 'wcag2aa', 'wcag21aa'];
+export const DEFAULT_A11Y_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 /** What qa-config says for every pack. */
 export interface QaSettings {
