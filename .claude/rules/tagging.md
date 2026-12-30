@@ -48,7 +48,7 @@ A registry declares which dimensions apply, and each one that applies needs a ca
 | `@web-vitals` | a web vitals measurement of a pack's page against the environment's budget (`vitals.expectWithinBudget`, `helpers/web-vitals.ts`), several timed visits, not a designed case; only the web vitals lane (`QA_WEB_VITALS=1`, one worker) selects it |
 | `@i18n` | needs a language and a time zone: it runs only in the locale projects the environment declares (qa-config `locales`, `<pack>-<device>-<locale>`), and every other project leaves it out |
 | `@mocked` | the answer the case depends on comes from a mock, those of a simulated session and of a CAPTCHA stand-in included; a case of a simulated actor that checks only what the site serves (routes, texts, accessibility) does not carry it; traceability refuses a requirement covered only by such cases |
-| `@known-gap` | armed with `knownGap(key, why)` because an open issue keeps it red |
+| `@known-gap` | armed with `knownGap(key, why)` because an open issue keeps it red, on every device or on the ones its `on` names |
 | `@quarantine` | confirmed flaky; every run leaves it out except the flake lane, until the linked fix lands |
 | `@destructive` | leaves the application unusable for other cases until its recovery runs; it lives in a spec file of its own (`lint-harness` destructive-isolation) and only the destructive lane selects it |
 | `@desktop-only`, `@mobile-only` | a real difference in behaviour; the other form factor's projects leave it out, and the registry's Devices cell gives the reason |

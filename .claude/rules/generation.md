@@ -77,7 +77,11 @@ changed in review.
    what the UI claims to have done when the claim matters: a success toast does not prove the change.
 7. **Known gaps arm right before the action**: `test.fail(true, await knownGap('<KEY>', why))`, with
    `@known-gap` in the title and no `expect.soft` above the arm (soft-before-arm). The key is written
-   in the call, where `cited-status` reads it (dynamic-key).
+   in the call, where `cited-status` reads it (dynamic-key). A gap that exists on some devices only
+   takes their list, the one of the registry's Defect cell:
+   `test.fail(...(await knownGap('<KEY>', why, { on: ['webkit'] })))`. The case must then fail there
+   and pass everywhere else. Never write the condition of the arm by hand: the known-gap lane would
+   report the other devices as a gap that was fixed.
 8. **The page health guard stays on.** Switching it off takes a reason
    (`test.use({ pageHealth: { off: '<why>' } })`). A failure the case expects is allowed one by one
    instead: `allowRequests` for a URL, `allowConsole` for a console error, and `allowErrors`

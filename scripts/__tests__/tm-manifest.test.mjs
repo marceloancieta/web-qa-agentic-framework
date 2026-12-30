@@ -214,6 +214,40 @@ test('a case on several devices takes the worst status, with each device listed'
   );
 });
 
+test('a gap on some devices is turned around only there', () => {
+  const root = mkdtempSync(join(tmpdir(), 'tm-gap-'));
+  const pack = join(root, 'apps', 'shop');
+  mkdirSync(join(pack, 'specs'), { recursive: true });
+  writeFileSync(join(pack, 'app.json'), JSON.stringify({ name: 'shop', version: 'v1' }));
+  writeFileSync(
+    join(pack, 'specs', 'menu.spec.ts'),
+    "test('TC-MENU-01 closes @regression @known-gap', async () => {\n" +
+      "  test.fail(...(await knownGap('BUG-1', 'stays open', { on: ['webkit'] })));\n});\n",
+  );
+  const reported = (statuses) => {
+    const dir = resultsDir(
+      Object.entries(statuses).map(([device, status]) =>
+        result({
+          testCaseId: 'shop-v1-TC-MENU-01',
+          fullName: 'apps/shop/specs/menu.spec.ts › a test',
+          status,
+          labels: [{ name: 'device', value: device }],
+        }),
+      ),
+    );
+    const { status, knownGap } = buildManifest({ root, resultsDir: dir }).results[0];
+    return [status, knownGap];
+  };
+  // Allure records an armed case that failed as designed as `passed`.
+  const open = { 'mobile-safari': 'passed', 'mobile-chrome es-ES': 'passed' };
+  assert.deepEqual(reported(open), ['failed', 'open']);
+  const fixed = { 'mobile-safari': 'failed', 'mobile-chrome': 'passed' };
+  assert.deepEqual(reported(fixed), ['passed', 'closed']);
+  const elsewhere = { 'mobile-safari': 'passed', 'mobile-chrome': 'failed' };
+  assert.deepEqual(reported(elsewhere), ['failed', null], 'not the open issue');
+  assert.deepEqual(reported({ 'mobile-chrome': 'passed' }), ['passed', null]);
+});
+
 test('known gaps are reported as the product stands: open is failed, closed is passed', async () => {
   const { knownGapOutcome } = await import('../tm/manifest.mjs');
   const gap = { tags: ['@regression', '@known-gap'] };

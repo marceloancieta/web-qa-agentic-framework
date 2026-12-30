@@ -43,6 +43,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { REPO_ROOT } from './lib/cli.mjs';
 import { loadLocalEnv } from './lib/env.mjs';
+import { GAP_ELSEWHERE } from './lib/gap-devices.mjs';
 import { LANE_PACKS_ENV, namedPacks, selectPacks } from './lib/pack-selection.mjs';
 import { activeEnvironment, packVariable } from './lib/qa-config.mjs';
 import { describeExit, exitCodeOf } from './lib/spawn.mjs';
@@ -248,6 +249,10 @@ export function reportEntries(report) {
     for (const child of suite.suites ?? []) walk(child, [...titles, child.title]);
     for (const spec of suite.specs ?? []) {
       for (const test of spec.tests ?? []) {
+        const annotations = [
+          ...(test.annotations ?? []),
+          ...(test.results?.at(-1)?.annotations ?? []),
+        ];
         entries.push({
           id: CASE_ID.exec(spec.title)?.[0] ?? [...titles, spec.title].filter(Boolean).join(' > '),
           project: test.projectName,
@@ -255,9 +260,8 @@ export function reportEntries(report) {
           outcome: test.status,
           expected: test.expectedStatus,
           last: test.results?.at(-1)?.status ?? null,
-          health: [...(test.annotations ?? []), ...(test.results?.at(-1)?.annotations ?? [])].some(
-            (a) => a.type === 'page-health',
-          ),
+          health: annotations.some((a) => a.type === 'page-health'),
+          gapElsewhere: annotations.some((a) => a.type === GAP_ELSEWHERE),
         });
       }
     }
@@ -285,17 +289,21 @@ function grouped(entries) {
 /**
  * Which known gaps still fail as armed, which now pass and which fail for another reason. A test
  * without the tag (a preflight) counts only when it failed. `{ groups, lines, ok }`; ok when no gap
- * passed and nothing failed for another reason. `health` lists the gaps whose run the page health
+ * passed where it exists and nothing failed for another reason. A gap limited to some devices
+ * (`knownGap`'s `on`) is expected to pass on the others, which `elsewhere` lists. `health` lists the gaps whose run the page health
  * guard found problems in: the guard only notes them on an armed case, so they are read here.
  */
 export function summarizeKnownGaps(report) {
-  const groups = { armed: [], passing: [], other: [], skipped: [] };
+  const groups = { armed: [], passing: [], elsewhere: [], other: [], skipped: [] };
   const health = [];
   for (const entry of reportEntries(report)) {
     if (entry.health) health.push(entry);
     if (!entry.tags.includes(KNOWN_GAP_TAG)) {
       if (entry.outcome === 'unexpected') groups.other.push(entry);
     } else if (entry.outcome === 'skipped') groups.skipped.push(entry);
+    // Not armed here: the case said that its gap exists on other devices, and passed as it should.
+    else if (entry.gapElsewhere && entry.expected === 'passed' && entry.last === 'passed')
+      groups.elsewhere.push(entry);
     // Ran to the end and passed; armed, Playwright reports it as "Expected to fail, but passed".
     else if (entry.last === 'passed') groups.passing.push(entry);
     else if (entry.outcome === 'expected' && entry.expected === 'failed') groups.armed.push(entry);
@@ -309,6 +317,9 @@ export function summarizeKnownGaps(report) {
     lines: [
       line('still failing as armed (expected)', ids.armed),
       line('now passing (check the issue; if it is fixed, the arm and the tag go)', ids.passing),
+      ...(ids.elsewhere.length
+        ? [line('passing where the gap does not exist (expected)', ids.elsewhere)]
+        : []),
       line('failing for another reason', ids.other),
       ...(ids.skipped.length ? [line('skipped', ids.skipped)] : []),
       ...(health.length ? [line('page health problems noted', grouped(health))] : []),

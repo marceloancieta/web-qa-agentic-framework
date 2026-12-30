@@ -90,7 +90,7 @@ issue closes, what cites it may no longer be true.
 - In a spec and in a baseline the position says the value is a key, so one that does not match the
   pattern is an `unknown-key` without asking the tracker. A `knownGap` key that comes from an
   expression cannot be read at all, which is a finding of its own (`dynamic-key`): write it in the
-  call.
+  call. A gap limited to some devices is reported with them.
 - The gates run it with `--offline`: it checks a tracker kept in the repository (`local`) and skips
   one that needs the network. A tracker reached over the network is read with `--online` once a week
   ([`cited-status.yml`](../../.github/workflows/cited-status.yml), and the weekly Jenkins build),
@@ -137,7 +137,11 @@ contract's quality checklist is where the reason is worked out.
 - **Devices** is `all`, or `desktop-only: <why>`, `mobile-only: <why>` or `not-webkit: <why>` with
   the tag of the same name, for a real difference in behaviour recorded in the contract.
 - **Spec** is the spec file, relative to the pack, once the case is automated.
-- **Defect** is the tracker key of a blocked case or of a known gap.
+- **Defect** is the tracker key of a blocked case or of a known gap, or several separated by commas. A
+  gap that exists on some devices only names them after its key, `LOCAL-12 (webkit, mobile)`, with
+  device projects, browsers or form factors (`scripts/lib/gap-devices.mjs`). The spec's arm has the
+  same list, and `lint-suite` known-gap-devices reports a difference. **Devices** stays `all`: the
+  case still runs everywhere, and must pass where the gap does not exist.
 
 ## Statuses
 

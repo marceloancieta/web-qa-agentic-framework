@@ -37,6 +37,10 @@ test('TC-BASKET-09 a key built in the call', async () => {
   test.fail(true, await knownGap(`BUG-${2}`, 'the key is built')); // expect-finding: dynamic-key
 });
 
+test('TC-BASKET-11 a gap on some devices is read like any other', async () => {
+  test.fail(...(await knownGap('BUG-2', 'the menu stays open', { on: ['webkit'] }))); // expect-finding: closed-key
+});
+
 test('TC-BASKET-10 what looks like a citation and is not one', async ({ page }) => {
   // knownGap('BUG-2', 'a closed key in a line comment')
   /* knownGap('BUG-9', 'an unknown key in a block comment') */

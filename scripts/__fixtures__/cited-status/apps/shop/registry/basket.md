@@ -23,6 +23,7 @@ dimensions:
 | TC-BASKET-02 | the empty basket says it is empty | REQ-BASKET-02 | use-case | medium | @regression @content @known-gap | all | automated | specs/basket.spec.ts | BUG-2 | <!-- expect-finding: closed-key -->
 | TC-BASKET-03 | the quantity field takes digits only | REQ-BASKET-03 | boundary-value | medium | @regression @content | all | blocked | | BUG-3 |
 | TC-BASKET-04 | a removed product leaves the total | REQ-BASKET-01 | use-case | medium | @regression @content @known-gap | all | automated | specs/basket.spec.ts | BUG-9 | <!-- expect-finding: unknown-key -->
+| TC-BASKET-11 | the menu closes | REQ-BASKET-01 | use-case | low | @regression @content @known-gap | all | automated | specs/basket.spec.ts | BUG-1, BUG-2 (webkit) | <!-- expect-finding: closed-key -->
 | TC-BASKET-05 | the basket keeps its products after a reload | REQ-BASKET-01 | state-transition | low | @regression @content | all | draft | | |
 
 ## Notes

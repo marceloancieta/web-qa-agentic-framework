@@ -11,7 +11,14 @@
 import { test, type TestInfo } from '@playwright/test';
 import * as allure from 'allure-js-commons';
 import type { AppPack } from './app-pack';
-import { loadSettings, type QaSettings } from './config';
+import { loadSettings, REPO_ROOT, type QaSettings } from './config';
+import { deviceProjects } from '../scripts/lib/devices.mjs';
+import {
+  describeDevices,
+  deviceListProblems,
+  existsOn,
+  GAP_ELSEWHERE,
+} from '../scripts/lib/gap-devices.mjs';
 
 const CASE_ID = /^(TC-[A-Z][A-Z0-9]*-\d{2,3})\b/;
 
@@ -60,12 +67,57 @@ export async function applyCaseMeta(app: AppPack, testInfo: TestInfo): Promise<v
  * The arm stays in the spec, where the linters see it; this helper makes the link impossible to
  * forget. A key that does not match `tracker.key_pattern` fails here, because a link to a mistyped
  * key reads as tracked when it is not.
+ *
+ * A gap that exists on some devices only names them in `on`: device projects, browsers or form
+ * factors (scripts/lib/gap-devices.mjs). The call then gives both arguments of the arm:
+ *
+ *     test.fail(...(await knownGap('LOCAL-12', 'the menu stays open', { on: ['webkit'] })));
+ *
+ * The case is expected to fail there and to pass everywhere else, where the result carries no issue
+ * link, since the issue does not explain it.
  */
-export async function knownGap(key: string, why: string): Promise<string> {
+export async function knownGap(key: string, why: string): Promise<string>;
+export async function knownGap(
+  key: string,
+  why: string,
+  where: { on: readonly string[] },
+): Promise<[armed: boolean, reason: string]>;
+export async function knownGap(
+  key: string,
+  why: string,
+  where?: { on: readonly string[] },
+): Promise<string | [armed: boolean, reason: string]> {
   const { tracker, source } = loadSettings();
-  await allure.issue(issueUrl(tracker, key, source), key);
-  test.info().annotations.push({ type: 'issue', description: key });
-  return `${key}: ${why}`;
+  const url = issueUrl(tracker, key, source);
+  const info = test.info();
+  if (where && !gapExists(key, where.on, info.project.metadata)) {
+    info.annotations.push({
+      type: GAP_ELSEWHERE,
+      description: `${key}: ${describeDevices(where.on)}`,
+    });
+    return [false, `${key}: ${why}`];
+  }
+  await allure.issue(url, key);
+  info.annotations.push({ type: 'issue', description: key });
+  return where ? [true, `${key}: ${why}`] : `${key}: ${why}`;
+}
+
+/** Whether a gap limited to the devices `on` exists on the project with this metadata. */
+export function gapExists(
+  key: string,
+  on: readonly string[],
+  metadata: Record<string, unknown> | undefined,
+): boolean {
+  const catalog = deviceProjects(REPO_ROOT);
+  const [problem] = deviceListProblems(on, catalog);
+  if (problem) throw new Error(`knownGap('${key}'): ${problem}.`);
+  const project = catalog.find(({ name }) => name === metadata?.device);
+  if (!project) {
+    throw new Error(
+      `knownGap('${key}'): the project has no device, so \`on\` cannot be compared with it.`,
+    );
+  }
+  return existsOn(on, project);
 }
 
 /** The link to issue `key`, after checking the key against the tracker configuration. */

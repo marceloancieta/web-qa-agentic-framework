@@ -64,6 +64,16 @@ The suite passes while the defect is open. Test management shows the product ins
 reported `failed` with its issue link, a fixed gap `passed` with `knownGap: closed`, which means the
 arm and the tag must go.
 
+A gap that exists on some devices only names them, as device projects, browsers or form factors:
+
+```ts
+test.fail(...(await knownGap('LOCAL-12', 'the menu stays open', { on: ['webkit'] })));
+```
+
+The registry's Defect cell has the same list, `LOCAL-12 (webkit)`. The case has to fail on those
+devices and pass on the others, and only a failure on another device is reported as `failed` without
+the known gap's mark.
+
 ## Trackers
 
 qa-config `tracker.provider`: `local` (a JSON file under `options.dir`), `github` (`options.repo`,

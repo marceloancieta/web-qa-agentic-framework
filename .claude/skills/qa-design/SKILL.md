@@ -58,8 +58,8 @@ phase opens no browser.
    chains, and the case carries `@e2e` with its layer tag. Keep one to three per pack; a detail a
    journey would check becomes a case of the feature it belongs to.
 6. **Fill the registry** from [the template](../../../docs/templates/registry.md), every row
-   `draft`. When an open issue already explains a case, its key goes in the Defect column and the
-   case still runs as a known gap.
+   `draft`. When an open issue already explains a case, its key goes in the Defect column, with
+   its devices when it exists on some only (`<KEY> (webkit)`), and the case still runs as a known gap.
 7. **Check**: `npm run lint:suite` (registry shape, dimensions without cases, device reasons),
    `npm run traceability` (every contract rule cited, no rule covered only by mocks) and
    `npm run coverage:status`. A finding is fixed or explained under the table, never left silent.

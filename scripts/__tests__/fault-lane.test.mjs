@@ -15,9 +15,11 @@ import {
   selectRuns,
 } from '../fault-lane.mjs';
 import { REPO_ROOT } from '../lib/cli.mjs';
+import { deviceProjects } from '../lib/devices.mjs';
 import { faultRunProblems, parseFaults, standInFor, standInValue } from '../lib/faults.mjs';
 import { faultRunReasons } from '../quality-gate.mjs';
 
+const CATALOG = deviceProjects(REPO_ROOT);
 const RUN = {
   name: 'broken-cart',
   why: 'Remove does nothing.',
@@ -83,6 +85,10 @@ test('a run names only actors and cases that exist and can be judged', () => {
       "TC-CART-09 has no test in the pack's specs",
     ],
   );
+  const [nowhere] = parse({ ...RUN, on: ['safari'] }).runs;
+  const actors = ['customer', 'broken'];
+  const devices = faultRunProblems(nowhere, { tests: TESTS, actors, catalog: CATALOG });
+  assert.match(devices[0].message, /`on`: "safari" is not a device project/);
   const [sound] = parse(RUN).runs;
   assert.deepEqual(faultRunProblems(sound, { tests: TESTS, actors: ['customer', 'broken'] }), []);
 });
@@ -363,6 +369,27 @@ test('the lane passes on the expected failures, on the projects of its own pack 
   );
   assert.ok(run.args.includes('--retries=0'));
   assert.equal(run.env.QA_FAULT_STAND_INS, 'customer=broken');
+});
+
+test('a run that names its devices takes only their projects, and says so when there is none', () => {
+  const listing = [DESKTOP, 'shop-mobile-safari']
+    .flatMap((project) =>
+      ['TC-CART-01 adds', 'TC-CART-04 removes'].map(
+        (title) => `  [${project}] › cart.spec.ts:1:1 › ${title}`,
+      ),
+    )
+    .join('\n');
+  const over = (on) => ({ declared: () => declared({ ...RUN, on }) });
+  const io = fakeIo({ report: reportOf(control, detection), listing, over: over(['chromium']) });
+  assert.equal(lane(io), 0, io.lines.join('\n'));
+  assert.deepEqual(
+    io.calls[1].args.filter((arg) => arg.startsWith('--project')),
+    [`--project=${DESKTOP}`],
+  );
+  const absent = fakeIo({ listing, over: over(['firefox']) });
+  assert.equal(lane(absent), 1);
+  assert.equal(absent.calls.length, 1, 'nothing ran');
+  assert.match(absent.lines.at(-1), /none of its cases .*its fault exists on firefox only/);
 });
 
 test('the lane fails when Playwright was cut short, wrote no report or selected nothing', () => {

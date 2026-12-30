@@ -32,7 +32,12 @@
 //                      a registry without `pairwise` runs.
 //   fault-run          apps/<pack>/faults.json breaks its format (scripts/lib/faults.mjs), names a
 //                      case with no test or one a fault run cannot judge, or an actor that no
-//                      environment of qa-config.example.json gives the pack.
+//                      environment of qa-config.example.json gives the pack, or devices that do
+//                      not exist.
+//   known-gap-devices  a gap that exists on some devices only (scripts/lib/gap-devices.mjs) whose
+//                      list is not the same in the spec's `knownGap` and in the case's Defect
+//                      cell, is not written out in the call, names no device, or names only
+//                      devices the case does not run on.
 //
 // Usage:
 //   node scripts/lint-suite.mjs [--root <dir>]   the repository, or another tree
@@ -50,9 +55,23 @@ import { parseDecisionTable } from './lib/decision-table.mjs';
 import { deviceProjects } from './lib/devices.mjs';
 import { ANONYMOUS_ROLE, parseRun, runGaps } from './lib/run-matrix.mjs';
 import { FAULTS_FILE, faultRunProblems, parseFaults } from './lib/faults.mjs';
+import {
+  describeDevices,
+  deviceListProblems,
+  existsOn,
+  joinDevices,
+  parseDefects,
+  sameDevices,
+} from './lib/gap-devices.mjs';
 import { finding, report, selfTest } from './lib/lint.mjs';
 import { applyingDimensions, isJourney, loadRegistries } from './lib/registry.mjs';
-import { DIMENSIONS, E2E_TAG } from './lib/tags.mjs';
+import {
+  DESKTOP_ONLY_TAG,
+  DIMENSIONS,
+  E2E_TAG,
+  MOBILE_ONLY_TAG,
+  NOT_WEBKIT_TAG,
+} from './lib/tags.mjs';
 
 export const TOOL = 'lint-suite';
 export const FIXTURES = join(import.meta.dirname, '__fixtures__', 'lint-suite');
@@ -73,6 +92,7 @@ export const RULES = [
   'journey-chain',
   'pairwise-gap',
   'fault-run',
+  'known-gap-devices',
 ];
 
 const RULE_REF = /\bREQ-[A-Z][A-Z0-9]{1,9}-\d{2,3}\b/g;
@@ -135,7 +155,7 @@ function trackedActors(root, pack) {
 }
 
 /** The problems of every pack's fault declaration, against its specs and the tracked actors. */
-function faultFindings(root, tests, add) {
+function faultFindings(root, tests, catalog, add) {
   const apps = join(root, 'apps');
   if (!existsSync(apps)) return;
   for (const pack of readdirSync(apps).sort()) {
@@ -148,6 +168,7 @@ function faultFindings(root, tests, add) {
     const known = {
       tests: tests.filter((test) => test.pack === pack),
       actors: trackedActors(root, pack),
+      catalog,
       source: TRACKED_CONFIG,
     };
     for (const problem of [...problems, ...runs.flatMap((run) => faultRunProblems(run, known))])
@@ -196,6 +217,60 @@ function pairwiseFindings(registry, catalog, add) {
     );
 }
 
+/** Whether a case with these tags runs on the project (`projectTagFilter` leaves the rest out). */
+const runsOn = (tags, { browser, formFactor }) =>
+  !tags.includes(formFactor === 'desktop' ? MOBILE_ONLY_TAG : DESKTOP_ONLY_TAG) &&
+  !(browser === 'webkit' && tags.includes(NOT_WEBKIT_TAG));
+
+/** The device lists of one case's gaps, in its Defect cell and in the arms of its tests. */
+function gapDeviceFindings(row, tests, catalog, add) {
+  const defects = parseDefects(row.defect);
+  const reach = catalog.filter((project) => runsOn(row.tagList, project));
+  const check = (on, file, line, key) => {
+    const problems = deviceListProblems(on, catalog);
+    if (problems.length === 0 && !reach.some((project) => existsOn(on, project)))
+      problems.push(`${row.id} runs on no device of ${describeDevices(on)}`);
+    for (const problem of problems) add('known-gap-devices', file, line, `${key}: ${problem}`);
+  };
+  for (const { key, on } of defects.filter((defect) => defect.on))
+    check(on, row.file, row.line, key);
+  for (const test of tests) {
+    for (const { line, key, on } of test.gaps) {
+      if (on === undefined)
+        add(
+          'known-gap-devices',
+          test.file,
+          line,
+          'knownGap takes its devices from an expression, so nothing can read them; write the list in the call',
+        );
+      else if (on) check(on, test.file, line, key ?? 'knownGap');
+    }
+    for (const key of new Set(test.gaps.map((gap) => gap.key).filter(Boolean))) {
+      const arms = test.gaps.filter((gap) => gap.key === key);
+      if (arms.some((gap) => gap.on === undefined)) continue;
+      const armed = joinDevices(arms.map((gap) => gap.on));
+      const cited = defects.find((defect) => defect.key === key);
+      // A key the cell does not cite matters here only when the arm has a list to keep in step.
+      if (cited ? sameDevices(armed, cited.on) : armed === null) continue;
+      add(
+        'known-gap-devices',
+        test.file,
+        arms[0].line,
+        `${key} is armed on ${describeDevices(armed)}, and the Defect cell of ${row.id} ${cited ? `says ${describeDevices(cited.on)}` : 'does not cite it'}`,
+      );
+    }
+  }
+  if (tests.length === 0) return;
+  for (const { key } of defects.filter((defect) => defect.on))
+    if (!tests.some((test) => test.gaps.some((gap) => gap.key === key || gap.key === null)))
+      add(
+        'known-gap-devices',
+        row.file,
+        row.line,
+        `${row.id} limits ${key} to some devices, and its test does not arm it`,
+      );
+}
+
 export function lintSuite(root = REPO_ROOT) {
   const findings = [];
   const add = (rule, file, line, message) => findings.push(finding(rule, file, line, message));
@@ -204,7 +279,7 @@ export function lintSuite(root = REPO_ROOT) {
   const catalog = deviceProjects(REPO_ROOT);
   const tests = specCases(root);
 
-  faultFindings(root, tests, add);
+  faultFindings(root, tests, catalog, add);
 
   const casesByPack = new Map();
   const reported = new Set();
@@ -307,6 +382,15 @@ export function lintSuite(root = REPO_ROOT) {
       );
     }
   }
+
+  for (const [pack, cases] of casesByPack)
+    for (const row of cases.values())
+      gapDeviceFindings(
+        row,
+        tests.filter((test) => test.pack === pack && test.id === row.id),
+        catalog,
+        add,
+      );
 
   const tables = loadDecisionTables(root);
   for (const table of tables) {

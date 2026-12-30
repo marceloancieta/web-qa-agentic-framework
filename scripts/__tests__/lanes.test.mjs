@@ -150,6 +150,7 @@ test('the known-gap summary groups the cases: armed, now passing, failing otherw
       'TC-CART-07 (shop-mobile-chrome)',
     ],
     passing: ['TC-CART-07 (shop-desktop-chromium)'],
+    elsewhere: [],
     other: ['TC-CART-09 (shop-desktop-chromium)'],
     skipped: ['TC-CART-10 (shop-desktop-chromium)'],
   });
@@ -162,6 +163,37 @@ test('the known-gap summary groups the cases: armed, now passing, failing otherw
   const teardown = summarizeKnownGaps({ ...armedOnly, errors: [{ message: 'dispose: ENOENT' }] });
   assert.equal(teardown.ok, false, 'an error outside any test fails the lane');
   assert.match(teardown.lines.at(-1), /errors outside any test: 1/);
+});
+
+test('a gap on some devices must fail there and pass elsewhere', () => {
+  const elsewhere = [{ type: 'known-gap-elsewhere', description: 'BUG-1: webkit' }];
+  const on = (project, expectedStatus, last, annotations = []) => ({
+    projectName: `shop-${project}`,
+    status: expectedStatus === last ? 'expected' : 'unexpected',
+    expectedStatus,
+    results: [{ status: last, annotations }],
+  });
+  const summary = (...tests) =>
+    summarizeKnownGaps({
+      suites: [{ title: 'a', specs: [{ title: 'TC-CART-03 x', tags: ['known-gap'], tests }] }],
+    });
+  const chrome = on('mobile-chrome', 'passed', 'passed', elsewhere);
+  const sound = summary(on('mobile-safari', 'failed', 'failed'), chrome);
+  assert.equal(sound.ok, true);
+  assert.deepEqual(sound.groups.elsewhere, ['TC-CART-03 (shop-mobile-chrome)']);
+  assert.ok(
+    sound.lines.includes(
+      'passing where the gap does not exist (expected): TC-CART-03 (shop-mobile-chrome)',
+    ),
+  );
+  const fixed = summary(on('mobile-safari', 'failed', 'passed'), chrome);
+  assert.equal(fixed.ok, false, 'a gap that passes where it should fail');
+  assert.deepEqual(fixed.groups.passing, ['TC-CART-03 (shop-mobile-safari)']);
+  const spread = summary(on('mobile-chrome', 'passed', 'failed', elsewhere));
+  assert.equal(spread.ok, false, 'a failure where the gap does not exist');
+  assert.deepEqual(spread.groups.other, ['TC-CART-03 (shop-mobile-chrome)']);
+  const unarmed = summary(on('mobile-chrome', 'passed', 'passed'));
+  assert.equal(unarmed.ok, false, 'a tagged case that passed without saying where its gap is');
 });
 
 test('the known-gap summary lists the armed cases the page health guard noted', () => {

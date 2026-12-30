@@ -31,7 +31,8 @@ Trackers follow the same pattern in `scripts/tracker` (`local`, `github`, `jira`
 - **Known gaps** are armed with `test.fail(true, await knownGap(key, why))` and tagged
   `@known-gap`, so the suite stays green while the defect is open and fails when it is fixed. Test
   management records the product, not the suite: the manifest reports an open gap as `failed` with
-  its issue link, and a fixed one as `passed` with `knownGap: closed`, so the arm is removed.
+  its issue link, and a fixed one as `passed` with `knownGap: closed`, so the arm is removed. A gap
+  that exists on some devices only names them, and it is turned around only there.
 
 Adapters: `local` (JSON files, definitions first: the reference implementation the contract tests
 run against with no external service), `allure-report` (no definitions: the publish phase is
