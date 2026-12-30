@@ -46,7 +46,7 @@ document itself answers with a redirect or a 401, the server checks the session 
    so and names the command.
 
 The provider's `fromSaved` gives the headers its API client needs, when the session is a token in the
-page's storage. `npm run app:map -- --actor member` and an exploratory session use the same session.
+page's storage. `npm run app:map -- --actor member`, `npm run app:look` and an exploratory session use the same session.
 
 **What stays out of reach.** The CAPTCHA is never solved or bypassed, and such an actor does not run
 in the CI: the session belongs to a person and ends. Do not copy it into the CI's secrets.

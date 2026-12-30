@@ -54,7 +54,9 @@ gets its own launch.
    refused connection, a timeout, a DNS or TLS error, or a page that never loads, stop: name the
    system and what to check (`QA_ENV`, `app.environments.<env>.packs.<pack>` in qa-config, the
    container, the VPN) and return. An error page, a `401` or a `500` is an answer.
-4. **Look, read-only**, through a probe script (below). Vary what decides the answer: the role
+4. **Look, read-only**: `npm run app:look` when a route, a role, a device and a few steps are the
+   question (it aborts every write, and keeps the tree, the requests and a picture under
+   `reports/look/`), and a probe script (below) for what it does not read, such as storage. Vary what decides the answer: the role
    (anonymous, the pack's roles), the device project on both sides of each breakpoint, the route
    reached by link, by deep link and after a reload, and the inputs in the URL across their
    partitions. Record what the accessibility tree, the URL, the storage and the network show, not a

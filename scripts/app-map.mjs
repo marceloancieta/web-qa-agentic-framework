@@ -13,7 +13,9 @@
  * the environment at once and keeps the live maps for review.
  *
  * The walk is read-only by construction: every request that is not a GET, HEAD or OPTIONS is
- * aborted (and listed under `blocked_writes`), every request to another origin is aborted, and the
+ * aborted (and listed under `blocked_writes`), every request to another origin is aborted (and its
+ * origin listed under `blocked_origins`) unless the pack declares the origin in app.json
+ * `app_map.read_origins`, where only reads pass (scripts/lib/read-scope.mjs), and the
  * walk only navigates; it never clicks, types or submits. The one exception is a session renewal
  * the pack declares in app.json `app_map.session_writes` (a token refresh the page sends when it
  * loads), which changes no data, like the login. Every context gets the pack's app.json
@@ -24,7 +26,7 @@
  *
  * Per route it records the title, the landmarks, the headings, the interactive elements by role
  * and accessible name (with a count when one repeats), the form fields with their HTML constraints,
- * the same-origin API calls the page made (ids in paths become `:id`) and the links it offers.
+ * the API calls the page made to the application and its declared origins (ids in paths become `:id`) and the links it offers.
  * The routes to start from come from app.json `app_map.start` (default `/`); links found on the
  * way are followed up to `--max-pages`, except those matching `app_map.exclude`.
  *
@@ -42,11 +44,15 @@ import { chromium } from '@playwright/test';
 import { driftLines, mapDrift } from './lib/app-map-drift.mjs';
 import { readState, roleStateFile } from './lib/auth-state.mjs';
 import { REPO_ROOT } from './lib/cli.mjs';
+import { pageReady, settledSnapshot } from './lib/page-reading.mjs';
 import { packEntry } from './lib/qa-config.mjs';
+import {
+  blockedOriginsNote,
+  requestDecision,
+  requestName,
+  socketOrigin,
+} from './lib/read-scope.mjs';
 
-const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
-const SETTLE_MS = 300;
-const SETTLE_TRIES = 10;
 const LANDMARKS = new Set([
   'banner',
   'navigation',
@@ -71,16 +77,6 @@ const INTERACTIVE = new Set([
   'menuitem',
 ]);
 const SNAPSHOT_LINE = /^\s*- (\w+)(?: "((?:[^"\\]|\\.)*)")?(.*)$/;
-
-/** A path with numeric and uuid-like segments replaced by `:id`. */
-export function normalizePath(path) {
-  return path
-    .split('/')
-    .map((part) =>
-      /^\d+$/.test(part) || /^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(part) ? ':id' : part,
-    )
-    .join('/');
-}
 
 /** The route of a same-origin URL as the map keys it: path plus hash, without the query. */
 export function routeOf(url) {
@@ -159,22 +155,6 @@ function readFields(page) {
   );
 }
 
-/**
- * The accessibility tree of the page once it stops changing: the same snapshot twice in a row,
- * SETTLE_MS apart, or the last one after SETTLE_TRIES. A page its scripts render can show its
- * heading a moment before its form, after the network has gone quiet.
- */
-export async function settledSnapshot(page) {
-  let previous = await page.locator('body').ariaSnapshot();
-  for (let tries = 0; tries < SETTLE_TRIES; tries++) {
-    await new Promise((done) => setTimeout(done, SETTLE_MS));
-    const current = await page.locator('body').ariaSnapshot();
-    if (current === previous) return current;
-    previous = current;
-  }
-  return previous;
-}
-
 function readLinks(page) {
   return page.evaluate(() => Array.from(document.querySelectorAll('a[href]')).map((a) => a.href));
 }
@@ -189,15 +169,11 @@ export async function walk({
   sessionStorage = [],
   cookies = {},
   sessionWrites = [],
+  readOrigins = [],
   log = () => {},
 }) {
   const origin = new URL(baseUrl).origin;
-  const renewals = new Set(
-    sessionWrites.map((write) => {
-      const [method, path] = write.split(' ');
-      return `${method.toUpperCase()} ${normalizePath(path)}`;
-    }),
-  );
+  const scope = { origin, sessionWrites, readOrigins };
   const excluded = exclude.map((pattern) => new RegExp(pattern));
   const isExcluded = (route) => excluded.some((pattern) => pattern.test(route));
   const browser = await chromium.launch();
@@ -215,19 +191,24 @@ export async function walk({
     );
   }
   const blockedWrites = new Set();
+  const blockedOrigins = new Set();
   await context.route('**/*', async (route) => {
     const request = route.request();
-    const url = new URL(request.url());
-    if (url.origin !== origin) return route.abort('blockedbyclient');
-    if (!READ_METHODS.has(request.method())) {
-      const write = `${request.method()} ${normalizePath(url.pathname)}`;
-      // A renewal of the session the pack declares changes no data, like the login.
-      if (renewals.has(write)) return route.continue();
-      blockedWrites.add(write);
-      return route.abort('blockedbyclient');
-    }
-    return route.continue();
+    const decision = requestDecision({ method: request.method(), url: request.url() }, scope);
+    if (decision.allow) return route.continue();
+    if (decision.reason === 'origin') blockedOrigins.add(decision.origin);
+    else blockedWrites.add(decision.write);
+    return route.abort('blockedbyclient');
   });
+  // A socket passes no route: one to an undeclared origin is stopped here.
+  const isKnown = (url) => [origin, ...readOrigins].includes(socketOrigin(url));
+  await context.routeWebSocket(
+    (url) => !isKnown(url),
+    (socket) => {
+      blockedOrigins.add(socketOrigin(socket.url()));
+      return socket.close();
+    },
+  );
   const queue = [...start];
   const seen = new Set(queue);
   const routes = [];
@@ -237,21 +218,12 @@ export async function walk({
       const page = await context.newPage();
       const calls = new Set();
       page.on('request', (request) => {
-        const url = new URL(request.url());
-        if (url.origin === origin && ['xhr', 'fetch'].includes(request.resourceType())) {
-          calls.add(`${request.method()} ${normalizePath(url.pathname)}`);
-        }
+        if (!['xhr', 'fetch'].includes(request.resourceType())) return;
+        if (![origin, ...readOrigins].includes(new URL(request.url()).origin)) return;
+        calls.add(requestName({ method: request.method(), url: request.url() }, origin));
       });
       await page.goto(`${origin}${route}`, { waitUntil: 'load' });
-      await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {});
-      // A page its scripts render can still be empty when the network first goes quiet: wait for a
-      // heading or the main landmark, then for the requests the rendered page starts.
-      await page
-        .locator('h1, h2, [role="heading"], main, [role="main"]')
-        .first()
-        .waitFor({ timeout: 5_000 })
-        .catch(() => {});
-      await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {});
+      await pageReady(page);
       const summary = summarizeSnapshot(await settledSnapshot(page));
       const links = new Set();
       for (const href of await readLinks(page)) {
@@ -279,7 +251,11 @@ export async function walk({
     await browser.close();
   }
   routes.sort((a, b) => a.route.localeCompare(b.route));
-  return { routes, blocked_writes: [...blockedWrites].sort() };
+  return {
+    routes,
+    blocked_writes: [...blockedWrites].sort(),
+    blocked_origins: [...blockedOrigins].sort(),
+  };
 }
 
 const ROLE = /^[a-z][a-z0-9-]*$/;
@@ -338,8 +314,11 @@ export async function mapPack({ root = REPO_ROOT, pack, actor, state, maxPages =
     sessionStorage: session?.sessionStorage,
     cookies: app.cookies ?? {},
     sessionWrites: app.app_map?.session_writes ?? [],
+    readOrigins: app.app_map?.read_origins ?? [],
     log,
   });
+  const note = blockedOriginsNote(walked.blocked_origins, pack);
+  if (note) console.error(`app-map: ${note}`);
   const map = { pack, app_version: app.version, ...(actor ? { actor } : {}), ...walked };
   return { baseUrl, map };
 }

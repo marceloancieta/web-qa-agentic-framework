@@ -179,6 +179,11 @@ export class WriteGuard {
     return this.#stopped.length > 0;
   }
 
+  /** What was stopped so far. */
+  get stopped(): readonly StoppedWrite[] {
+    return this.#stopped;
+  }
+
   /** Remember a stopped write; also for a refusal that reached the test through a kept promise. */
   note(write: StoppedWrite): void {
     this.#stopped.push(write);

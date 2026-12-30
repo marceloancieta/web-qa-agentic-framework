@@ -13,7 +13,8 @@ const READ = 'reads the page or the browser and changes nothing';
 const ACTS =
   'acts on the page, and the arguments do not show whether that submits or changes data. In design ' +
   'a browser navigates and reads, and types only into the login of the pack (`login_path` in ' +
-  'apps/<pack>/app.json); follow a link by navigating to its href. Allow it only if it does neither';
+  'apps/<pack>/app.json); follow a link by navigating to its href, and use a control without saving through ' +
+  '`npm run app:look`, which aborts every write. Allow it only if it does neither';
 const RUNS_CODE =
   'runs code in the page, which can do anything a click or a request can. Allow it only if the code ' +
   'reads (computed styles, attributes) and sends nothing';

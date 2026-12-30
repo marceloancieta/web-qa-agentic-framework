@@ -86,6 +86,9 @@ search box:
 | ask | clicks, typing, filling and selecting, other keys, drags, accepting a dialog, code run in the page, navigation anywhere else, a tool it does not know |
 | deny | uploading a file |
 
+A control that has to be used to see what it shows needs none of these: `npm run app:look` takes the
+step in a browser that aborts every write ([`modes.md`](../rules/modes.md)).
+
 A Claude in Chrome `browser_batch` gets the verdict of its strictest step. The registration matches
 Playwright MCP under any server name that contains `playwright` (a plugin's included) and
 Claude in Chrome; a browser tool of another server is not matched, and a script started through

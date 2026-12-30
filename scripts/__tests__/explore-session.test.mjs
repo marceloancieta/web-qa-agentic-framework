@@ -8,7 +8,6 @@ import {
   composeArgs,
   composeServices,
   exploreServiceOf,
-  guardDecision,
   planSession,
   repoChanges,
   repoSnapshot,
@@ -42,7 +41,10 @@ const PROJECTS = [
   { name: 'desktop-chromium', browser: 'chromium' },
   { name: 'desktop-webkit', browser: 'webkit' },
 ];
-const APP = { cookies: { banner: 'dismissed' }, app_map: { session_writes: ['POST /api/renew'] } };
+const APP = {
+  cookies: { banner: 'dismissed' },
+  app_map: { session_writes: ['POST /api/renew'], read_origins: ['https://api.shop.test'] },
+};
 const SERVICES = {
   shop: { image: 'shop' },
   'shop-explore': { profiles: ['explore'], image: 'shop', ports: ['127.0.0.1:4010:3000'] },
@@ -76,6 +78,7 @@ test('a charter that fits the configuration gets a plan', () => {
     writes: 'none',
     minutes: 30,
     sessionWrites: ['POST /api/renew'],
+    readOrigins: ['https://api.shop.test'],
     cookies: { banner: 'dismissed' },
   });
   assert.equal(plan({ role: 'anonymous' }).plan.role, 'anonymous');
@@ -180,34 +183,6 @@ test('the role, the device and the time box are checked', () => {
   assert.match(plan({ device: 'desktop-webkit' }).refusal, /runs on webkit; .* over CDP/);
   assert.match(plan({ minutes: 61 }).refusal, /60 at most/);
   assert.equal(plan({ driver: 'person', minutes: 90 }).plan.minutes, 90);
-});
-
-const GUARD = {
-  origin: 'http://localhost:4000',
-  writes: 'none',
-  sessionWrites: ['POST /api/renew'],
-};
-
-test('the guard lets reads of the origin through and stops everything else', () => {
-  const at = (method, url, settings = GUARD) => guardDecision({ method, url }, settings);
-  assert.deepEqual(at('GET', 'http://localhost:4000/inventory?q=1'), { allow: true });
-  assert.deepEqual(at('options', 'http://localhost:4000/api'), { allow: true });
-  assert.deepEqual(at('GET', 'https://fonts.example.com/a.css'), {
-    allow: false,
-    reason: 'origin',
-  });
-  assert.deepEqual(at('GET', 'http://localhost:4001/'), { allow: false, reason: 'origin' });
-  assert.deepEqual(at('POST', 'http://localhost:4000/api/orders/42'), {
-    allow: false,
-    reason: 'write',
-    write: 'POST /api/orders/:id',
-  });
-  assert.deepEqual(at('post', 'http://localhost:4000/api/renew'), { allow: true });
-  assert.deepEqual(at('PUT', 'http://localhost:4000/api/renew').allow, false);
-  assert.deepEqual(at('GET', 'data:image/png;base64,AAAA'), { allow: true });
-  const writing = { ...GUARD, writes: 'allowed' };
-  assert.deepEqual(at('DELETE', 'http://localhost:4000/api/orders/1', writing), { allow: true });
-  assert.deepEqual(at('POST', 'https://other.example.com/', writing).reason, 'origin');
 });
 
 test('repoChanges reports what changed outside the sheet since the snapshot', () => {

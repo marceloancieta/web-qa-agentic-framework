@@ -4,15 +4,9 @@ import { createServer } from 'node:http';
 import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import {
-  actorSession,
-  mapFile,
-  normalizePath,
-  summarizeSnapshot,
-  walk,
-  walkStart,
-} from '../app-map.mjs';
+import { actorSession, mapFile, summarizeSnapshot, walk, walkStart } from '../app-map.mjs';
 import { mapDrift } from '../lib/app-map-drift.mjs';
+import { normalizePath } from '../lib/read-scope.mjs';
 import { latestStatePath, readState, statePath } from '../lib/auth-state.mjs';
 
 const PAGES = {
