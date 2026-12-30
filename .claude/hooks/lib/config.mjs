@@ -54,7 +54,7 @@ export function trackerKeyRegex(config) {
 }
 
 /**
- * The variable that overrides one of a pack's URLs: `QA_JUICE_SHOP_BASE_URL` for `juice-shop`, hyphens
+ * The variable that overrides one of a pack's URLs: `QA_CORNER_SHOP_BASE_URL` for `corner-shop`, hyphens
  * become underscores. The execution core applies the same rule; it is repeated here because hooks
  * import nothing from the core.
  */

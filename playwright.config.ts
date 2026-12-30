@@ -77,8 +77,8 @@ function retries(): number {
 }
 
 // One preflight project per pack, then one project per device the environment runs, named
-// `<pack>-<device>`: `--project=juice-shop-*` runs one pack, `--project=*-mobile-chrome` one device.
-// Each of the environment's locales adds `<pack>-<device>-<locale>` (`juice-shop-desktop-chromium-
+// `<pack>-<device>`: `--project=corner-shop-*` runs one pack, `--project=*-mobile-chrome` one device.
+// Each of the environment's locales adds `<pack>-<device>-<locale>` (`corner-shop-desktop-chromium-
 // es-es`), the device with that language and time zone; it runs only the `@i18n` cases, which the
 // other projects leave out (FUT-04).
 // A pack the environment does not configure still gets its projects, without a base URL: its

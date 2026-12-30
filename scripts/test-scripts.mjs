@@ -9,7 +9,8 @@
  * the decoy replaces a second run of the git suites inside a test.
  *
  *   node scripts/test-scripts.mjs [<test file>...]     (default: the suites of scripts/__tests__
- *                                                 and of each packages/<name>/__tests__)
+ *                                                 and of each packages/<name>/__tests__ and
+ *                                                 apps/<pack>/__tests__)
  *
  * Exit codes: 0 every suite passed and the decoy is unchanged; 1 a suite failed, the run was killed
  * or could not start, or a git command worked on the decoy; 2 the runner itself could not
@@ -28,16 +29,17 @@ import { describeExit, exitCodeOf } from './lib/spawn.mjs';
 
 /** The suites `npm run test:scripts` runs when no file is given. */
 export function defaultSuites(root = REPO_ROOT) {
-  const packages = join(root, 'packages');
-  const owners = existsSync(packages) ? readdirSync(packages).sort() : [];
-  return [
-    join('scripts', '__tests__'),
-    ...owners.map((name) => join('packages', name, '__tests__')),
-  ].flatMap((dir) =>
-    (existsSync(join(root, dir)) ? readdirSync(join(root, dir)) : [])
-      .filter((name) => name.endsWith('.test.mjs'))
+  const owners = ['packages', 'apps'].flatMap((folder) =>
+    (existsSync(join(root, folder)) ? readdirSync(join(root, folder)) : [])
       .sort()
-      .map((name) => join(dir, name)),
+      .map((name) => join(folder, name)),
+  );
+  return [join('scripts', '__tests__'), ...owners.map((owner) => join(owner, '__tests__'))].flatMap(
+    (dir) =>
+      (existsSync(join(root, dir)) ? readdirSync(join(root, dir)) : [])
+        .filter((name) => name.endsWith('.test.mjs'))
+        .sort()
+        .map((name) => join(dir, name)),
   );
 }
 

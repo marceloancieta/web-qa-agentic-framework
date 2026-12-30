@@ -1,41 +1,30 @@
-#!/usr/bin/env node
-/**
- * `npm run spree:up`: starts the Spree pack's application (FUT-01) and makes it ready to test.
- *
- * 1. Starts the `spree` service of docker/compose.yml with the services it depends on (`spree-db`,
- *    and `mailpit`, the mail catcher every email of Spree goes to) and waits until they are
- *    healthy, unless `spree` and `mailpit` already are: a running Spree keeps its data and its
- *    sessions. A start gives SPREE_SECRET_KEY_BASE a new random value, so no key is kept in the
- *    repository.
- * 2. Signs the admin actor in Spree's terms: the admin user of the configured variables exists, has
- *    the admin role of the default store, has the password of its variable and is not locked out.
- *    The variable names come from the `admin` actor of the pack in qa-config.
- * 3. Loads Spree's sample data (products, orders, configuration) when the store has no product,
- *    which is the case only after a start from an empty database.
- *
- * The values reach the container as environment variables of `docker compose exec`, never as
- * arguments, which process lists and logs keep. On a CI agent (`CI` set) whose environment has no
- * admin variables, the admin is the placeholder `admin@example.test` with a password generated for
- * the run (`runEnv`); `npm run ci:spree` does the same and keeps the values for the specs.
- *
- * Exit codes: 0 ready; 1 a step failed; 2 a variable or the configuration is missing.
- */
+// What Spree needs beyond starting its containers (FUT-01), for `npm run app:up -- --pack spree` and
+// `npm run ci:pack -- --pack spree` (scripts/lib/app-service.mjs).
+//
+// 1. Starts `spree` with the services it depends on (`spree-db`, and `mailpit`, the mail catcher
+//    every email of Spree goes to) and waits until they are healthy, unless `spree` and `mailpit`
+//    already are: a running Spree keeps its data and its sessions. A start gives
+//    SPREE_SECRET_KEY_BASE a new random value, so no key is kept in the repository.
+// 2. Signs the admin actor in Spree's terms: the admin user of the configured variables exists, has
+//    the admin role of the default store, has the password of its variable and is not locked out.
+//    The variable names come from the `admin` actor of the pack in qa-config.
+// 3. Loads Spree's sample data (products, orders, configuration) when the store has no product,
+//    which is the case only after a start from an empty database.
+//
+// The values reach the container as environment variables of `docker compose exec`, never as
+// arguments, which process lists and logs keep. On a CI agent whose environment has no admin
+// variables, the admin is the placeholder `admin@example.test` with a password generated for the run
+// (`runEnv`).
 
-import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { REPO_ROOT } from './lib/cli.mjs';
-import { credential, loadLocalEnv } from './lib/env.mjs';
-import { packEntry } from './lib/qa-config.mjs';
-import { exitCodeOf, spawnFailure } from './lib/spawn.mjs';
+import { credential } from '../../../scripts/lib/env.mjs';
+import { exitCodeOf, spawnFailure } from '../../../scripts/lib/spawn.mjs';
 
 export const PACK = 'spree';
 export const ACTOR = 'admin';
 export const SERVICE = 'spree';
 /** The mail catcher Spree sends to (FUT-07); a Spree started without it would send nowhere. */
 export const MAIL_SERVICE = 'mailpit';
-const COMPOSE = ['compose', '-f', join('docker', 'compose.yml')];
 
 /** The names of the variables that hold the admin's email and password, from the pack's actor. */
 export function adminVariables(entry) {
@@ -150,29 +139,27 @@ export function spreeUp({ env, entry, io }) {
   return { code: 0, lines };
 }
 
-/** The Docker side, through the compose file of the repository. */
-export function dockerIo() {
-  const docker = (args, options = {}) =>
-    spawnSync('docker', [...COMPOSE, ...args], { cwd: REPO_ROOT, encoding: 'utf8', ...options });
+/** The Docker side: `compose` runs one `docker compose` command of the project. */
+export function dockerIo(compose, env) {
   return {
     healthy: () =>
       [SERVICE, MAIL_SERVICE].every((service) => {
-        const run = docker(['ps', '--format', '{{.Health}}', service]);
+        const run = compose(['ps', '--format', '{{.Health}}', service]);
         return run.status === 0 && run.stdout.trim() === 'healthy';
       }),
     up: (extra) => {
-      const run = docker(['up', '-d', '--wait', SERVICE], {
+      const run = compose(['up', '-d', '--wait', SERVICE], {
         stdio: 'inherit',
-        env: { ...process.env, ...extra },
+        env: { ...env, ...extra },
       });
       const failure = spawnFailure(run);
-      if (failure) console.error(`spree-up: docker compose up ${failure}`);
+      if (failure) console.error(`spree: docker compose up ${failure}`);
       return exitCodeOf(run);
     },
     prepare: (values) => {
       const names = Object.keys(values).flatMap((name) => ['-e', name]);
-      const run = docker(['exec', '-T', ...names, SERVICE, 'bin/rails', 'runner', RUNNER], {
-        env: { ...process.env, ...values },
+      const run = compose(['exec', '-T', ...names, SERVICE, 'bin/rails', 'runner', RUNNER], {
+        env: { ...env, ...values },
         maxBuffer: 16 * 1024 * 1024,
       });
       if (run.status !== 0) console.error(run.stderr?.split('\n').slice(-15).join('\n'));
@@ -182,31 +169,5 @@ export function dockerIo() {
   };
 }
 
-function main() {
-  loadLocalEnv();
-  let entry;
-  try {
-    ({ entry } = packEntry(PACK, REPO_ROOT));
-  } catch (error) {
-    console.error(`spree-up: ${error.message}`);
-    return 2;
-  }
-  // On a CI agent the admin may be made up for the run (`runEnv`); elsewhere a missing variable is
-  // named and nothing starts.
-  let env = process.env;
-  if (process.env['CI']) {
-    let filled;
-    try {
-      ({ env, filled } = runEnv(process.env, entry));
-    } catch (error) {
-      console.error(`spree-up: ${error.message}`);
-      return 2;
-    }
-    if (filled.length > 0) console.log(`spree-up: set for this run only: ${filled.join(', ')}`);
-  }
-  const { code, lines } = spreeUp({ env, entry, io: dockerIo() });
-  for (const line of lines) (code === 0 ? console.log : console.error)(`spree-up: ${line}`);
-  return code;
-}
-
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) process.exitCode = main();
+/** Start Spree and make it ready: `{ code, lines }`. */
+export const up = ({ env, entry, compose }) => spreeUp({ env, entry, io: dockerIo(compose, env) });

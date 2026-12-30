@@ -31,7 +31,7 @@
  * no query strings), `blocked.json`, `session.json` (the plan and the state) and `launcher.log`.
  *
  * A writing session (`writes: allowed`) runs on a disposable copy: the compose service
- * `<pack>-explore`, started fresh in a compose project of its own (`web-qa-explore-<pack>`) before
+ * `<pack>-explore`, started fresh in a compose project of its own (`<project>-explore-<pack>`) before
  * the browser, and removed when the browser closes, whatever happened; `close` removes it again
  * and fails if it could not. The guard then lets every method through, to the copy's origin only.
  * The copy starts empty, so a writing session starts anonymous.
@@ -61,12 +61,12 @@ import { parseArgs } from 'node:util';
 import { chromium, devices } from '@playwright/test';
 import { readState, roleStateFile } from './lib/auth-state.mjs';
 import { REPO_ROOT } from './lib/cli.mjs';
+import { composeProject, composeServices } from './lib/compose.mjs';
 import { deviceProjects } from './lib/devices.mjs';
 import {
   DEFAULT_CDP_PORT,
   OPEN_FILE,
   composeArgs,
-  composeServices,
   planSession,
   recordDir,
   repoChanges,
@@ -128,7 +128,7 @@ function docker(args, root) {
 /** Remove a writing session's copy: null when it is gone, else what to run by hand. */
 function removeCopy(plan, root) {
   if (!plan?.copy) return null;
-  const down = composeArgs(plan.copy, 'down');
+  const down = composeArgs(root, plan.copy, 'down');
   if (docker(down, root).ok) return null;
   return `the copy ${plan.copy.project} could not be removed; run docker ${down.join(' ')}`;
 }
@@ -188,6 +188,7 @@ async function open({ sheet, headed, cdpPort, root = REPO_ROOT }) {
     app,
     projects: deviceProjects(root),
     services: composeServices(root),
+    composeName: composeProject(root),
   });
   if (decided.refusal) throw new Refusal(decided.refusal);
   const { plan } = decided;
@@ -218,7 +219,7 @@ async function open({ sheet, headed, cdpPort, root = REPO_ROOT }) {
     console.log(
       `${TOOL}: starting a fresh ${plan.copy.service} (${plan.copy.project}) for the writes`,
     );
-    const up = docker(composeArgs(plan.copy, 'up'), root);
+    const up = docker(composeArgs(root, plan.copy, 'up'), root);
     if (!up.ok) {
       const leftover = removeCopy(plan, root);
       throw new Refusal(

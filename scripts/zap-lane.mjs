@@ -1,18 +1,19 @@
 #!/usr/bin/env node
 /**
  * The ZAP baseline lane: a spider, then ZAP's passive scan of what it fetched, of a disposable copy
- * of one pack's application, from the ZAP image pinned in docker/compose.yml (ADR 0011).
+ * of one pack's application, from the ZAP image pinned in docker/compose.yml (ADR 0011). The copy is
+ * the pack's own, in apps/<pack>/service/compose.yml (scripts/lib/compose.mjs).
  *
  *   npm run lanes:zap -- --pack <pack> [--minutes <n>]      spider for <n> minutes (1)
  *
  * The lane never scans the instance other work uses: the spider changes an application's state
- * (Juice Shop solves challenges and announces them). It starts the compose service `<pack>-scan`
+ * (Corner Shop solves challenges and announces them). It starts the compose service `<pack>-scan`
  * (profile `zap`: the application's image, no published port) in a compose project of its own,
- * `web-qa-zap-<pack>`, scans it on that project's network, and removes the project afterwards,
+ * `<project>-zap-<pack>`, scans it on that project's network, and removes the project afterwards,
  * whatever the scan did. A pack without such a service is refused.
  *
  * The pack must also be local: its base URL in the active environment ($QA_<PACK>_BASE_URL first)
- * has to be a loopback address or an application of docker/compose.yml. Any other host is refused
+ * has to be a loopback address or an application of the compose files. Any other host is refused
  * before Docker starts, so a public site such as a pack's demo server is never scanned.
  *
  * The scan is ZAP's Automation Framework plan the lane writes to reports/zap/<pack>-plan.yaml: the
@@ -37,8 +38,9 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { parse, stringify } from 'yaml';
+import { stringify } from 'yaml';
 import { REPO_ROOT } from './lib/cli.mjs';
+import { composeBase, composeProject, composeServices } from './lib/compose.mjs';
 import { loadLocalEnv } from './lib/env.mjs';
 import { activeEnvironment, packVariable } from './lib/qa-config.mjs';
 import { describeExit, exitCodeOf, spawnFailure } from './lib/spawn.mjs';
@@ -77,13 +79,8 @@ export function parseArgs(args) {
   return { pack, minutes };
 }
 
-/** The services of docker/compose.yml, by name. */
-export function composeServices(root = REPO_ROOT) {
-  return parse(readFileSync(join(root, 'docker', 'compose.yml'), 'utf8'))?.services ?? {};
-}
-
 /**
- * The applications of docker/compose.yml, the only hosts besides loopback a pack's base URL may
+ * The applications of the compose files, the only hosts besides loopback a pack's base URL may
  * name: its services outside any profile (the lanes' images and the disposable copies have one).
  */
 export function applicationsOf(services) {
@@ -107,7 +104,7 @@ export function scanServiceOf(services, pack) {
 
 /**
  * Why the lane must not scan a pack whose base URL is `url`, or null when it may: it has to be http
- * or https on a loopback address or on an application of docker/compose.yml.
+ * or https on a loopback address or on an application of the compose files.
  */
 export function targetProblem(url, applications) {
   let parsed;
@@ -122,7 +119,7 @@ export function targetProblem(url, applications) {
   if (LOOPBACK.has(host) || applications.includes(host)) return null;
   return (
     `${parsed.host} is not on this machine. The ZAP lane scans only a pack served from a loopback ` +
-    `address or an application of docker/compose.yml (${applications.join(', ')}); it never scans ` +
+    `address or an application of the compose files (${applications.join(', ')}); it never scans ` +
     'a public or shared host.'
   );
 }
@@ -132,7 +129,7 @@ export function targetProblem(url, applications) {
  * `{ pack, minutes, url, project, service, target }` (`target` is the disposable copy's address on
  * the compose network), or `{ refusal }`.
  */
-export function planScan(args, { environment, services, env = process.env }) {
+export function planScan(args, { environment, services, project = 'web-qa', env = process.env }) {
   const parsed = parseArgs(args);
   if (parsed.refusal) return parsed;
   const entry = environment.packs[parsed.pack];
@@ -151,7 +148,7 @@ export function planScan(args, { environment, services, env = process.env }) {
   if (!scan) {
     return {
       refusal:
-        `docker/compose.yml has no service ${parsed.pack}-scan in the ${ZAP_PROFILE} profile, with ` +
+        `apps/${parsed.pack}/service/compose.yml has no service ${parsed.pack}-scan in the ${ZAP_PROFILE} profile, with ` +
         'an exposed port and none published: the lane scans only a disposable copy of the ' +
         'application, never the instance other work uses.',
     };
@@ -159,7 +156,7 @@ export function planScan(args, { environment, services, env = process.env }) {
   return {
     ...parsed,
     url,
-    project: `web-qa-zap-${parsed.pack}`,
+    project: `${project}-zap-${parsed.pack}`,
     service: scan.name,
     target: `http://${scan.name}:${scan.port}`,
   };
@@ -227,7 +224,7 @@ export function zapPlan(plan) {
 
 /** The `docker compose` arguments of one step, in the scan's own project. */
 export function composeArgs(plan, step) {
-  const base = ['compose', '-p', plan.project, '-f', join('docker', 'compose.yml')];
+  const base = composeBase(REPO_ROOT, plan.project);
   const profile = ['--profile', ZAP_PROFILE];
   if (step === 'up') return [...base, ...profile, 'up', '-d', '--wait', plan.service];
   if (step === 'down') return [...base, ...profile, 'down', '--volumes', '--remove-orphans'];
@@ -411,7 +408,7 @@ export function runScan(plan, io) {
     else {
       io.out.error(
         `zap-lane: removing ${plan.project} failed (${describeExit(down)}); remove it with ` +
-          `docker compose -p ${plan.project} -f docker/compose.yml --profile ${ZAP_PROFILE} down.`,
+          `docker ${composeArgs(plan, 'down').join(' ')}.`,
       );
     }
   }
@@ -464,6 +461,7 @@ function main() {
   const plan = planScan(process.argv.slice(2), {
     environment: activeEnvironment(REPO_ROOT),
     services: composeServices(REPO_ROOT),
+    project: composeProject(REPO_ROOT),
   });
   if (plan.refusal) {
     console.error(`zap-lane: refused: ${plan.refusal}`);

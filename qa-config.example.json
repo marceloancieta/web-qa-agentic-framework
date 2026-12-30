@@ -1,7 +1,7 @@
 {
   "$schema": "./schemas/qa-config.schema.json",
   "project": {
-    "name": "web-qa-example"
+    "name": "web-qa-agentic-framework"
   },
   "app": {
     "default_environment": "local",
@@ -16,7 +16,7 @@
           "juice-shop": {
             "base_url": "http://localhost:3000",
             "allow_writes": true,
-            "recovery": { "command": "docker compose -f docker/compose.yml restart juice-shop" },
+            "recovery": { "command": "node scripts/app-service.mjs restart --pack juice-shop" },
             "actors": {
               "customer": { "account": "provisioned" }
             },
@@ -41,7 +41,7 @@
           "spree": {
             "base_url": "http://localhost:3100",
             "allow_writes": true,
-            "recovery": { "command": "docker compose -f docker/compose.yml restart spree" },
+            "recovery": { "command": "node scripts/app-service.mjs restart --pack spree" },
             "actors": {
               "admin": {
                 "account": "existing",
@@ -127,7 +127,12 @@
           "juice-shop": {
             "base_url": "http://localhost:3000",
             "allow_writes": true,
-            "recovery": { "command": "docker compose -f docker/compose.yml restart juice-shop" },
+            "recovery": { "command": "node scripts/app-service.mjs restart --pack juice-shop" },
+            "ci": {
+              "shards": 4,
+              "lanes": ["a11y", "visual", "web-vitals", "destructive", "zap"],
+              "weekly": ["flake", "lighthouse"]
+            },
             "actors": {
               "customer": { "account": "provisioned" }
             },
@@ -152,7 +157,8 @@
           "spree": {
             "base_url": "http://localhost:3100",
             "allow_writes": true,
-            "recovery": { "command": "docker compose -f docker/compose.yml restart spree" },
+            "recovery": { "command": "node scripts/app-service.mjs restart --pack spree" },
+            "ci": { "lanes": ["a11y", "visual", "zap"] },
             "actors": {
               "admin": {
                 "account": "existing",

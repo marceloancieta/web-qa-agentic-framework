@@ -14,7 +14,7 @@
  * a pack is not safe to rewrite by rule.
  *
  * A pack the core's own code or tests read (they name `apps/<pack>` or the pack as a quoted
- * string) is refused: removing it would break the gates. Juice Shop is such a pack, the worked
+ * string) is refused: removing it would break the gates. Corner Shop is such a pack, the worked
  * example the scaffold and the generation rules are checked against.
  *
  * Exit codes: 0 planned or removed; 1 refused (no such pack, or the core reads it); 2 usage error.
@@ -124,7 +124,7 @@ export async function removalPlan(root, pack) {
 /** Run a removal: `{ code, lines }`, the exit code and what to print. */
 export async function removeApp(root, { name, write = false }) {
   if (!NAME.test(name ?? ''))
-    return { code: 2, lines: ['--name must be a pack name, such as saucedemo.'] };
+    return { code: 2, lines: ['--name must be a pack name, such as demo-store.'] };
   if (!existsSync(join(root, 'apps', name)))
     return { code: 1, lines: [`apps/${name}/ does not exist.`] };
   const readers = coreReaders(root, name);

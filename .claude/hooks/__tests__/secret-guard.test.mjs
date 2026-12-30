@@ -29,7 +29,7 @@ const PRE_TOOL_USE = [
   ['Read an ssh key', pre('Read', { file_path: '/home/u/.ssh/id_rsa' }), 'block'],
   [
     'Read a browser session',
-    pre('Read', { file_path: 'C:\\proj\\.auth\\local\\juice-shop\\customer-0.json' }),
+    pre('Read', { file_path: 'C:\\proj\\.auth\\local\\corner-shop\\customer-0.json' }),
     'block',
   ],
   [
@@ -201,7 +201,7 @@ test('PostToolUse: unkeyed high-entropy token is redacted', async () => {
 for (const [name, text] of [
   ['clean output', 'All 12 tests passed'],
   ['git SHA', 'commit 3f2a9c1be4d5f6a7b8c9d0e1f2a3b4c5d6e7f8a9'],
-  ['long identifier path', 'apps/juice-shop/components/ProductCardWithBasketQuantityStepper.ts'],
+  ['long identifier path', 'apps/corner-shop/components/ProductCardWithBasketQuantityStepper.ts'],
   ['PascalCase identifier', 'CheckoutDeliveryAddressFormComponent2'],
 ]) {
   test(`PostToolUse: ${name} is left untouched`, async () => {

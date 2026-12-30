@@ -5,7 +5,7 @@
 // sets is the session the dashboard opens with. Spree rotates that cookie on its first use and
 // refuses it afterwards, so the sessions are single-use and the core signs in again for each
 // context (helpers/session-store.ts). The `admin` actor is an existing account that
-// `npm run spree:up` makes from the variables qa-config names.
+// `npm run app:up -- --pack spree` makes from the variables qa-config names.
 //
 // Staff are invited, not registered: to provision a member the provider signs the admin in on a
 // request context of its own, makes a role with the actor's permissions

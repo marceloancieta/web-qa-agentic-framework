@@ -16,12 +16,12 @@ messages, how sessions work, what is safe to change. Each one says how it was ob
   `singleUseSessions` so the core signs in again for each context. Observed through the API,
   2026-11-10; Spree's `RefreshToken#rotate!`.
 - **A password change revokes every refresh cookie of the account** (`RefreshToken.revoke_all_for`),
-  so `npm run spree:up` ends the admin's sessions when it sets a new password. Spree's code.
+  so `npm run app:up -- --pack spree` ends the admin's sessions when it sets a new password. Spree's code.
 - **Lockout**: five wrong passwords lock an account for 30 minutes, and the right password is
-  refused meanwhile with "Account temporarily locked. Try again later.". `npm run spree:up` clears
+  refused meanwhile with "Account temporarily locked. Try again later.". `npm run app:up -- --pack spree` clears
   the lockout of the admin; any other account a case locks is its own. Observed with a probe account,
   2026-11-10; Spree configuration.
-- **Rate limits** on sign-in, refresh and the API per client IP are raised in `docker/compose.yml`,
+- **Rate limits** on sign-in, refresh and the API per client IP are raised in `apps/spree/service/compose.yml`,
   since every worker of a run shares one IP.
 
 ## The store and its data
@@ -41,7 +41,7 @@ messages, how sessions work, what is safe to change. Each one says how it was ob
 
 ## Mail
 
-- Every email goes to the mail catcher of `docker/compose.yml` (`SMTP_HOST=mailpit`) and nowhere
+- Every email goes to the mail catcher of `apps/spree/service/compose.yml` (`SMTP_HOST=mailpit`) and nowhere
   else. Spree sends it from a job that runs inside its web process, after the request that caused it
   has answered: a reset email arrived 1.6 s after "Send reset link". Cases wait for the message
   (`mail.waitForMessage`), never for a fixed time. Observed with a probe account, 2026-11-25.
@@ -81,8 +81,8 @@ messages, how sessions work, what is safe to change. Each one says how it was ob
 - The `spree` service keeps its uploaded files (product images) inside its container, and the
   `spree-db` service its rows; neither has a volume. When compose recreates `spree` alone (a change
   to its settings) the rows still name images whose files are gone, and the dashboard's product
-  images answer `404`, which the page health guard reports as broken images. `npm run spree:down`
-  then `npm run spree:up` starts both again with the sample data. Seen 2026-11-25.
+  images answer `404`, which the page health guard reports as broken images. `npm run app:down -- --pack spree`
+  then `npm run app:up -- --pack spree` starts both again with the sample data. Seen 2026-11-25.
 
 - The dashboard is drawn by its scripts after the page loads; a page's heading can appear a moment
   before its form or its rows. The app map waits until the accessibility tree stops changing.

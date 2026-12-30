@@ -5,7 +5,7 @@
 //   exploreServiceOf / composeArgs
 //                  the disposable copy a writing session runs on: the compose service
 //                  `<pack>-explore` (profile `explore`, a port published on 127.0.0.1), started in a
-//                  compose project of its own, `web-qa-explore-<pack>`, and removed at the end.
+//                  compose project of its own, `<project>-explore-<pack>`, and removed at the end.
 //   repoSnapshot / repoChanges
 //                  what changed in the repository between `open` and `close`, outside the sheet.
 //
@@ -16,7 +16,7 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parse as parseYaml } from 'yaml';
+import { composeBase } from './compose.mjs';
 import { gitEnv } from './git.mjs';
 import { isProduction } from './production.mjs';
 import { packVariable } from './qa-config.mjs';
@@ -30,11 +30,6 @@ const LOOPBACK_PORT = /^127\.0\.0\.1:(\d+):\d+$/;
 
 /** The folder of a session's record, relative to the repository root. */
 export const recordDir = (id) => `${EXPLORE_DIR}/${id}`;
-
-/** The services of docker/compose.yml under `root`, by name. */
-export function composeServices(root) {
-  return parseYaml(readFileSync(join(root, 'docker', 'compose.yml'), 'utf8'))?.services ?? {};
-}
 
 /**
  * The disposable copy of a pack for writing sessions: the compose service `<pack>-explore` in the
@@ -52,8 +47,8 @@ export function exploreServiceOf(services, pack) {
 }
 
 /** The `docker compose` arguments that start or remove a session's copy, in its own project. */
-export function composeArgs(copy, step) {
-  const base = ['compose', '-p', copy.project, '-f', join('docker', 'compose.yml')];
+export function composeArgs(root, copy, step) {
+  const base = composeBase(root, copy.project);
   const profile = ['--profile', EXPLORE_PROFILE];
   if (step === 'up')
     return [
@@ -76,7 +71,7 @@ export function composeArgs(copy, step) {
  * @param {object} input.environment    `activeEnvironment`: `{ source, name, production, packs }`
  * @param {object} input.app            the pack's app.json
  * @param {{ name: string, browser: string }[]} input.projects  the device projects (`deviceProjects`)
- * @param {object} [input.services]     the services of docker/compose.yml (`composeServices`)
+ * @param {object} [input.services]     the services of the compose files (`composeServices`)
  * @param {object} [input.env]          the process environment, for QA_<PACK>_BASE_URL
  * @returns {{ refusal: string } | { plan: object }}
  */
@@ -86,6 +81,7 @@ export function planSession({
   app,
   projects,
   services = {},
+  composeName = 'web-qa',
   env = process.env,
 }) {
   const { pack, role, device, driver, writes, minutes } = charter;
@@ -116,7 +112,7 @@ export function planSession({
     copy = exploreServiceOf(services, pack);
     if (!copy)
       return {
-        refusal: `a writing session runs on a disposable copy of the application, and docker/compose.yml has no service ${pack}-explore in the ${EXPLORE_PROFILE} profile with a port published on 127.0.0.1; this charter must say writes: none.`,
+        refusal: `a writing session runs on a disposable copy of the application, and apps/${pack}/service/compose.yml has no service ${pack}-explore in the ${EXPLORE_PROFILE} profile with a port published on 127.0.0.1; this charter must say writes: none.`,
       };
     if (role !== 'anonymous')
       return {
@@ -149,7 +145,7 @@ export function planSession({
       environment: name,
       baseUrl: copyOrigin ?? (override || entry.base_url).replace(/\/+$/, ''),
       origin: copyOrigin ?? configured,
-      copy: copy ? { ...copy, project: `web-qa-explore-${pack}` } : null,
+      copy: copy ? { ...copy, project: `${composeName}-explore-${pack}` } : null,
       routes: charter.routes,
       role,
       device,

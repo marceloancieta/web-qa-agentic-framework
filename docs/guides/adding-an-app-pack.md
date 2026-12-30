@@ -65,6 +65,37 @@ health guard, and the skill `.claude/skills/<pack>-ui/SKILL.md` from
    ([ADR 0012](../adr/0012-performance-lanes.md)). On a host someone else runs, keep the routes
    and runs few.
 
+### Start its application
+
+A pack for an application that already runs somewhere needs nothing here. One that brings its
+application in a container has `apps/<pack>/service/compose.yml`, with a service named after the
+pack, a health check, and the port it publishes on `127.0.0.1`. Then `npm run app:up -- --pack <pack>`
+starts it and waits until it is healthy, `app:restart` serves as the pack's `recovery`, and
+`app:down` removes it with its data. The disposable copies of the ZAP lane and of exploratory
+sessions are the services `<pack>-scan` (profile `zap`) and `<pack>-explore` (profile `explore`) of
+the same file. When starting the containers is not enough, such as an application that needs its
+first account, `apps/<pack>/service/service.mjs` prepares it (`scripts/lib/app-service.mjs` says
+what it exports).
+
+### What the pipelines run
+
+GitHub Actions and Jenkins run the packs of the `ci` environment, so a pack is added to both by
+adding its entry there, and removed by removing it. The entry's `ci` says how much:
+
+```json
+"ci": { "shards": 2, "lanes": ["a11y", "visual"], "weekly": ["flake"] }
+```
+
+Without it the pack's specs run in one shard and no lane does. Name a lane once the pack has a case
+for it: a lane without cases writes no report, and the quality gate fails because it is missing.
+`QA_ENV=ci npm run ci:plan` prints what a pipeline will run, and `npm run config:check` reports a
+lane the pack cannot run. An environment with no pack runs the gates only, and passes.
+
+An existing account is the one thing a pipeline has to be given: GitHub passes no secret to a job
+that does not name it. Add the variables of the pack's actors to the `env` of the `suite` and `lane`
+jobs of `ci.yml`, such as `SHOP_USER: ${{ secrets.SHOP_USER }}`; in Jenkins they come from the agent's
+environment. An account the run creates needs neither.
+
 ### What a run may write
 
 The core aborts the writes an environment does not allow and fails the case that made them, naming

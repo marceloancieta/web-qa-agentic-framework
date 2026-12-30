@@ -32,7 +32,7 @@ with an account that is there before the session; never submit another form or c
    map or answer live; a route the application does not have is reported and the work stops there.
    Never swap in a page that looks similar.
 2. **Check reachability** (`.claude/rules/reachability.md`). A local pack down means
-   starting it (`npm run juice-shop:up`, `npm run spree:up`); anything else that does not answer means stopping with what to check.
+   starting it (`npm run app:up -- --pack juice-shop`, `npm run app:up -- --pack spree`); anything else that does not answer means stopping with what to check.
 3. **Refresh the map when it is stale or misses a route**:
    `npm run app:map -- --pack <pack> --write`, and with `--actor <role>` for the signed-in routes
    (`docs/app-map.<role>.json`), which walks with the state an actor fixture wrote during a spec

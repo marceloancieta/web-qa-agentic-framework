@@ -10,7 +10,7 @@ import { NOT_A_NAME, missingVariableMessage, redactUnlessVariableName } from '..
 const PASTED = 'open-Sesame#42';
 
 test('a variable name is printed, anything else is redacted', () => {
-  for (const name of ['X', 'SAUCEDEMO_PASSWORD', 'JUICE_SHOP_ADMIN_2']) {
+  for (const name of ['X', 'DEMOSTORE_PASSWORD', 'CORNER_SHOP_ADMIN_2']) {
     assert.equal(redactUnlessVariableName(name), name);
   }
   for (const value of [

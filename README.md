@@ -69,7 +69,7 @@ npm run gates
 Then start Juice Shop and run its smoke cases:
 
 ```sh
-npm run juice-shop:up
+npm run app:up -- --pack juice-shop
 npx playwright test --project='juice-shop-*' --grep @smoke
 ```
 

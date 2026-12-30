@@ -1,6 +1,6 @@
 # 0020 - A pack owns everything it needs, so a project can hold only its own
 
-**Status:** Proposed (2026-12-30)
+**Status:** Accepted (2026-12-30)
 
 ## Context
 
@@ -25,10 +25,11 @@ script that publish `create-web-qa`, its author, its description and its README.
 **Whatever exists only because of one pack lives in that pack's folder, and the core finds it by
 reading the pack. Removing a pack is then removing its folder, its skill and its configuration.**
 
-- **A pack declares its application in `app.json` `service`**: its compose file, its containers and,
-  when starting them is not enough, the script that prepares it. `npm run app:up -- --pack <pack>`
-  and `app:down` serve every pack and replace the npm scripts named after one. A pack without
-  `service` starts nothing. The compose files, `spree-up.mjs` and `ci-spree.mjs` move to their packs.
+- **A pack brings its application in `apps/<pack>/service/`**: its compose file and, when starting
+  the containers is not enough, a module that prepares it. The services are found by name and
+  profile, so nothing else declares them. `npm run app:up -- --pack <pack>`, `app:restart` and
+  `app:down` serve every pack and replace the npm scripts named after one. A pack without the folder
+  starts nothing. `ci:pack` replaces `ci:spree`, and the preparation of Spree moves to its pack.
 - **The compose project is named after `project.name` of qa-config**, so two projects on one machine
   start different containers.
 - **The pipelines ask what to run.** `npm run ci:plan` prints, from the environment of qa-config, the

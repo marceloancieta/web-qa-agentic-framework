@@ -6,15 +6,16 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
-  BASELINE,
   candidateRuns,
   findPrevious,
+  laneOf,
   machineIo,
   writePrevious,
 } from '../ci-previous-vitals.mjs';
 
 const REPOSITORY = 'owner/shop';
-const HERE = { repository: REPOSITORY, runNumber: 50 };
+const LANE = laneOf('shop');
+const HERE = { repository: REPOSITORY, runNumber: 50, pack: 'shop' };
 
 const ciRun = (number, changes = {}) => ({
   id: 1000 + number,
@@ -43,12 +44,14 @@ function github(runs, { lanes = {}, artifacts = {} } = {}) {
         const conclusion = Object.hasOwn(lanes, id) ? lanes[id] : 'success';
         return {
           jobs: [
-            { name: 'lane (a11y)', conclusion: 'success' },
-            ...(conclusion ? [{ name: BASELINE.job, conclusion }] : []),
+            // Another pack's lane, and another lane of this one, decide nothing.
+            { name: 'lane (other, web-vitals)', conclusion: 'success' },
+            { name: 'lane (shop, a11y)', conclusion: 'success' },
+            ...(conclusion ? [{ name: LANE.job, conclusion }] : []),
           ],
         };
       }
-      return { artifacts: artifacts[id] ?? [{ name: BASELINE.artifact, expired: false }] };
+      return { artifacts: artifacts[id] ?? [{ name: LANE.artifact, expired: false }] };
     },
   };
 }
@@ -99,11 +102,11 @@ test('no run, no passing lane, no artifact and an expired one each give their re
   );
   assert.equal(
     reasonOf(github([ciRun(49)], { artifacts: { 1049: [] } })),
-    'run 1049 has no lane-web-vitals',
+    'run 1049 has no lane-web-vitals-shop',
   );
   assert.equal(
     reasonOf(github([ciRun(49), ciRun(48)], { artifacts: { 1049: [{ expired: true }] } })),
-    'the lane-web-vitals of run 1049 has expired',
+    'the lane-web-vitals-shop of run 1049 has expired',
   );
 });
 
@@ -119,10 +122,10 @@ const ghOf =
     if (args[0] === 'api') return { status: 0, stdout: JSON.stringify(io.api(args[1])) };
     assert.deepEqual(args.slice(0, 7), [
       ...['run', 'download', '1049', '--repo', REPOSITORY],
-      ...['--name', BASELINE.artifact],
+      ...['--name', LANE.artifact],
     ]);
     if (report !== null) {
-      const file = join(args[8], BASELINE.report);
+      const file = join(args[8], LANE.report);
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, report);
     }
@@ -133,7 +136,7 @@ test("the lane's report is copied to the output file", () => {
   const out = outFile();
   const run = ghOf(github([ciRun(49)]));
   assert.equal(
-    writePrevious(out, ENV, (options) => machineIo({ ...options, run })),
+    writePrevious(out, 'shop', ENV, (options) => machineIo({ ...options, run })),
     null,
   );
   assert.deepEqual(written(out), { suites: [] });
@@ -144,7 +147,9 @@ test('a search that fails leaves its reason in the file, never an earlier report
     const out = outFile();
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, '{"suites":["stale"]}');
-    const reason = writePrevious(out, ENV, (options) => machineIo({ ...options, run, ...extra }));
+    const reason = writePrevious(out, 'shop', ENV, (options) =>
+      machineIo({ ...options, run, ...extra }),
+    );
     assert.deepEqual(written(out), { unavailable: reason });
     return reason;
   };
@@ -178,7 +183,7 @@ test('a search that fails leaves its reason in the file, never an earlier report
 test('outside GitHub Actions the file says that there is nothing to search', () => {
   for (const env of [{}, { ...ENV, GITHUB_RUN_NUMBER: 'x' }, { GITHUB_RUN_NUMBER: '3' }]) {
     const out = outFile();
-    const asked = writePrevious(out, env, () => assert.fail('nothing is asked'));
+    const asked = writePrevious(out, 'shop', env, () => assert.fail('nothing is asked'));
     assert.match(asked, /GITHUB_REPOSITORY and GITHUB_RUN_NUMBER are not set/);
     assert.ok(existsSync(out));
   }

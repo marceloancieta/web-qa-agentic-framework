@@ -35,7 +35,7 @@ nothing to test management and file nothing.
 2. **Check before the gate.** `npm run lint:docs` shows the charter's problems. Reachability
    (`.claude/rules/reachability.md`): a local pack that is down is started; anything else that does
    not answer stops the session before it starts. A role needs a state a spec run wrote; a writing
-   session needs `allow_writes: true` and a `<pack>-explore` service in `docker/compose.yml`, and
+   session needs `allow_writes: true` and a `<pack>-explore` service in `apps/<pack>/service/compose.yml`, and
    Docker running.
 3. **Gate 1, the charter.** Show the charter, the environment (`QA_ENV`), the base URL the session
    will use (the copy's, for a writing session) and the time box. Wait for "go". Change the charter

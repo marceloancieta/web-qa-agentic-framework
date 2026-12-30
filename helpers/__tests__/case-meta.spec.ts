@@ -10,13 +10,13 @@ test('a result is reported under its device, and in a locale project under devic
   expect(deviceLabel(undefined)).toBeUndefined();
 });
 
-const app = { name: 'juice-shop', version: '20.3.0' };
+const app = { name: 'corner-shop', version: '20.3.0' };
 
 test('the identity is pack, version and case id; a title without an id has none', () => {
   expect(caseIdFromTitle('TC-LOGIN-03 Back after logout shows no data @regression')).toBe(
     'TC-LOGIN-03',
   );
-  expect(caseIdentity(app, 'TC-LOGIN-03 Back after logout')).toBe('juice-shop-20.3.0-TC-LOGIN-03');
+  expect(caseIdentity(app, 'TC-LOGIN-03 Back after logout')).toBe('corner-shop-20.3.0-TC-LOGIN-03');
   expect(caseIdentity(app, 'the home page opens @smoke')).toBeNull();
   expect(caseIdFromTitle('see TC-LOGIN-03 for details')).toBeNull();
 });

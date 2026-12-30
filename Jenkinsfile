@@ -1,12 +1,14 @@
 // The CI pipeline for Jenkins (CI-02, CI-04), the same steps as .github/workflows/ci.yml on one
-// agent: gates, the suite in shards one after another, the Spree pack, the lanes, then the merged
-// report, the quality gate and the test-management report. Every step calls an npm script of
-// package.json, apart from the probes of the Node stage; scripts/__tests__/ci-files.test.mjs checks
-// it. What an agent needs and how the job is set up: docs/guides/jenkins.md.
+// agent: gates, each pack's specs in its shards and each of its lanes, one after another, then the
+// merged report, the quality gate and the test-management report. What runs comes from the
+// environment of qa-config (`npm run ci:plan`), so no stage names a pack. Every step calls an npm
+// script of package.json, apart from the probes of the Node stage;
+// scripts/__tests__/ci-files.test.mjs checks it. What an agent needs and how the job is set up:
+// docs/guides/jenkins.md.
 //
 // One QA_RUN_ID covers the whole build. The build has its own compose project, so it never touches
-// a Juice Shop started by hand on the same Docker engine; both publish port 3000, so only one of
-// them runs at a time.
+// an application started by hand on the same Docker engine; both publish the same ports, so only
+// one of them runs at a time.
 
 import groovy.transform.Field
 
@@ -34,17 +36,25 @@ def junitOf(String step) {
 }
 
 /**
- * The Playwright options of a run: the projects, and the workers when WORKERS sets them. A lane
- * that fixes its own workers (the destructive one) takes the projects only, or it refuses to run.
+ * What the plan has for a job, as lists of words: ['shop', '1/4'] for a shard of the suite,
+ * ['shop', 'a11y'] for a lane, ['shop'] for the others. Empty when no pack asks for it.
  */
-def playwrightOptions(boolean withWorkers = true) {
-  String workers = withWorkers ? params.WORKERS?.trim() : ''
-  return '--project="juice-shop-*"' + (workers ? " --workers=${workers}" : '')
+def planned(String job) {
+  String lines = shell(returnStdout: true, "npm run --silent ci:plan -- --list ${job}").trim()
+  return lines ? lines.readLines().collect { it.trim().split(' ') as List } : []
 }
 
-// Set once Juice Shop has been started; the post steps stop it only then.
-@Field boolean juiceShopStarted = false
-@Field boolean spreeStarted = false
+/** Run one entry of the plan: a failure marks the build failed, and the next entries still run. */
+def attempt(String step, String command) {
+  withEnv([junitOf(step)]) {
+    catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+      shell command
+    }
+  }
+}
+
+// Set before the first application starts; the post steps remove them only then.
+@Field boolean applicationsStarted = false
 
 pipeline {
   // Parameters exist only after the first build has read this file; until then the label is empty.
@@ -52,7 +62,6 @@ pipeline {
 
   parameters {
     string(name: 'AGENT_LABEL', defaultValue: '', description: 'Label of the agent that runs the build; empty means any agent.')
-    string(name: 'SHARDS', defaultValue: '4', description: 'How many shards the suite is split into; they run one after another.')
     string(name: 'WORKERS', defaultValue: '', description: 'Playwright workers of each run; empty means the Playwright default. Fewer suit an agent whose browsers are slow.')
     booleanParam(name: 'BROWSER_DEPS', defaultValue: false, description: 'Also install the system packages the browsers need. It needs administrator rights on the agent; once per agent is enough.')
     booleanParam(name: 'FLAKE_LANE', defaultValue: false, description: 'Run only the weekly work: the cited keys, the flake lane, then the Lighthouse lane.')
@@ -75,6 +84,8 @@ pipeline {
     // jenkins-<job>-<build number>: traceable to this build.
     QA_RUN_ID = "${env.BUILD_TAG}"
     COMPOSE_PROJECT_NAME = 'qa-jenkins'
+    // ci:pack gives them to every run that does not fix its own.
+    QA_CI_WORKERS = "${params.WORKERS ?: ''}"
   }
 
   stages {
@@ -130,97 +141,33 @@ pipeline {
       when { expression { !flakeBuild() } }
       steps {
         script {
-          juiceShopStarted = true
-          shell 'npm run juice-shop:up'
-          int total = params.SHARDS as int
-          for (int shard = 1; shard <= total; shard++) {
-            // Each shard adds its blob (report-<shard>.zip) next to the earlier ones instead of
-            // emptying the folder. A failing shard marks the build failed; the next ones still run.
-            withEnv(['QA_BLOB_REPORT=1', 'PWTEST_BLOB_DO_NOT_REMOVE=1', junitOf("suite-${shard}")]) {
-              catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-                shell "npm test -- ${playwrightOptions()} --shard=${shard}/${total}"
-              }
+          applicationsStarted = true
+          // Each run adds its blob next to the earlier ones instead of emptying the folder.
+          withEnv(['QA_BLOB_REPORT=1', 'PWTEST_BLOB_DO_NOT_REMOVE=1']) {
+            for (entry in planned('suite')) {
+              String shard = entry[1]
+              attempt("suite-${entry[0]}-${shard.split('/')[0]}",
+                "npm run ci:pack -- --pack ${entry[0]} --shard=${shard}")
             }
           }
         }
       }
     }
 
-    // The Spree pack (FUT-01): `ci:spree` starts Spree in the build's compose project, gives its admin
-    // a placeholder address and a password generated for the build when the agent names none, and
-    // runs the pack's specs. Its blob joins the shards' in the report.
-    stage('Spree') {
-      when { expression { !flakeBuild() } }
-      steps {
-        script {
-          spreeStarted = true
-          String workers = params.WORKERS?.trim()
-          withEnv(['QA_BLOB_REPORT=1', 'PWTEST_BLOB_DO_NOT_REMOVE=1', junitOf('spree')]) {
-            catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-              shell 'npm run ci:spree' + (workers ? " -- --workers=${workers}" : '')
-            }
-          }
-        }
-      }
-    }
-
+    // The packs' applications are the ones the Suite stage started, so the plan puts the
+    // destructive lane, which restarts one, last.
     stage('Lanes') {
       when { expression { !flakeBuild() } }
       steps {
-        // One Juice Shop for the lanes, so the destructive one, which restarts it, goes last.
-        // A failing lane marks the build failed; the next lanes and the report still run.
-        withEnv([junitOf('a11y')]) {
-          catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-            shell "npm run lanes:a11y -- ${playwrightOptions()}"
-          }
-        }
-        // The Spree pack's accessibility sweep (SP-01) on the Spree the Spree stage started: a second
-        // `ci:spree` keeps its data and sets the admin's password to the one this call holds. It
-        // writes reports/lanes/a11y-spree.json.
         script {
-          spreeStarted = true
-          String workers = params.WORKERS?.trim()
-          withEnv([junitOf('a11y-spree')]) {
-            catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-              shell 'npm run ci:spree -- --lane a11y' + (workers ? " --workers=${workers}" : '')
-            }
+          for (entry in planned('lane')) {
+            attempt("${entry[1]}-${entry[0]}",
+              "npm run ci:pack -- --pack ${entry[0]} --lane ${entry[1]}")
           }
-        }
-        // The pinned container reaches Juice Shop on the compose network: the host publishes the
-        // port on its loopback only, out of a container's reach.
-        withEnv([junitOf('visual'), 'QA_JUICE_SHOP_BASE_URL=http://juice-shop:3000']) {
-          catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-            shell "npm run lanes:visual -- ${playwrightOptions()}"
-          }
-        }
-        // The Spree pack's visual cases (SP-02) on the same Spree, in the pinned container, which
-        // reaches Spree on the compose network. It writes reports/lanes/visual-spree.json.
-        script {
-          String workers = params.WORKERS?.trim()
-          withEnv([junitOf('visual-spree')]) {
-            catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-              shell 'npm run ci:spree -- --lane visual' + (workers ? " --workers=${workers}" : '')
-            }
-          }
-        }
-        // The ZAP baseline lane scans a disposable copy of each local pack, which it starts and
-        // removes in a compose project of its own, never the build's.
-        catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-          shell 'npm run lanes:zap -- --pack juice-shop'
-        }
-        catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-          shell 'npm run lanes:zap -- --pack spree'
-        }
-        // Web vitals against the ci budgets (ADR 0012, GATE-15), on one worker and before the
-        // destructive lane restarts Juice Shop.
-        withEnv([junitOf('web-vitals')]) {
-          catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-            shell "npm run lanes:web-vitals -- ${playwrightOptions(false)}"
-          }
-        }
-        withEnv([junitOf('destructive')]) {
-          catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-            shell "npm run lanes:destructive -- ${playwrightOptions(false)}"
+          // A disposable copy of each pack, which the lane starts and removes in a compose project
+          // of its own, never the build's.
+          for (entry in planned('zap')) {
+            attempt("zap-${entry[0]}", "npm run lanes:zap -- --pack ${entry[0]}")
           }
         }
       }
@@ -229,10 +176,15 @@ pipeline {
     stage('Report') {
       when { expression { !flakeBuild() } }
       steps {
-        shell 'npm run ci:merge'
-        // No --previous: a build cannot read another one's artifacts without a plugin the agent does
-        // not need otherwise, so the web vitals are judged by their budgets alone (ADR 0018).
-        shell 'npm run quality:gate -- --report reports/playwright.json --report reports/lanes/a11y.json --report reports/lanes/a11y-spree.json --report reports/lanes/visual.json --report reports/lanes/visual-spree.json --report reports/lanes/destructive.json --report reports/lanes/web-vitals.json'
+        script {
+          // Without a pack in the environment nothing ran, and there is nothing to judge.
+          if (planned('report')) {
+            shell 'npm run ci:merge'
+            // No --previous: a build cannot read another one's artifacts without a plugin the agent
+            // does not need otherwise, so the web vitals are judged by their budgets (ADR 0018).
+            shell 'npm run quality:gate -- --planned .'
+          }
+        }
       }
       post {
         always {
@@ -243,9 +195,13 @@ pipeline {
           }
           // The workspace's local store holds no case, so the run goes to allure-report, which keeps
           // no definitions and reports it whole, as in the GitHub workflow (CI-15).
-          catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-            withEnv(['QA_TM_PROVIDER=allure-report']) {
-              shell 'npm run tm:report'
+          script {
+            if (planned('report')) {
+              catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                withEnv(['QA_TM_PROVIDER=allure-report']) {
+                  shell 'npm run tm:report'
+                }
+              }
             }
           }
         }
@@ -268,11 +224,10 @@ pipeline {
       when { expression { flakeBuild() } }
       steps {
         script {
-          juiceShopStarted = true
-        }
-        shell 'npm run juice-shop:up'
-        withEnv([junitOf('flake')]) {
-          shell "npm run lanes:flake -- ${playwrightOptions()}"
+          applicationsStarted = true
+          for (entry in planned('flake')) {
+            attempt("flake-${entry[0]}", "npm run ci:pack -- --pack ${entry[0]} --lane flake")
+          }
         }
       }
     }
@@ -282,8 +237,11 @@ pipeline {
     stage('Lighthouse lane') {
       when { expression { flakeBuild() } }
       steps {
-        catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-          shell 'npm run lanes:lighthouse -- --pack juice-shop'
+        script {
+          for (entry in planned('lighthouse')) {
+            attempt("lighthouse-${entry[0]}",
+              "npm run ci:pack -- --pack ${entry[0]} --lane lighthouse")
+          }
         }
       }
     }
@@ -296,11 +254,8 @@ pipeline {
     }
     cleanup {
       script {
-        if (juiceShopStarted) {
-          shell(returnStatus: true, 'npm run juice-shop:down')
-        }
-        if (spreeStarted) {
-          shell(returnStatus: true, 'npm run spree:down')
+        if (applicationsStarted) {
+          shell(returnStatus: true, 'npm run app:down')
         }
       }
     }

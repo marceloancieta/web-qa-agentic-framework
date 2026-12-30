@@ -6,11 +6,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { REPO_ROOT } from '../lib/cli.mjs';
+import { composeServices } from '../lib/compose.mjs';
 import { DEPENDENCY_UPDATES } from '../changelog.mjs';
 import { APT_CACHE_PATH } from '../ci-browsers.mjs';
 import { titleProblem } from '../commit-title.mjs';
-import { BASELINE } from '../ci-previous-vitals.mjs';
-import { LANES } from '../lanes.mjs';
+import { BASELINE, laneOf } from '../ci-previous-vitals.mjs';
+import { CHANGE_LANES, ciPlan, WEEKLY_LANES } from '../lib/ci-plan.mjs';
 
 const scripts = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8')).scripts;
 const workflow = parse(readFileSync(join(REPO_ROOT, '.github', 'workflows', 'ci.yml'), 'utf8'));
@@ -34,12 +35,9 @@ export function notAnNpmScript(line) {
   const command = line.replace(/^(?:[A-Z_]+=\S*\s+)+/, '').trim();
   if (TOOLCHAIN.some((pattern) => pattern.test(command))) return null;
   if (command === INSTALL || /^npm test(?:\s|$)/.test(command)) return null;
-  const run = /^npm run ([\w:-]+)(\$\{\{ matrix\.\w+ \}\})?(?:\s|$)/.exec(command);
+  const run = /^npm run (?:--silent )?([\w:-]+)(?:\s|$)/.exec(command);
   if (/^npm (?:ci|install|i)\b/.test(command)) return `"${command}" is not "${INSTALL}"`;
   if (!run) return `"${command}" does not call an npm script`;
-  // The workflow names a lane through its matrix (lanes:${{ matrix.lane }}); the lanes test below
-  // checks each value of the matrix.
-  if (run[2]) return null;
   return Object.hasOwn(scripts, run[1])
     ? null
     : `npm run ${run[1]}: no such script in package.json`;
@@ -154,56 +152,82 @@ test('no pipeline reports to Allure TestOps or binds a credential', () => {
   assert.equal(jenkinsfile.match(/withCredentials/g), null);
 });
 
-// A lane refuses an option it fixes itself (lanes.mjs), so the Jenkinsfile's WORKERS never reaches
-// a lane that fixes its workers.
-test('a lane that fixes its workers gets none from the Jenkinsfile', () => {
-  const fixed = Object.entries(LANES)
-    .filter(([, lane]) => (lane.args ?? []).some((arg) => arg.startsWith('--workers')))
-    .map(([name]) => name);
-  assert.ok(fixed.includes('destructive'));
-  for (const name of fixed) {
-    const calls = jenkinsCommands().filter((line) => line.startsWith(`npm run lanes:${name} `));
-    assert.ok(calls.length > 0, name);
-    for (const call of calls) assert.match(call, /\$\{playwrightOptions\(false\)\}/, name);
+// CI-18: both pipelines take their packs, shards and lanes from qa-config, so a project with other
+// packs, or with none, keeps these files as they are.
+const PLAN = ciPlan(
+  JSON.parse(readFileSync(join(REPO_ROOT, 'qa-config.example.json'), 'utf8')).app.environments.ci
+    .packs,
+);
+const outputOf = (job) => `needs.plan.outputs.${job}`;
+/** Each job of the workflow that runs what the plan lists, and the list it reads. */
+const PLANNED = {
+  suite: 'suite',
+  lane: 'lane',
+  zap: 'zap',
+  flake: 'flake',
+  performance: 'lighthouse',
+};
+
+test('no pipeline names a pack', () => {
+  const packs = readdirSync(join(REPO_ROOT, 'apps'));
+  const files = workflowFiles().map((name) => [name, readFileSync(join(WORKFLOWS, name), 'utf8')]);
+  for (const [file, text] of [...files, ['Jenkinsfile', jenkinsfile]])
+    for (const pack of packs) assert.ok(!text.includes(pack), `${file} names ${pack}`);
+});
+
+test('the workflow runs what the plan lists, and nothing where it lists nothing', () => {
+  const { plan } = workflow.jobs;
+  assert.equal(plan.if, undefined, 'the weekly jobs need it too');
+  assert.equal(plan.steps.at(-1).run, 'npm run ci:plan -- --github');
+  assert.deepEqual(
+    plan.outputs,
+    Object.fromEntries(Object.keys(PLAN).map((job) => [job, `\${{ steps.plan.outputs.${job} }}`])),
+  );
+  for (const [job, list] of Object.entries(PLANNED)) {
+    const { needs, strategy, if: condition } = workflow.jobs[job];
+    assert.ok([needs].flat().includes('plan'), job);
+    // GitHub fails a matrix without entries, so the job is skipped instead (ci-needs.mjs).
+    assert.ok(condition.includes(`${outputOf(list)} != '[]'`), `${job}: ${condition}`);
+    assert.deepEqual(strategy.matrix, { include: `\${{ fromJSON(${outputOf(list)}) }}` }, job);
+    assert.equal(strategy['fail-fast'], false, job);
   }
+  assert.ok(workflow.jobs.report.if.includes(`${outputOf('report')} != '[]'`));
 });
 
-test('the lanes the workflow runs are scripts, and the quality gate reads each one report', () => {
-  const lanes = workflow.jobs.lane.strategy.matrix.lane;
-  for (const lane of lanes) assert.ok(Object.hasOwn(scripts, `lanes:${lane}`), lane);
-  const gate = workflowCommands().find((line) => line.startsWith('npm run quality:gate'));
-  for (const lane of lanes) assert.ok(gate.includes(`reports/lanes/${lane}.json`), lane);
-  assert.ok(gate.includes('reports/playwright.json'));
+test('the Jenkinsfile runs every list of the plan', () => {
+  const read = [...jenkinsfile.matchAll(/\bplanned\('(\w+)'\)/g)].map(([, job]) => job);
+  assert.deepEqual([...new Set(read)].sort(), Object.keys(PLAN).sort());
+  assert.match(jenkinsfile, /QA_CI_WORKERS = "\$\{params\.WORKERS \?: ''\}"/);
 });
 
-// GATE-15: the web vitals lane gates each change once its budgets were calibrated (ADR 0012): it is
-// a lane of the matrix and of the Jenkins Lanes stage, and the quality gate reads its report in
-// both. Lighthouse, whose scores vary with the hardware, stays in the weekly work only.
-test('the web vitals lane gates each change, and Lighthouse stays weekly', () => {
-  assert.ok(workflow.jobs.lane.strategy.matrix.lane.includes('web-vitals'));
-  const performance = workflow.jobs.performance.steps.map((step) => step.run).filter(Boolean);
-  assert.ok(!performance.some((run) => run.includes('lanes:web-vitals')), 'not in the weekly job');
-  assert.ok(performance.some((run) => run.startsWith('npm run lanes:lighthouse')));
+test('what a job writes has the name of its pack, so no artifact replaces another', () => {
+  for (const [job] of Object.entries(PLANNED)) {
+    const upload = workflow.jobs[job].steps.find((step) => step.uses?.includes('upload-artifact@'));
+    assert.match(upload.with.name, /\$\{\{ matrix\.pack \}\}/, job);
+  }
+  assert.match(workflow.jobs.suite.steps.at(-1).with.name, /\$\{\{ matrix\.shard \}\}/);
+});
 
-  const stage = (name) =>
-    new RegExp(`stage\\('${name}'\\) \\{([\\s\\S]*?)\\n {4}\\}\\n`).exec(jenkinsfile)?.[1] ?? '';
-  const lanes = stage('Lanes');
-  assert.match(lanes, /when \{ expression \{ !flakeBuild\(\) \} \}/);
-  assert.match(lanes, /shell "npm run lanes:web-vitals -- \$\{playwrightOptions\(false\)\}"/);
-  // Before the destructive lane, which restarts Juice Shop.
-  assert.ok(lanes.indexOf('lanes:web-vitals') < lanes.indexOf('lanes:destructive'));
-  const weekly = stage('Lighthouse lane');
+test('the quality gate and the triage read the reports the plan lists', () => {
+  const gate = (commands) => commands.find((line) => line.startsWith('npm run quality:gate'));
+  assert.match(gate(workflowCommands()), /^npm run quality:gate -- --planned \. /);
+  assert.equal(gate(jenkinsCommands()), 'npm run quality:gate -- --planned .');
+  const { env, jobs } = summaryFlow();
+  assert.equal(env.QA_ENV, workflow.env.QA_ENV, 'the environment of the run it reads');
+  const triage = jobs.summary.steps.find((step) => step.run?.startsWith('npm run triage '));
+  assert.match(triage.run, / --out (\S+) --planned \1$/);
+});
+
+// GATE-15: the web vitals lane gates each change once its budgets were calibrated (ADR 0012).
+// Lighthouse, whose scores vary with the hardware, stays in the weekly work only.
+test('Lighthouse stays weekly in both pipelines', () => {
+  assert.ok(!CHANGE_LANES.includes('lighthouse') && WEEKLY_LANES.includes('lighthouse'));
+  assert.match(
+    workflow.jobs.performance.steps.map((step) => step.run).join('\n'),
+    /--lane lighthouse/,
+  );
+  const weekly = /stage\('Lighthouse lane'\) \{([\s\S]*?)\n {4}\}\n/.exec(jenkinsfile)[1];
   assert.match(weekly, /when \{ expression \{ flakeBuild\(\) \} \}/);
-  assert.match(weekly, /npm run lanes:lighthouse/);
-  assert.equal(jenkinsCommands().filter((line) => line.includes('lanes:web-vitals')).length, 1);
-
-  const gates = [
-    workflowCommands().find((line) => line.startsWith('npm run quality:gate')),
-    jenkinsCommands().find((line) => line.startsWith('npm run quality:gate')),
-  ];
-  for (const gate of gates) assert.ok(gate.includes('reports/lanes/web-vitals.json'), gate);
-  const reportsOf = (gate) => gate.match(/--report \S+/g);
-  assert.deepEqual(reportsOf(gates[0]), reportsOf(gates[1]), 'both judge the same reports');
 });
 
 // GATE-19: the quality gate compares the web vitals with the last run on main (ADR 0018). The names
@@ -213,18 +237,20 @@ test('the report job compares the web vitals with the previous run on main', () 
   const { lane, report } = workflow.jobs;
   assert.equal(BASELINE.workflow, 'ci.yml');
   assert.deepEqual(workflow.on.push.branches, [BASELINE.branch]);
-  assert.ok(lane.strategy.matrix.lane.includes('web-vitals'));
+  // GitHub names a matrix job after the values of its entry, in their order.
   assert.equal(lane.name, undefined, 'the job keeps the name GitHub gives a matrix entry');
-  assert.equal(BASELINE.job, 'lane (web-vitals)');
+  const entry = ciPlan({ shop: { ci: { lanes: ['web-vitals'] } } }).lane[0];
+  assert.equal(laneOf('shop').job, `lane (${Object.values(entry).join(', ')})`);
   const upload = lane.steps.find((step) => step.uses?.startsWith('actions/upload-artifact@'));
-  assert.equal(upload.with.name.replace('${{ matrix.lane }}', 'web-vitals'), BASELINE.artifact);
+  const name = upload.with.name.replace('${{ matrix.lane }}', entry.lane);
+  assert.equal(name.replace('${{ matrix.pack }}', entry.pack), laneOf('shop').artifact);
   assert.equal(upload.with['retention-days'], "${{ matrix.lane == 'web-vitals' && 90 || 14 }}");
 
   const runs = report.steps.map((step) => step.run ?? '');
   const fetch = runs.indexOf('npm run ci:previous-vitals');
   const gate = runs.findIndex((run) => run.startsWith('npm run quality:gate'));
   assert.ok(fetch >= 0 && fetch < gate, 'the fetch comes before the gate');
-  assert.match(runs[gate], / --previous reports\/previous\/web-vitals\.json$/);
+  assert.match(runs[gate], / --previous reports\/previous$/);
   assert.equal(report.steps[fetch]['continue-on-error'], true);
   assert.deepEqual(report.steps[fetch].env, { GH_TOKEN: '${{ github.token }}' });
   assert.deepEqual(report.permissions, { contents: 'read', actions: 'read' });
@@ -244,14 +270,6 @@ test('one QA_RUN_ID covers a run and its re-runs: the run id, never the attempt'
   assert.doesNotMatch(
     readFileSync(join(REPO_ROOT, '.github', 'workflows', 'ci.yml'), 'utf8'),
     /QA_RUN_ID:.*run_attempt/,
-  );
-});
-
-test('the shard list and its total agree', () => {
-  const { shard, total } = workflow.jobs.suite.strategy.matrix;
-  assert.deepEqual(
-    shard,
-    Array.from({ length: total[0] }, (_, index) => index + 1),
   );
 });
 
@@ -448,7 +466,7 @@ test('every job that installs the browsers restores the apt packages first', () 
       assert.deepEqual(aptCacheProblems(steps), [], `${name}: ${id}`);
     }
   }
-  assert.ok(installs >= 6);
+  assert.ok(installs >= 5);
 });
 
 test('every job of the GitHub workflow has a time limit', () => {
@@ -472,7 +490,8 @@ test('the check of a new project runs in the framework only, and is green elsewh
 test('the required job depends on every other job of the change', () => {
   const { jobs } = workflow;
   // The weekly jobs (flake, performance) run on the schedule and on demand, never for a change.
-  const weekly = (name) => /^github\.event_name == 'schedule' \|\|/.test(jobs[name].if ?? '');
+  const weekly = (name) =>
+    /^\$\{\{ \(github\.event_name == 'schedule' \|\|/.test(jobs[name].if ?? '');
   assert.ok(weekly('flake') && weekly('performance'));
   const others = Object.keys(jobs).filter((name) => name !== 'required' && !weekly(name));
   assert.deepEqual([...jobs.required.needs].sort(), others.sort());
@@ -498,13 +517,9 @@ test('the app map drift workflow reads only, on a schedule, in an environment qa
     (job.steps ?? []).filter((step) => typeof step.run === 'string').map((step) => step.run.trim()),
   );
   assert.ok(commands.includes('npm run app:drift'));
-  // Every local pack of the environment is started before the walk; a public one needs nothing.
-  for (const [pack, entry] of Object.entries(environment.packs)) {
-    if (/^https?:\/\/localhost[:/]/.test(entry.base_url)) {
-      const up = commands.indexOf(`npm run ${pack}:up`);
-      assert.ok(up >= 0 && up < commands.indexOf('npm run app:drift'), `${pack} is started first`);
-    }
-  }
+  // Every pack that brings its application is started before the walk.
+  const up = commands.indexOf('npm run app:up');
+  assert.ok(up >= 0 && up < commands.indexOf('npm run app:drift'));
 });
 
 // A model in CI (FUT-18, ADR 0016). A workflow that runs the triage summary, or names its key, keeps
@@ -602,18 +617,6 @@ test('no other workflow and no Jenkins build runs the summary or names its key',
   }
 });
 
-test('the summary workflow triages every report the quality gate of the run read', () => {
-  const reportsOf = (command) => [...command.matchAll(/--report (\S+)/g)].map(([, file]) => file);
-  const gate = workflowCommands().find((line) => line.startsWith('npm run quality:gate'));
-  const triage = summaryFlow()
-    .jobs.summary.steps.map((step) => step.run ?? '')
-    .find((run) => run.startsWith('npm run triage '));
-  assert.deepEqual(
-    reportsOf(triage),
-    reportsOf(gate).map((file) => `reports/latest-main/${file}`),
-  );
-});
-
 // Cited keys over the network (FUT-17): the gates cannot reach such a tracker, so a scheduled job
 // does. It only reads, has a time limit, takes the variables the adapters read by default, and no
 // check of a change waits for it.
@@ -649,13 +652,11 @@ test('the weekly Jenkins build reads a network tracker without stopping the lane
 });
 
 // The workflows on the local machine (CI-05): `act` runs each job in a container of the image
-// `.actrc` maps to its runner label, on the compose network, where Juice Shop answers by its service
-// name; and it sets ACT, which skips the artifact steps its artifact server cannot serve.
+// `.actrc` maps to its runner label, on the host's network, where each application is at its CI URL; and it sets ACT, which skips the artifact steps its artifact server cannot serve.
 const actrc = readFileSync(join(REPO_ROOT, '.actrc'), 'utf8')
   .split('\n')
   .map((line) => line.trim())
   .filter((line) => line && !line.startsWith('#'));
-const compose = parse(readFileSync(join(REPO_ROOT, 'docker', 'compose.yml'), 'utf8'));
 
 /** The artifact steps of a workflow that would also run under act. */
 export function artifactStepsUnderAct(workflowText) {
@@ -696,17 +697,19 @@ test('.actrc gives every runner label of every workflow an image', () => {
   for (const label of new Set(labels)) assert.ok(mapped.includes(label), label);
 });
 
-test('.actrc runs one job at a time on the host network, where Juice Shop is at its CI URL', () => {
-  // Every job shares the one Juice Shop of the host, which the destructive lane restarts.
+test('.actrc runs one job at a time on the host network, where each application is at its CI URL', () => {
+  // Every job shares the applications of the host, which the destructive lane restarts.
   assert.ok(actrc.includes('--concurrent-jobs 1'), 'one job at a time');
   // The published port binds the host's loopback, which only the host network reaches; the
-  // service name would change the origin the application sees (Juice Shop offers its Google
-  // login on localhost only).
+  // service name would change the origin the application sees (a social login may be
+  // offered on localhost only).
   assert.ok(actrc.includes('--network host'), 'the host network');
   assert.ok(!actrc.some((line) => /_BASE_URL=/.test(line)), 'no base URL of its own');
-  const ci = JSON.parse(readFileSync(join(REPO_ROOT, 'qa-config.example.json'), 'utf8')).app
-    .environments.ci.packs['juice-shop'].base_url;
-  const published = compose.services['juice-shop'].ports[0].split(':');
-  assert.equal(ci, `http://localhost:${published.at(-2)}`, 'CI reaches the published port');
-  assert.equal(published[0], '127.0.0.1');
+  const { packs } = JSON.parse(readFileSync(join(REPO_ROOT, 'qa-config.example.json'), 'utf8')).app
+    .environments.ci;
+  const services = composeServices(REPO_ROOT);
+  for (const [pack, { base_url }] of Object.entries(packs).filter(([name]) => services[name])) {
+    const published = String(services[pack].ports[0]).split(':');
+    assert.equal(base_url, `http://localhost:${published.at(-2)}`, `CI reaches ${pack}`);
+  }
 });

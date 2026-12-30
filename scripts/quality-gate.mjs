@@ -21,26 +21,30 @@
  * A run that wrote in production under an exception (`scripts/lib/production.mjs`) says so below the
  * checks, with who allowed it, until when and why.
  *
- *   node scripts/quality-gate.mjs [--report <playwright.json>]... [--results <allure-results>]
- *                                 [--previous <web-vitals.json>] [--mutation <mutation.json>]...
+ *   node scripts/quality-gate.mjs [--report <playwright.json>]... [--planned <dir>]
+ *                                 [--results <allure-results>] [--previous <file or dir>]...
+ *                                 [--mutation <mutation.json>]...
  *                                 [--summary <file.md>] [--root <dir>]
  *
  * The report defaults to $QA_JSON_REPORT, then reports/playwright.json, which every suite run
  * writes. Several `--report`s are read as one run: in CI, the sharded matrix merged by
- * `npm run ci:merge` and the reports of the lanes, all with one QA_RUN_ID. A report is refused when
+ * `npm run ci:merge` and the reports of the lanes, all with one QA_RUN_ID. `--planned <dir>`
+ * reads the ones `npm run ci:plan` lists for the environment, under that folder, so one that a job
+ * never wrote is missed. A report is refused when
  * it is not of the latest run (`staleReasons`), and when it is a fault run's, whose failures are
  * expected (`faultRunReasons`, ADR 0017). `--previous` is the web vitals lane's report of an
- * earlier run, or what `npm run ci:previous-vitals` wrote; one that is missing, unreadable or of an
+ * earlier run, or a folder of them, or what `npm run ci:previous-vitals` wrote; one that is missing, unreadable or of an
  * older format means no comparison, with the reason, and changes no verdict. `--mutation` alone
  * judges only the mutation score, with no run report: mutation testing runs on demand, apart from
  * the suite. Exit codes: 0 PASS or REVIEW; 1 FAIL, SKIPPED (every check), no report or a refused
  * report; 2 usage error, or a qa-config without `quality_gate` thresholds.
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { plannedReports } from './lib/ci-plan.mjs';
 import { REPO_ROOT } from './lib/cli.mjs';
 import { PRODUCTION_ANNOTATION } from './lib/production.mjs';
 import { gateChecks, readConfig } from './lib/qa-config.mjs';
@@ -137,6 +141,29 @@ export function readPrevious(file, runIds = []) {
   } catch (error) {
     return { reason: `cannot read ${file} (${error.message})` };
   }
+}
+
+/**
+ * The earlier runs of several `--previous`, as one: each pack has a report of its own, and a folder
+ * stands for the JSON files in it. What one file lacks takes nothing from what the others hold.
+ */
+export function readPreviousOf(paths, runIds = []) {
+  const files = paths.flatMap((path) =>
+    statSync(path, { throwIfNoEntry: false })?.isDirectory()
+      ? readdirSync(path)
+          .filter((name) => name.endsWith('.json'))
+          .sort()
+          .map((name) => join(path, name))
+      : [path],
+  );
+  if (files.length === 0) return { reason: `no report in ${paths.join(', ')}` };
+  const read = files.map((file) => readPrevious(file, runIds));
+  const held = read.filter(({ measurements }) => measurements);
+  if (held.length === 0) return { reason: [...new Set(read.map((one) => one.reason))].join('; ') };
+  return {
+    run: [...new Set(held.map(({ run }) => run))].filter(Boolean).join(', ') || null,
+    measurements: held.flatMap(({ measurements }) => measurements),
+  };
 }
 
 function bandBelow(value, { fail_below_pct: fail, review_below_pct: review }) {
@@ -351,7 +378,8 @@ function main() {
       options: {
         report: { type: 'string', multiple: true },
         results: { type: 'string' },
-        previous: { type: 'string' },
+        planned: { type: 'string' },
+        previous: { type: 'string', multiple: true },
         mutation: { type: 'string', multiple: true },
         summary: { type: 'string' },
         root: { type: 'string' },
@@ -381,7 +409,10 @@ function main() {
     process.exit(2);
   }
   const reportFiles = (
-    values.report ?? [process.env.QA_JSON_REPORT || join(root, 'reports', 'playwright.json')]
+    values.report ??
+    plannedReports(values.planned, root) ?? [
+      process.env.QA_JSON_REPORT || join(root, 'reports', 'playwright.json'),
+    ]
   ).map((file) => resolve(file));
   const missing = reportFiles.filter((file) => !existsSync(file));
   if (missing.length) {
@@ -406,8 +437,8 @@ function main() {
   const combined = { suites: reports.flatMap((report) => report.suites ?? []) };
   let previous;
   if (values.previous && gate.web_vitals)
-    previous = readPrevious(
-      resolve(values.previous),
+    previous = readPreviousOf(
+      values.previous.map((file) => resolve(file)),
       reports.map((report) => reportRun(report).runId),
     );
   else if (values.previous)

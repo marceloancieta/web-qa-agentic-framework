@@ -19,6 +19,8 @@ import { pathToFileURL } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { REPO_ROOT } from './lib/cli.mjs';
+import { ciProblems } from './lib/ci-plan.mjs';
+import { composeServices } from './lib/compose.mjs';
 import { defaultProjects, deviceProjects } from './lib/devices.mjs';
 import { manifestPatternErrors } from './lib/evidence-pattern-check.mjs';
 import { localeProblems } from './lib/locales.mjs';
@@ -111,6 +113,7 @@ export function semanticErrors(config, root = REPO_ROOT) {
   const errors = [];
   const app = config.app ?? {};
   const environments = app.environments ?? {};
+  const services = composeServices(root);
   if (app.environments && !(app.default_environment in environments)) {
     errors.push(
       `app.default_environment "${app.default_environment}" is not one of: ${Object.keys(environments).join(', ')}`,
@@ -120,6 +123,7 @@ export function semanticErrors(config, root = REPO_ROOT) {
     for (const [pack, entry] of Object.entries(environment?.packs ?? {})) {
       const at = `app.environments.${name}.packs.${pack}`;
       errors.push(...packErrors(at, entry ?? {}));
+      errors.push(...ciProblems(at, pack, entry ?? {}, { services }));
       errors.push(...packWriteErrors(at, pack, entry ?? {}, packWrites(root, pack)));
       errors.push(...productionErrors(at, isProduction(name, environment), entry ?? {}));
     }

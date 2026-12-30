@@ -54,9 +54,11 @@ Add the team's own applications with `npm run scaffold:app`
 ## 3. Get the CI green
 
 1. `npm run gates` passes on the machine first; the `pre-push` hook runs it on every push.
-2. The workflows need no secrets: the CI starts Juice Shop in Docker and runs the `ci` environment
-   of qa-config. A pack of the team's own needs its URL in the `ci` environment and its accounts as
-   repository secrets, read through the variables its actors name (never written in a file).
+2. The workflows run the packs of the `ci` environment of qa-config and start the ones that bring
+   their application. A pack of the team's own needs its URL there, its shards and lanes, and its
+   accounts as repository secrets
+   ([what the pipelines run](adding-an-app-pack.md#what-the-pipelines-run)). Jenkins runs the same
+   plan ([Jenkins](jenkins.md)).
 3. Apply the repository settings the CI relies on ([repository settings](../repository-settings.md)):
    the required checks on `main` (without `CodeQL` in a private repository), squash merges and a
    linear history.

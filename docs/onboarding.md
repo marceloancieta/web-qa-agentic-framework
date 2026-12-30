@@ -51,16 +51,16 @@ cp qa-config.example.json qa-config.json   # optional: without it, the example i
 ## 4. A first run
 
 ```sh
-npm run juice-shop:up
+npm run app:up -- --pack juice-shop
 npx playwright test --project='juice-shop-*' --grep @smoke
 npx playwright show-report
 ```
 
-- `juice-shop:up` starts the container and waits until it is healthy; `juice-shop:down` removes it,
+- `app:up` starts the container and waits until it is healthy; `app:down` removes it,
   and the next start has an empty database.
 - The Spree pack runs the same way: set `SPREE_ADMIN_EMAIL` and `SPREE_ADMIN_PASSWORD` in `.env`,
-  then `npm run spree:up` starts Spree, its database and the mail catcher Spree sends every email
-  to (Mailpit, `http://localhost:8025`), makes that admin and loads the sample data; `spree:down`
+  then `npm run app:up -- --pack spree` starts Spree, its database and the mail catcher Spree sends every email
+  to (Mailpit, `http://localhost:8025`), makes that admin and loads the sample data; `app:down`
   removes all three. The `local` environment of the example configuration names it, so a
   plain `npm test` expects it to be running.
 - A project name is `<pack>-<device>`, such as `juice-shop-desktop-chromium`. The `local`
@@ -96,7 +96,7 @@ writes the feature contract and stops for your review. Each later phase works th
 | What you see | Why | What to do |
 |---|---|---|
 | `Executable doesn't exist at …/chromium_headless_shell-<n>/…` | the installed browsers belong to another Playwright version | `npx playwright install chromium` (or the project's browser) with the repository's own Playwright |
-| `connect ECONNREFUSED 127.0.0.1:3000`, or the preflight says the application does not answer | Juice Shop is not running | `npm run juice-shop:up`; if Docker itself is not running, start it first |
+| `connect ECONNREFUSED 127.0.0.1:3000`, or the preflight says the application does not answer | Juice Shop is not running | `npm run app:up -- --pack juice-shop`; if Docker itself is not running, start it first |
 | the preflight names a variable such as `SAUCEDEMO_PASSWORD` | the actor's credential is not in the environment | set it in `.env`; `.env.example` says where the value comes from |
 | `secret-scan: gitleaks is not installed, so the secret scan could NOT run` | the secret scan fails closed without its scanner | install gitleaks at the version CI uses |
 | a host times out, or a TLS or DNS error | the network, a VPN or a proxy, not the application | check the network first; a timeout is not a defect of the application ([reachability](../.claude/rules/reachability.md)) |

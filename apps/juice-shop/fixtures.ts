@@ -7,7 +7,7 @@
 // every context: without the language cookie the shop picks a language on load and announces the
 // change in a notification that may or may not be on screen when a check runs.
 // Accounts are not removed: Juice Shop has no endpoint for it, and the container starts empty on
-// every restart (`npm run juice-shop:up` after `juice-shop:down`, or the pack's recovery).
+// every restart (`npm run app:up -- --pack juice-shop` after `app:down`, or the pack's recovery).
 
 import { newApiContext } from '../../helpers/api-context';
 import type { ActorProvider } from '../../helpers/actors';

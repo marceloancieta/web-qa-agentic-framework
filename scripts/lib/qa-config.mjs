@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isProduction } from './production.mjs';
 
-/** `QA_JUICE_SHOP_BASE_URL` for `juice-shop`. */
+/** `QA_CORNER_SHOP_BASE_URL` for `corner-shop`. */
 export function packVariable(pack, setting) {
   return `QA_${pack.toUpperCase().replace(/-/g, '_')}_${setting}`;
 }

@@ -433,8 +433,8 @@
           }
         },
         "packs": {
+          "description": "The packs this environment serves; empty in a project that has none yet.",
           "type": "object",
-          "minProperties": 1,
           "propertyNames": {
             "description": "The pack's folder name under apps/.",
             "pattern": "^[a-z][a-z0-9-]*$"
@@ -494,6 +494,32 @@
               "description": "The last day it holds, YYYY-MM-DD.",
               "type": "string",
               "format": "date"
+            }
+          }
+        },
+        "ci": {
+          "description": "What the pipelines run of this pack in this environment (npm run ci:plan). Left out: its specs in one shard and no lane.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "shards": {
+              "description": "How many parts its specs are split into: jobs side by side in GitHub Actions, one after another in Jenkins.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 1
+            },
+            "lanes": {
+              "description": "The lanes every change runs. destructive needs the pack's recovery, and zap the disposable service `<pack>-scan`.",
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "enum": ["a11y", "visual", "web-vitals", "destructive", "zap"] }
+            },
+            "weekly": {
+              "description": "The lanes of the weekly run. lighthouse needs performance.lighthouse.",
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "enum": ["flake", "lighthouse"] }
             }
           }
         },

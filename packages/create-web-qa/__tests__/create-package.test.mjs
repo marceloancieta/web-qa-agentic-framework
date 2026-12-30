@@ -95,7 +95,6 @@ test(
       'scripts/lint-suite.mjs',
       'scripts/framework-update.mjs',
       '.github/workflows/ci.yml',
-      'apps/juice-shop/app.json',
     ])
       assert.ok(files.has(file), `${file} is shipped`);
     const docs = [...files].filter((file) => file.startsWith('docs/'));

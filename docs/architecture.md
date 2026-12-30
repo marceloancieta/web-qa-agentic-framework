@@ -272,8 +272,9 @@ web-qa-agentic-framework/
   lane ([ADR 0017](adr/0017-fault-lane.md)) runs by hand, in no CI job. `act`
   runs the GitHub jobs on a local machine before a workflow change is pushed
   ([the workflows on your machine](guides/running-tests.md#the-workflows-on-your-machine)).
-- Jobs: gates → local packs in compose (pinned by digest) → project matrix with `--shard=i/n` and the
-  `blob` reporter (`QA_BLOB_REPORT=1`) → `npm run ci:merge` → quality gate over the merged report and
+- Jobs: gates → the packs, shards and lanes of the environment (`npm run ci:plan`,
+  [ADR 0020](adr/0020-a-pack-owns-what-it-needs.md)), each application the pack brings started in
+  compose, pinned by digest → the specs with `--shard=i/n` and the `blob` reporter (`QA_BLOB_REPORT=1`) → `npm run ci:merge` → quality gate over the merged report and
   the lanes' reports, one `QA_RUN_ID` for all of them → report to test management.
 - Supply chain: every action of a workflow is pinned to a commit SHA; Dependabot proposes npm and
   action updates after a cooldown of 14 days ([`.github/dependabot.yml`](../.github/dependabot.yml));

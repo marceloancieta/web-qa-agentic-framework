@@ -2,17 +2,17 @@
 # commands install the toolchain (gitleaks for the secret scan). scripts/__tests__/ci-files.test.mjs
 # checks both. One QA_RUN_ID covers the shards, the lanes, the quality gate and the report.
 #
-#   gates → suite (sharded)        ┐
-#         → spree pack             │
-#         → a11y lane (both packs) ├→ report: ci:merge → quality:gate over every report → tm:report
-#         → visual lane            │
-#         → destructive lane       │
-#         → web vitals lane        ┘
-#         → zap lane: ZAP baseline scans of a disposable Juice Shop and Spree, judged by themselves
+#   plan: what this run does, from the environment of qa-config (`ci` of each pack, npm run ci:plan)
+#   gates → suite: each pack's specs, in its shards ┐
+#         → lane: each lane of each pack            ┴→ report: ci:merge → quality:gate → tm:report
+#         → zap: a ZAP baseline scan of a disposable copy of each pack, judged by itself
 #         → new project: one made from the package of this checkout passes its own gates (FUT-21)
 #   required: one verdict over all of the above, the check branch protection requires
 #   flake lane: weekly and on demand only
 #   performance: the Lighthouse lane, weekly and on demand only
+#
+# No job names a pack: adding one to the environment, or a lane to its `ci`, adds its jobs. A job
+# the plan has nothing for is skipped, and `required` takes that skip for what it is.
 #
 # Under act, which sets ACT (docs/guides/running-tests.md), the artifact steps are skipped: its
 # artifact server does not speak the protocol of upload-artifact v7, so the reports stay in the job's
@@ -43,6 +43,25 @@ env:
   GITLEAKS_VERSION: 8.30.1
 
 jobs:
+  # The matrices of the jobs below. It reads files with Node alone, so it installs nothing.
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      suite: ${{ steps.plan.outputs.suite }}
+      lane: ${{ steps.plan.outputs.lane }}
+      zap: ${{ steps.plan.outputs.zap }}
+      flake: ${{ steps.plan.outputs.flake }}
+      lighthouse: ${{ steps.plan.outputs.lighthouse }}
+      report: ${{ steps.plan.outputs.report }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - id: plan
+        run: npm run ci:plan -- --github
+
   gates:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
@@ -72,16 +91,17 @@ jobs:
           QA_APT_CACHE: '1'
       - run: npm run gates
 
+  # `ci:pack` starts the application a pack brings, empty, and makes up for the run the accounts the
+  # environment does not hold, in memory only (scripts/ci-pack.mjs).
   suite:
-    needs: gates
+    needs: [gates, plan]
+    if: ${{ needs.plan.outputs.suite != '[]' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        # The number of shards is the length of this list and `total`; change both together.
-        shard: [1, 2, 3, 4]
-        total: [4]
+        include: ${{ fromJSON(needs.plan.outputs.suite) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -98,64 +118,28 @@ jobs:
       - run: npm run ci:browsers
         env:
           QA_APT_CACHE: '1'
-      - run: npm run juice-shop:up
-      - name: Run shard ${{ matrix.shard }} of ${{ matrix.total }}
-        run: npm test -- --project='juice-shop-*' --shard=${{ matrix.shard }}/${{ matrix.total }}
+      - name: Run shard ${{ matrix.shard }} of ${{ matrix.total }} of ${{ matrix.pack }}
+        run: npm run ci:pack -- --pack ${{ matrix.pack }} --shard=${{ matrix.shard }}/${{ matrix.total }}
         env:
           QA_BLOB_REPORT: '1'
       - if: ${{ always() && !env.ACT }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: suite-${{ matrix.shard }}
-          path: |
-            blob-report/
-            allure-results/
-          retention-days: 14
-
-  # The Spree pack (FUT-01): its own Spree, started empty and seeded by `ci:spree`, which gives the
-  # admin a placeholder address and a password generated for the run, held in memory only. Its blob
-  # joins the suite's shards in the report job.
-  spree:
-    needs: gates
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - if: ${{ !env.ACT }}
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/qa-apt-packages
-          key: apt-packages-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-          restore-keys: apt-packages-${{ runner.os }}-
-      - run: npm run ci:browsers
-        env:
-          QA_APT_CACHE: '1'
-      - name: Run the Spree pack
-        run: npm run ci:spree
-        env:
-          QA_BLOB_REPORT: '1'
-      - if: ${{ always() && !env.ACT }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: suite-spree
+          name: suite-${{ matrix.pack }}-${{ matrix.shard }}
           path: |
             blob-report/
             allure-results/
           retention-days: 14
 
   lane:
-    needs: gates
+    needs: [gates, plan]
+    if: ${{ needs.plan.outputs.lane != '[]' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        lane: [a11y, visual, destructive, web-vitals]
+        include: ${{ fromJSON(needs.plan.outputs.lane) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -172,34 +156,12 @@ jobs:
       - run: npm run ci:browsers
         env:
           QA_APT_CACHE: '1'
-      - run: npm run juice-shop:up
-      - name: Run the ${{ matrix.lane }} lane
-        if: matrix.lane != 'visual'
-        run: npm run lanes:${{ matrix.lane }} -- --project='juice-shop-*'
-      # The Spree pack's accessibility sweep (SP-01): `ci:spree` starts an empty Spree with an admin
-      # generated for the run, as the spree job does, and writes reports/lanes/a11y-spree.json. It
-      # also runs when the Juice Shop sweep failed.
-      - name: Run the a11y lane of the Spree pack
-        if: ${{ !cancelled() && matrix.lane == 'a11y' }}
-        run: npm run ci:spree -- --lane a11y
-      - name: Run the visual lane
-        if: matrix.lane == 'visual'
-        run: npm run lanes:visual -- --project='juice-shop-*'
-        env:
-          # The lane runs in the pinned container, which reaches Juice Shop on the compose network:
-          # Linux publishes the port on 127.0.0.1 only, out of a container's reach.
-          QA_JUICE_SHOP_BASE_URL: http://juice-shop:3000
-      # The Spree pack's visual cases (SP-02): `ci:spree` starts an empty Spree with an admin
-      # generated for the run and runs the visual lane over the `spree-*` projects in the pinned
-      # container, which reaches Spree on the compose network. It writes
-      # reports/lanes/visual-spree.json, and also runs when the Juice Shop comparison failed.
-      - name: Run the visual lane of the Spree pack
-        if: ${{ !cancelled() && matrix.lane == 'visual' }}
-        run: npm run ci:spree -- --lane visual
+      - name: Run the ${{ matrix.lane }} lane of ${{ matrix.pack }}
+        run: npm run ci:pack -- --pack ${{ matrix.pack }} --lane ${{ matrix.lane }}
       - if: ${{ always() && !env.ACT }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: lane-${{ matrix.lane }}
+          name: lane-${{ matrix.lane }}-${{ matrix.pack }}
           path: |
             reports/lanes/
             allure-results/
@@ -208,14 +170,18 @@ jobs:
           # through weeks without a push.
           retention-days: ${{ matrix.lane == 'web-vitals' && 90 || 14 }}
 
-  # The ZAP baseline lane (ADR 0011): a spider and a passive scan, a few minutes beside the suite's
-  # shards. For each pack the lane starts a disposable copy (Spree with a database of its own) and
-  # removes it. Its verdict is its own exit code against apps/<pack>/zap-known.json; it writes no
-  # Playwright report, so the quality gate does not read it.
+  # The ZAP baseline lane (ADR 0011): a spider and a passive scan of a disposable copy the lane
+  # starts and removes. Its verdict is its own exit code against apps/<pack>/zap-known.json; it
+  # writes no Playwright report, so the quality gate does not read it.
   zap:
-    needs: gates
+    needs: [gates, plan]
+    if: ${{ needs.plan.outputs.zap != '[]' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.zap) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -223,16 +189,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: Run the ZAP baseline lane on Juice Shop
-        run: npm run lanes:zap -- --pack juice-shop
-      # Each scan writes its own files in reports/zap, so one that failed leaves its evidence.
-      - name: Run the ZAP baseline lane on Spree
-        if: ${{ !cancelled() }}
-        run: npm run lanes:zap -- --pack spree
+      - name: Run the ZAP baseline lane on ${{ matrix.pack }}
+        run: npm run lanes:zap -- --pack ${{ matrix.pack }}
       - if: ${{ always() && !env.ACT }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: zap
+          name: zap-${{ matrix.pack }}
           path: reports/zap/
           retention-days: 14
 
@@ -274,10 +236,10 @@ jobs:
         run: npm run create:check
 
   report:
-    needs: [gates, suite, spree, lane]
+    needs: [plan, gates, suite, lane]
     # It also runs when a shard or a lane failed, to report the failures; not when the run was
-    # cancelled (a newer push), whose shards left no reports to merge.
-    if: ${{ !cancelled() && needs.gates.result == 'success' }}
+    # cancelled (a newer push), whose shards left no reports to merge, nor when no pack ran.
+    if: ${{ !cancelled() && needs.gates.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.report != '[]' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -305,7 +267,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Quality gate over the suite and the lanes
-        run: npm run quality:gate -- --report reports/playwright.json --report reports/lanes/a11y.json --report reports/lanes/a11y-spree.json --report reports/lanes/visual.json --report reports/lanes/visual-spree.json --report reports/lanes/destructive.json --report reports/lanes/web-vitals.json --previous reports/previous/web-vitals.json
+        run: npm run quality:gate -- --planned . --previous reports/previous
       # The runner's local store starts empty and holds no case, so tm:report would refuse it
       # (TM-05): the run goes to allure-report, which keeps no definitions and reports it whole.
       - if: ${{ !cancelled() }}
@@ -322,10 +284,10 @@ jobs:
           retention-days: 30
 
   # The one check branch protection requires of this workflow (docs/repository-settings.md): green
-  # only when every job of the change succeeded. It runs even when one failed, since a required
+  # only when every job of the change with work to do succeeded. It runs even when one failed, since a required
   # check that is skipped counts as passed.
   required:
-    needs: [gates, suite, spree, lane, zap, new-project, report]
+    needs: [plan, gates, suite, lane, zap, new-project, report]
     if: ${{ always() && github.event_name != 'schedule' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -339,9 +301,14 @@ jobs:
           QA_NEEDS: ${{ toJSON(needs) }}
 
   flake:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: plan
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.plan.outputs.flake != '[]' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.flake) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -358,12 +325,11 @@ jobs:
       - run: npm run ci:browsers
         env:
           QA_APT_CACHE: '1'
-      - run: npm run juice-shop:up
-      - run: npm run lanes:flake -- --project='juice-shop-*'
+      - run: npm run ci:pack -- --pack ${{ matrix.pack }} --lane flake
       - if: ${{ always() && !env.ACT }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: lane-flake
+          name: lane-flake-${{ matrix.pack }}
           path: reports/lanes/
           retention-days: 30
 
@@ -371,9 +337,14 @@ jobs:
   # demand, outside the required check: its scores vary with the runner's hardware. The web vitals
   # lane, calibrated here first, gates each change from the lane matrix (GATE-15).
   performance:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: plan
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.plan.outputs.lighthouse != '[]' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.lighthouse) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -390,11 +361,10 @@ jobs:
       - run: npm run ci:browsers
         env:
           QA_APT_CACHE: '1'
-      - run: npm run juice-shop:up
-      - run: npm run lanes:lighthouse -- --pack juice-shop
+      - run: npm run ci:pack -- --pack ${{ matrix.pack }} --lane lighthouse
       - if: ${{ always() && !env.ACT }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: lighthouse
+          name: lighthouse-${{ matrix.pack }}
           path: reports/lighthouse/
           retention-days: 30
