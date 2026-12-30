@@ -26,4 +26,5 @@ backlog item that made it.
 | [0017](0017-fault-lane.md) | A lane runs the suite against known faults and expects exact failures | Accepted |
 | [0018](0018-web-vitals-against-the-previous-run.md) | Web vitals are also compared with the previous run on main, and only for review | Accepted |
 | [0019](0019-write-guard.md) | An environment stops the writes it does not allow, in the browser and in the API client | Accepted |
+| [0020](0020-a-pack-owns-what-it-needs.md) | A pack owns everything it needs, so a project can hold only its own | Proposed |
 | [0021](0021-sessions-a-script-cannot-start.md) | A session a script cannot start is saved by a person or simulated, and says so | Accepted |
