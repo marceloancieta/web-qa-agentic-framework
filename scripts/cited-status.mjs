@@ -19,6 +19,9 @@
  *   a11y-known.json, headers-known.json, zap-known.json: the `key` field of each entry. A key
  *     mentioned in another field does not count.
  *
+ * A gap that exists on some devices only (scripts/lib/gap-devices.mjs) is reported with them, so
+ * the person who revisits it knows where to look.
+ *
  * In a spec and a baseline the position says what the key is, so a value that does not match the
  * pattern is an `unknown-key` and goes to no tracker. Each key is read once, and only read: nothing
  * is written to the tracker.
@@ -41,8 +44,10 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { REPO_ROOT } from './lib/cli.mjs';
-import { literalText, specFilesUnder, testsIn, ts } from './lib/corpus.mjs';
+import { knownGapCalls, literalText, specFilesUnder, testsIn, ts } from './lib/corpus.mjs';
+import { deviceProjects } from './lib/devices.mjs';
 import { loadLocalEnv } from './lib/env.mjs';
+import { deviceListProblems, describeDevices, parseDefects } from './lib/gap-devices.mjs';
 import { finding, report } from './lib/lint.mjs';
 import { readConfig } from './lib/qa-config.mjs';
 import { loadRegistries } from './lib/registry.mjs';
@@ -59,6 +64,9 @@ export const CITING_BASELINES = ['a11y-known.json', 'headers-known.json', 'zap-k
 
 const FENCE = /^\s*(```|~~~)/;
 const KNOWN_GAP = 'knownGap';
+
+let projects = null;
+const catalog = () => (projects ??= deviceProjects(REPO_ROOT));
 
 /** The packs under `root`, by name. */
 function packsOf(root) {
@@ -87,9 +95,17 @@ export function citationPattern(keyPattern) {
   return new RegExp(`(?<![\\w-])(?:${keyPattern})(?![\\w-])`, 'g');
 }
 
+/** The keys of a cell that name their devices, `[key, on]`; other words in parentheses are prose. */
+function limitedDefects(cell) {
+  return parseDefects(cell)
+    .filter(({ on }) => on && deviceListProblems(on, catalog()).length === 0)
+    .map(({ key, on }) => [key, on]);
+}
+
 /**
  * The keys one Markdown text cites, `{ line, key, row }`, once per key and line. `row` is the first
- * cell of the table row the key sits in (a case id, a gap, a rule), or null in prose.
+ * cell of the table row the key sits in (a case id, a gap, a rule), or null in prose. A registry's
+ * row that limits the key to some devices, `BUG-1 (webkit)`, gives them as `on`.
  */
 export function citationsIn(text, keyPattern) {
   const pattern = citationPattern(keyPattern);
@@ -104,8 +120,15 @@ export function citationsIn(text, keyPattern) {
     const line = withoutHtmlComments(raw).replace(/`[^`]*`/g, ' ');
     const keys = [...new Set(line.match(pattern) ?? [])];
     if (keys.length === 0) return;
-    const row = line.trim().startsWith('|') ? tableCells(line)[0] || null : null;
-    for (const key of keys) found.push({ line: index + 1, key, row });
+    const cells = line.trim().startsWith('|') ? tableCells(line) : [];
+    const limits = new Map(cells.flatMap((cell) => limitedDefects(cell)));
+    for (const key of keys)
+      found.push({
+        line: index + 1,
+        key,
+        row: cells[0] || null,
+        ...(limits.has(key) ? { on: limits.get(key) } : {}),
+      });
   });
   return found;
 }
@@ -113,7 +136,7 @@ export function citationsIn(text, keyPattern) {
 /**
  * The keys the `knownGap` calls of one spec cite, `{ line, key, row }`, on the line of the key.
  * `row` is the case id of the test around the call, or null; `key` is null when the call takes it
- * from an expression.
+ * from an expression. A gap limited to some devices gives them as `on`.
  */
 export function knownGapCitations(text, file = 'cited.spec.ts') {
   const sourceFile = ts.createSourceFile(
@@ -124,26 +147,15 @@ export function knownGapCitations(text, file = 'cited.spec.ts') {
     ts.ScriptKind.TS,
   );
   const tests = testsIn(sourceFile);
-  const found = [];
-  const visit = (node) => {
-    if (
-      ts.isCallExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      node.expression.text === KNOWN_GAP
-    ) {
-      const [argument] = node.arguments;
-      const start = (argument ?? node).getStart(sourceFile);
-      const owner = tests.find(({ call }) => call.pos <= node.pos && node.end <= call.end);
-      found.push({
-        line: sourceFile.getLineAndCharacterOfPosition(start).line + 1,
-        key: literalText(argument),
-        row: owner?.id ?? null,
-      });
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(sourceFile);
-  return found;
+  return knownGapCalls(sourceFile).map(({ call: gap, at, key, on }) => {
+    const owner = tests.find(({ call }) => call.pos <= gap.pos && gap.end <= call.end);
+    return {
+      line: sourceFile.getLineAndCharacterOfPosition(at.getStart(sourceFile)).line + 1,
+      key,
+      row: owner?.id ?? null,
+      ...(on ? { on } : {}),
+    };
+  });
 }
 
 /**
@@ -220,9 +232,10 @@ export async function citedStatus(root, keyPattern, tracker, found = citations(r
         `${row ? `${row}: ` : ''}${KNOWN_GAP} takes its key from an expression, so it cannot be checked; write the key in the call`,
       ),
     );
-  for (const { file, line, key, row } of cited) {
+  for (const { file, line, key, row, on } of cited) {
     const issue = issues.get(key);
-    const where = row ? `${row} cites ${key}` : key;
+    const cites = on ? `${key} (${describeDevices(on)})` : key;
+    const where = row ? `${row} cites ${cites}` : cites;
     if (!issue)
       findings.push(
         finding(

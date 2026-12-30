@@ -17,6 +17,7 @@ import {
 } from './helpers/run-options';
 import type { LocaleProject } from './scripts/lib/locales.mjs';
 import { runId } from './scripts/lib/log.mjs';
+import { runPacks } from './scripts/lib/pack-selection.mjs';
 import { projectTagFilter } from './scripts/lib/tags.mjs';
 
 loadLocalEnvFile();
@@ -81,7 +82,8 @@ function retries(): number {
 // es-es`), the device with that language and time zone; it runs only the `@i18n` cases, which the
 // other projects leave out (FUT-04).
 // A pack the environment does not configure still gets its projects, without a base URL: its
-// preflight then fails with the reason, and only when the pack is selected.
+// preflight then fails with the reason, and only when the pack is selected. A lane leaves such packs
+// out (scripts/lib/pack-selection.mjs), so here their projects are not made at all.
 function packProjects(pack: string): PlaywrightTestProject[] {
   const app = loadAppPack(join(__dirname, 'apps', pack));
   const baseURL = configured.has(pack) ? `${loadRuntime(pack).baseUrl}/` : undefined;
@@ -160,6 +162,6 @@ export default defineConfig({
       testMatch: '**/__tests__/**/*.spec.ts',
       testIgnore: notThisCheckout,
     },
-    ...appPacks(__dirname).flatMap(packProjects),
+    ...runPacks(appPacks(__dirname)).flatMap(packProjects),
   ],
 });

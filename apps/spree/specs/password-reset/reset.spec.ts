@@ -33,6 +33,7 @@ const ON_FORGOT = /\/dashboard\/forgot-password$/;
 // A reset answers in a moment; the dashboard it opens loads its reports after.
 const ANSWER = { timeout: 15_000 };
 
+// Firefox logs an error for a font download that a navigation cut off (ABORTED_FONT_DOWNLOAD).
 test.use({ pageHealth: { allowConsole: [ABORTED_FONT_DOWNLOAD] } });
 
 type ActorOf = (role: string, options?: { fresh: true }) => Promise<Actor>;

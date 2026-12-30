@@ -8,6 +8,7 @@
 //         "name": "broken-cart",
 //         "why": "what is wrong for this account, and where that was read",
 //         "stand_in": { "customer": "broken-customer" },
+//         "on": ["webkit"],
 //         "fails": { "TC-CART-04": "what the case must notice" },
 //         "passes": ["TC-CART-01"]
 //       }
@@ -18,10 +19,14 @@
 // a case that passes for the stand-in shows that it can sign in and that the application works
 // around the fault, so a failure beside it is the fault and not a run that was broken anyway.
 //
+// `on` is optional: the devices the fault exists on, as device projects, browsers or form factors
+// (scripts/lib/gap-devices.mjs). The run then takes only the projects it names.
+//
 // `npm run lint:suite` (rule fault-run) checks a declaration without a browser, and the lane
 // (scripts/fault-lane.mjs) checks it again against the active environment. No I/O here: helpers/
 // loads this module too.
 
+import { deviceListProblems } from './gap-devices.mjs';
 import {
   A11Y_SWEEP_TAG,
   DESTRUCTIVE_TAG,
@@ -34,7 +39,7 @@ import {
 
 export const FAULTS_FILE = 'faults.json';
 
-const RUN_KEYS = ['name', 'why', 'stand_in', 'fails', 'passes'];
+const RUN_KEYS = ['name', 'why', 'stand_in', 'on', 'fails', 'passes'];
 const RUN_NAME = /^[a-z][a-z0-9-]*$/;
 const ACTOR_NAME = /^[A-Za-z0-9_-]+$/;
 const CASE_ID = /^TC-[A-Z][A-Z0-9]*-\d{2,3}$/;
@@ -60,8 +65,8 @@ function lineOf(lines, key, from = 1) {
 }
 
 /**
- * A declaration from its text: `{ file, runs, problems }`. A run is `{ name, why, standIn, fails,
- * passes, line, lineOf }`, with `fails` as `{ <case id>: <what it must notice> }`; a problem is
+ * A declaration from its text: `{ file, runs, problems }`. A run is `{ name, why, standIn, on,
+ * fails, passes, line, lineOf }`, with `on` null for every device, `fails` as `{ <case id>: <what it must notice> }`; a problem is
  * `{ line, message }`. A run with a problem of its own shape is left out of `runs`.
  */
 export function parseFaults(text, file = FAULTS_FILE) {
@@ -127,6 +132,7 @@ export function parseFaults(text, file = FAULTS_FILE) {
         name: run.name,
         why: run.why,
         standIn: run.stand_in,
+        on: run.on ?? null,
         fails: run.fails,
         passes,
         line,
@@ -140,12 +146,15 @@ export function parseFaults(text, file = FAULTS_FILE) {
 
 /**
  * What a well-formed run names that does not exist or cannot be judged, `[{ line, message }]`.
- * `tests` are the pack's (`specCases`), `actors` the actor names of its qa-config entry.
+ * `tests` are the pack's (`specCases`), `actors` the actor names of its qa-config entry and
+ * `catalog` the device projects.
  */
-export function faultRunProblems(run, { tests, actors, source = 'qa-config' }) {
+export function faultRunProblems(run, { tests, actors, catalog, source = 'qa-config' }) {
   const problems = [];
   const say = (key, message) =>
     problems.push({ line: run.lineOf(key), message: `run "${run.name}": ${message}` });
+  if (run.on)
+    for (const message of deviceListProblems(run.on, catalog)) say('on', `\`on\`: ${message}`);
   for (const pair of Object.entries(run.standIn)) {
     for (const actor of pair.filter((name) => !actors.includes(name)))
       say(

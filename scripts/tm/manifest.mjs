@@ -14,7 +14,11 @@
  *
  *   node scripts/tm/manifest.mjs [--pack x] [--results dir] [--out file] [--json]
  *
- * Writes reports/tm/manifest.json by default and prints a summary.
+ * It takes the packs the active environment configures and names the others in one line
+ * (`scripts/lib/pack-selection.mjs`).
+ *
+ * Writes reports/tm/manifest.json by default and prints a summary. Exit code 2: `--pack` names a pack
+ * the environment does not configure, or it configures none.
  */
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -23,7 +27,12 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { REPO_ROOT } from '../lib/cli.mjs';
 import { specCases } from '../lib/corpus.mjs';
+import { deviceProjects } from '../lib/devices.mjs';
+import { loadLocalEnv } from '../lib/env.mjs';
 import { createLogger } from '../lib/log.mjs';
+import { existsOn, joinDevices, parseDefects } from '../lib/gap-devices.mjs';
+import { selectPacks } from '../lib/pack-selection.mjs';
+import { activeEnvironment } from '../lib/qa-config.mjs';
 import { loadRegistries } from '../lib/registry.mjs';
 import { A11Y_SWEEP_TAG, KNOWN_GAP_TAG, WEB_VITALS_TAG } from '../lib/tags.mjs';
 import { groupRuns, lastAttempts, readResultFiles } from '../lib/results.mjs';
@@ -39,10 +48,12 @@ const label = (result, name) => (result.labels ?? []).find((l) => l.name === nam
  * How a known gap is reported (ADR 0010). An armed case passes when its defect is still there and
  * fails when the defect is gone, which is right for the suite and wrong for test management, whose
  * record is the product: there an open gap is a failure and a closed one a pass, flagged so the arm
- * is removed. Null for a case without the @known-gap tag.
+ * is removed. Null for a case without the @known-gap tag, and on a device where its gap does not
+ * exist (`project` is one of scripts/lib/devices.mjs, or undefined when it is not known).
  */
-export function knownGapOutcome(testCase, status) {
+export function knownGapOutcome(testCase, status, project) {
   if (!testCase?.tags?.includes(KNOWN_GAP_TAG)) return null;
+  if (testCase.gapDevices && project && !existsOn(testCase.gapDevices, project)) return null;
   if (status === 'passed') return { status: 'failed', state: 'open' };
   if (status === 'failed') return { status: 'passed', state: 'closed' };
   return null;
@@ -94,6 +105,9 @@ export function collectCases(root, packs) {
           priority: row.priority,
           status: row.status,
           defect: row.defect || null,
+          gapDevices: joinDevices(
+            (automated?.gaps ?? parseDefects(row.defect)).map((gap) => gap.on),
+          ),
           routes: registry.meta.routes ?? [],
           devices: row.devices,
           registry: registry.file,
@@ -117,6 +131,7 @@ export function collectCases(root, packs) {
         priority: null,
         status: null,
         defect: null,
+        gapDevices: joinDevices(test.gaps.map((gap) => gap.on)),
         routes: [],
         devices: null,
         registry: null,
@@ -126,6 +141,29 @@ export function collectCases(root, packs) {
     }
   }
   return cases;
+}
+
+/**
+ * How a case's results on its devices count, `{ status, state }`. A gap on some devices is turned
+ * around only there: a failure on another device is a failure of the product, and it takes the known
+ * gap's mark off the case, so nobody reads it as the open issue.
+ */
+function productOutcome(testCase, attempts) {
+  const catalog = deviceProjects(REPO_ROOT);
+  const outcomes = attempts.map(({ result }) => {
+    // The label is the device, followed by the locale in a locale project.
+    const device = label(result, 'device')?.split(' ')[0];
+    const project = catalog.find(({ name }) => name === device);
+    const gap = knownGapOutcome(testCase, result.status, project);
+    return { status: gap?.status ?? result.status ?? 'unknown', state: gap?.state ?? null };
+  });
+  const worst = outcomes.reduce((a, b) => (severity(b.status) > severity(a.status) ? b : a));
+  const failsElsewhere = outcomes.some(
+    ({ status, state }) => state === null && severity(status) > severity('passed'),
+  );
+  const states = outcomes.map(({ state }) => state);
+  const state = ['open', 'closed'].find((value) => states.includes(value)) ?? null;
+  return { status: worst.status, state: failsElsewhere ? null : state };
 }
 
 /** Results of the latest run attributed to cases, and everything that could not be, with reasons. */
@@ -210,7 +248,10 @@ export function collectResults(resultsDir, cases, packs) {
     );
     const starts = attempts.map(({ result }) => result.start).filter(Boolean);
     const stops = attempts.map(({ result }) => result.stop).filter(Boolean);
-    const gap = knownGapOutcome(cases.get(identity), worst.result.status);
+    const testCase = cases.get(identity);
+    const gap = testCase.gapDevices
+      ? productOutcome(testCase, attempts)
+      : knownGapOutcome(testCase, worst.result.status);
     results.push({
       identity,
       status: gap?.status ?? worst.result.status ?? 'unknown',
@@ -246,6 +287,15 @@ export function collectResults(resultsDir, cases, packs) {
   };
 }
 
+/** The packs a manifest is made of, as `selectPacks` gives them; `asked` is `--pack`, if any. */
+export function manifestPacks(asked, root = REPO_ROOT, env = process.env) {
+  return selectPacks({
+    repository: appPacks(root),
+    environment: activeEnvironment(root, env),
+    asked: asked ? [asked] : [],
+  });
+}
+
 export function buildManifest({ root = REPO_ROOT, packs, resultsDir, runId, now = new Date() }) {
   const selected = packs ?? appPacks(root);
   const cases = collectCases(root, selected);
@@ -278,9 +328,16 @@ function main() {
     },
   });
   const log = createLogger('tm-manifest');
-  const packs = values.pack ? [values.pack] : undefined;
+  loadLocalEnv();
+  const selection = manifestPacks(values.pack);
+  if (selection.refusal) {
+    console.error(`tm-manifest: refused: ${selection.refusal}`);
+    process.exitCode = 2;
+    return;
+  }
+  if (selection.leftOut) log.info(selection.leftOut);
   const manifest = buildManifest({
-    packs,
+    packs: selection.packs,
     resultsDir: values.results ? resolve(values.results) : undefined,
     runId: log.runId,
   });

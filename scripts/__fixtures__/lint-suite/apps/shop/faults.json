@@ -24,6 +24,21 @@
       "passes": ["TC-LOGIN-01"]
     },
     {
+      "name": "one-engine",
+      "why": "The fault exists in one engine only.",
+      "stand_in": { "customer": "slow-customer" },
+      "on": ["webkit"],
+      "fails": { "TC-LOGIN-02": "the message says which part was wrong" },
+      "passes": ["TC-LOGIN-01"]
+    },
+    {
+      "name": "no-device",
+      "why": "A name that is no device.",
+      "stand_in": { "customer": "slow-customer" },
+      "on": ["safari"], "fails": { "TC-LOGIN-02": "expect-finding: fault-run" },
+      "passes": ["TC-LOGIN-01"]
+    },
+    {
       "name": "no-control", "why": "No case must pass. expect-finding: fault-run",
       "stand_in": { "customer": "slow-customer" },
       "fails": { "TC-LOGIN-02": "the message says which part was wrong" }

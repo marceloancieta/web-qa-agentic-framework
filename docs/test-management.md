@@ -13,6 +13,9 @@ npm run tm:report                # the latest run, attributed to cases, read bac
 npm run tm:publish -- --case TC-LOGIN-03   # repair one case without touching the rest
 ```
 
+- The three commands take the packs the active environment configures (`QA_ENV`) and name the others
+  in one line. `--pack <pack>` takes one, which has to be configured there; otherwise the command is
+  refused with exit 2.
 - `tm:manifest` writes `reports/tm/manifest.json`: every case of the registries with its spec test,
   and the latest run's results by identity (`<pack>-<version>-<TC id>`). Results that cannot be
   attributed are listed under `excluded`, each with its reason.
@@ -60,6 +63,16 @@ test.fail(true, await knownGap('LOCAL-12', 'the basket keeps a removed item'));
 The suite passes while the defect is open. Test management shows the product instead: an open gap is
 reported `failed` with its issue link, a fixed gap `passed` with `knownGap: closed`, which means the
 arm and the tag must go.
+
+A gap that exists on some devices only names them, as device projects, browsers or form factors:
+
+```ts
+test.fail(...(await knownGap('LOCAL-12', 'the menu stays open', { on: ['webkit'] })));
+```
+
+The registry's Defect cell has the same list, `LOCAL-12 (webkit)`. The case has to fail on those
+devices and pass on the others, and only a failure on another device is reported as `failed` without
+the known gap's mark.
 
 ## Trackers
 

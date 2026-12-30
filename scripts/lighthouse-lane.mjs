@@ -21,7 +21,8 @@
  *   `reports/lighthouse/<pack>/<form factor>/`, and every score in `reports/lighthouse/summary.json`.
  *
  * Exit codes: 0 every median reached its minimum, or no pack configures the lane; 1 a score below
- * its minimum, an audit that failed or an application that did not answer; 2 refused (usage, a
+ * its minimum, an audit that failed or an application that did not answer; 2 refused (usage, a pack
+ * asked for that the environment does not configure, an environment without any, a
  * base URL qa-config does not name, a production environment).
  */
 
@@ -33,7 +34,10 @@ import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { REPO_ROOT } from './lib/cli.mjs';
 import { isProduction } from './lib/production.mjs';
+import { loadLocalEnv } from './lib/env.mjs';
+import { selectPacks } from './lib/pack-selection.mjs';
 import { activeEnvironment, packVariable } from './lib/qa-config.mjs';
+import { appPacks } from './tm/manifest.mjs';
 
 export const FORM_FACTORS = ['desktop', 'mobile'];
 export const DEFAULT_RUNS = 3;
@@ -57,10 +61,15 @@ export function routeSlug(route) {
 
 /**
  * The audits of the lane, `{ audits, leftOut }`, or `{ refusal }`. `environment` is
- * `activeEnvironment`'s result; `packs` and `formFactor` narrow it. Each audit is
+ * `activeEnvironment`'s result; `packs` and `formFactor` narrow it, and `repository` are the packs of
+ * the repository, so the ones without an entry are named. Each audit is
  * `{ pack, formFactor, route, url, origin, runs, minScores }`.
  */
-export function planAudits(environment, { packs = [], formFactor = null } = {}, env = process.env) {
+export function planAudits(
+  environment,
+  { packs = [], formFactor = null, repository = null } = {},
+  env = process.env,
+) {
   const { source, name, packs: entries } = environment;
   if (isProduction(name, environment)) {
     return {
@@ -70,19 +79,21 @@ export function planAudits(environment, { packs = [], formFactor = null } = {}, 
   if (formFactor && !FORM_FACTORS.includes(formFactor)) {
     return { refusal: `--form-factor takes ${FORM_FACTORS.join(' or ')}, got "${formFactor}".` };
   }
-  const unknown = packs.filter((pack) => !Object.hasOwn(entries, pack));
-  if (unknown.length > 0) {
-    return {
-      refusal: `${source} has no app.environments.${name}.packs.${unknown.join(', ')}: Lighthouse audits only the packs qa-config names.`,
-    };
-  }
+  const selection = selectPacks({
+    repository: repository ?? [...Object.keys(entries), ...packs],
+    environment,
+    asked: packs,
+  });
+  if (selection.refusal) return { refusal: selection.refusal };
   const audits = [];
-  const leftOut = [];
-  for (const pack of (packs.length ? packs : Object.keys(entries)).sort()) {
+  const leftOut = selection.leftOut ? [selection.leftOut] : [];
+  for (const pack of [...selection.packs].sort()) {
     const entry = entries[pack];
     const config = entry.performance?.lighthouse;
     if (!config) {
-      leftOut.push(`${pack}: no app.environments.${name}.packs.${pack}.performance.lighthouse`);
+      leftOut.push(
+        `left out ${pack}: no app.environments.${name}.packs.${pack}.performance.lighthouse`,
+      );
       continue;
     }
     const configured = new URL(entry.base_url).origin;
@@ -251,16 +262,18 @@ async function main() {
     console.error(`lighthouse: refused: ${error.message}\n${USAGE}`);
     process.exit(2);
   }
+  loadLocalEnv();
   const environment = activeEnvironment(REPO_ROOT);
   const plan = planAudits(environment, {
     packs: values.pack,
     formFactor: values['form-factor'] ?? null,
+    repository: appPacks(REPO_ROOT),
   });
   if (plan.refusal) {
     console.error(`lighthouse: refused: ${plan.refusal}`);
     process.exit(2);
   }
-  for (const line of plan.leftOut) console.log(`lighthouse: left out ${line}`);
+  for (const line of plan.leftOut) console.log(`lighthouse: ${line}`);
   if (plan.audits.length === 0) {
     console.log(`lighthouse: no pack of environment "${environment.name}" configures the lane.`);
     process.exit(0);

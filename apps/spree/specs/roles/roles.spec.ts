@@ -7,7 +7,7 @@
 // waits for the answer to the section's list before it reads the table, since an empty table is
 // also what a loading one looks like.
 
-import { pageOverflow, unloadedImages } from '../../../../helpers/layout';
+import { fontsSettled, pageOverflow, unloadedImages } from '../../../../helpers/layout';
 import { loadDecisionTable } from '../../../../scripts/lib/decision-table.mjs';
 import { knownGap } from '../../../../helpers/case-meta';
 import { CatalogApi } from '../../api/catalog-api';
@@ -47,6 +47,7 @@ const ALL_SECTIONS = [
   'Settings',
 ] as const;
 
+// Firefox logs an error for a font download that a navigation cut off (ABORTED_FONT_DOWNLOAD).
 test.use({ pageHealth: { allowConsole: [ABORTED_FONT_DOWNLOAD] } });
 
 test.beforeEach(({ qa }) => {
@@ -278,33 +279,43 @@ const REFUSED_AT_MOST = [
   'POST /api/v3/admin/reporting/query 403',
 ];
 
-test("TC-ROLES-12 the orders-reader's dashboard and Orders load with no broken image, failed request, console error or uncaught exception, and a refused section only fails its own refused requests @regression @layout", async ({
-  ordersReader,
-}) => {
-  // The page health guard checks the requests, the console and the exceptions when the case ends;
-  // it leaves answers below 500 alone, so the refused section's 4xx answers are read here.
-  const dashboard = await openDashboard(ordersReader.page);
-  await expect(dashboard.heading('Dashboard')).toBeVisible();
-  await expect.poll(() => unloadedImages(dashboard.images()), { message: 'home' }).toEqual([]);
-  // Orders and the refused Products are refused exactly what the role cannot read (the products
-  // list, and what the pages also read: custom fields, markets, the sidebar's counters;
-  // docs/app-notes.md), and nothing else: a refused session, member or store fails the case.
-  const refusals = dashboard.watchRefusals();
-  expect(await dashboard.openAndWaitForList('orders', LISTS['orders']!)).toBe(ALLOWED);
-  await expect(dashboard.record('#R1001')).toBeVisible();
-  await expect.poll(() => unloadedImages(dashboard.images()), { message: 'Orders' }).toEqual([]);
+test.describe('the health of the dashboard', () => {
+  // The case claims there is no console error, so the guard allows none here. The fonts are waited
+  // for before each navigation, which would cut them off (ABORTED_FONT_DOWNLOAD).
+  test.use({ pageHealth: {} });
 
-  expect(await dashboard.openAndWaitForList('products', LISTS['products']!)).toBe(REFUSED);
-  await expect(dashboard.heading('Products')).toBeVisible();
-  await expect.poll(() => unloadedImages(dashboard.images()), { message: 'Products' }).toEqual([]);
-  // Every refusal the section always gets has arrived, then none outside the known ones.
-  await expect
-    .poll(() => refusals.seen(), { message: 'the refusals Products always gets' })
-    .toEqual(expect.arrayContaining(REFUSED_ALWAYS));
-  expect(
-    refusals.seen().filter((answer) => !REFUSED_AT_MOST.includes(answer)),
-    'refused answers outside what the role cannot read',
-  ).toEqual([]);
+  test("TC-ROLES-12 the orders-reader's dashboard and Orders load with no broken image, failed request, console error or uncaught exception, and a refused section only fails its own refused requests @regression @layout", async ({
+    ordersReader,
+  }) => {
+    // The page health guard checks the requests, the console and the exceptions when the case ends;
+    // it leaves answers below 500 alone, so the refused section's 4xx answers are read here.
+    const dashboard = await openDashboard(ordersReader.page);
+    await expect(dashboard.heading('Dashboard')).toBeVisible();
+    await expect.poll(() => unloadedImages(dashboard.images()), { message: 'home' }).toEqual([]);
+    // Orders and the refused Products are refused exactly what the role cannot read (the products
+    // list, and what the pages also read: custom fields, markets, the sidebar's counters;
+    // docs/app-notes.md), and nothing else: a refused session, member or store fails the case.
+    const refusals = dashboard.watchRefusals();
+    await fontsSettled(ordersReader.page);
+    expect(await dashboard.openAndWaitForList('orders', LISTS['orders']!)).toBe(ALLOWED);
+    await expect(dashboard.record('#R1001')).toBeVisible();
+    await expect.poll(() => unloadedImages(dashboard.images()), { message: 'Orders' }).toEqual([]);
+
+    await fontsSettled(ordersReader.page);
+    expect(await dashboard.openAndWaitForList('products', LISTS['products']!)).toBe(REFUSED);
+    await expect(dashboard.heading('Products')).toBeVisible();
+    await expect
+      .poll(() => unloadedImages(dashboard.images()), { message: 'Products' })
+      .toEqual([]);
+    // Every refusal the section always gets has arrived, then none outside the known ones.
+    await expect
+      .poll(() => refusals.seen(), { message: 'the refusals Products always gets' })
+      .toEqual(expect.arrayContaining(REFUSED_ALWAYS));
+    expect(
+      refusals.seen().filter((answer) => !REFUSED_AT_MOST.includes(answer)),
+      'refused answers outside what the role cannot read',
+    ).toEqual([]);
+  });
 });
 
 test('TC-ROLES-13 Orders and a refused section have no horizontal scroll for the orders-reader @regression @responsive', async ({

@@ -78,8 +78,8 @@ export class BasketPage {
     return this.row(name).getByRole('cell').nth(3); // the fourth cell is the price
   }
 
-  columnHeaders(): Locator {
-    return this.page.getByRole('table').getByRole('columnheader');
+  columnHeader(name: string): Locator {
+    return this.page.getByRole('table').getByRole('columnheader', { name });
   }
 
   images(): Locator {

@@ -44,6 +44,8 @@ description: >-
    Every run also sweeps the security headers of each pack's documents (`specs/security/`,
    `@security`) against its `headers-known.json`; a new gap fails like a new violation.
 
+   Every lane takes the packs the environment configures and names the ones it leaves out; one
+   asked for by name has to be configured there.
    The mocked, known-gap, destructive, flake, a11y and web vitals lanes are `scripts/lanes.mjs`; a
    lane with no case says so and runs nothing. If `--list` shows no test, say so and stop; never
    widen the selection on your own. `@visual`, `@destructive`, `@quarantine`, `@a11y-sweep` and

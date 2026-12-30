@@ -43,6 +43,8 @@ Each fact has one owner. Other files link to it or name it; they never restate i
 | Which reporters a run may start with | `helpers/require-redaction.ts` |
 | Where an application departs from what it shows | `apps/<pack>/docs/app-notes.md` |
 | The security header and cookie rules | `helpers/security-headers.ts`; the decision in ADR 0011 |
+| On which devices a known gap or a fault exists: the names a list takes and how they match | `scripts/lib/gap-devices.mjs`; for a case in its Defect cell and its arm, compared by `lint-suite` |
+| Which packs a lane or a publication takes in an environment | `scripts/lib/pack-selection.mjs` |
 | Which packs the ZAP lane may scan, and that it scans only their disposable copy | `targetProblem` and `scanServiceOf` in `scripts/zap-lane.mjs` |
 | Where an exploratory session may run, and which packs take writing sessions on a copy | `planSession` and `exploreServiceOf` in `scripts/lib/explore-session.mjs`; the decision in ADR 0013 |
 | The session sheet format: the charter and the findings | `scripts/lib/session-sheet.mjs`; described in `docs/templates/session-sheet.md` |
@@ -97,6 +99,7 @@ A disagreement between two files about a fact this table does not list means the
 | `.claude/rules/registry.md`, `scripts/lib/registry.mjs` or `scripts/lib/contract.mjs` | `docs/templates/registry.md`, `docs/templates/feature-contract.md`, `qa-design`, `qa-automate`, `qa-publish`, `lint-suite`, `traceability`, every pack registry |
 | `scripts/lib/decision-table.mjs` | `qa-design`, `.claude/rules/generation.md`, `lint-suite`, every `apps/<pack>/rules/*.yaml` |
 | `scripts/lib/faults.mjs`, or a case an `apps/<pack>/faults.json` names | `lint-suite`, `scripts/fault-lane.mjs`, `.claude/rules/app-packs.md`, every `apps/<pack>/faults.json` |
+| `scripts/lib/gap-devices.mjs` or the arguments of `knownGap` | `helpers/case-meta.ts`, `scripts/lib/corpus.mjs` (`knownGapCalls`), `scripts/lanes.mjs`, `scripts/tm/manifest.mjs`, `lint-suite`, `cited-status`, `scripts/fault-lane.mjs`, `.claude/rules/registry.md`, `.claude/rules/generation.md` |
 | `.claude/rules/tagging.md` or `scripts/lib/tags.mjs` | each other, `qa-automate`, `qa-run`, `playwright.config.ts`, `spec-author`, `ui-spec-reviewer` |
 | `.claude/rules/generation.md` | `qa-automate`, `spec-author`, `ui-spec-reviewer`, `scripts/scaffold-app.mjs`, `apps/juice-shop/` as the worked example |
 | `.claude/rules/reporting.md` | `helpers/case-meta.ts`, the adapters, `docs/test-management.md`, `qa-publish`, `qa-run` |

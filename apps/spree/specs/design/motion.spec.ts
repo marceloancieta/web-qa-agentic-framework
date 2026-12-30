@@ -22,6 +22,7 @@ const PRESS = ['transform', 'translate', 'scale'];
 const MENU_TRANSITION = 'opacity, transform, translate, scale';
 const QUICK = '0.1s';
 
+// Firefox logs an error for a font download that a navigation cut off (ABORTED_FONT_DOWNLOAD).
 test.use({ pageHealth: { allowConsole: [ABORTED_FONT_DOWNLOAD] } });
 
 const prefer = (page: Page, reducedMotion: 'reduce' | 'no-preference') =>

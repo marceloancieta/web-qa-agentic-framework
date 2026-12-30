@@ -326,31 +326,42 @@ test('TC-TWOFACTOR-22 the QR code has a text alternative, and the secret can be 
   await expect(setup.secretText(secret), 'the secret as text').toBeVisible();
 });
 
-test('TC-TWOFACTOR-24 the setup page, off and on, loads without a console error @regression @layout @known-gap', async ({
-  actor,
-  qa,
-}) => {
-  test.skip(!qa.allowWrites, 'the case turns two-factor authentication on; allow_writes is false');
-  const customer = await actor('customer', { fresh: true });
-  if (!customer.account) throw new Error('A customer has an account.');
-  const { page } = customer;
-  const setup = new TwoFactorSetupPage(page);
-  // The guard allows the QR error in this file; this case collects every console error itself.
-  const errors: string[] = [];
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
-  });
+test.describe('the console of the setup page', () => {
+  // The case claims there is no console error, so the guard allows none here either.
+  test.use({ pageHealth: {} });
 
-  test.fail(true, await knownGap('LOCAL-61', 'every load of the setup page logs a QR code error'));
-  await test.step('off: the page loads without a console error', async () => {
-    await setup.openForSetup();
-    expect(errors, 'console errors with the setting off').toEqual([]);
-  });
+  test('TC-TWOFACTOR-24 the setup page, off and on, loads without a console error @regression @layout @known-gap', async ({
+    actor,
+    qa,
+  }) => {
+    test.skip(
+      !qa.allowWrites,
+      'the case turns two-factor authentication on; allow_writes is false',
+    );
+    const customer = await actor('customer', { fresh: true });
+    if (!customer.account) throw new Error('A customer has an account.');
+    const { page } = customer;
+    const setup = new TwoFactorSetupPage(page);
+    // The case reads the console itself, so each step says which load logged the error.
+    const errors: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
 
-  await test.step('on: the page loads without a console error', async () => {
-    await new TwoFactorApi(customer.api).enable(customer.account!.password);
-    await setup.reload();
-    await expect(setup.removalTitle()).toBeVisible();
-    expect(errors, 'console errors with the setting on').toEqual([]);
+    test.fail(
+      true,
+      await knownGap('LOCAL-61', 'every load of the setup page logs a QR code error'),
+    );
+    await test.step('off: the page loads without a console error', async () => {
+      await setup.openForSetup();
+      expect(errors, 'console errors with the setting off').toEqual([]);
+    });
+
+    await test.step('on: the page loads without a console error', async () => {
+      await new TwoFactorApi(customer.api).enable(customer.account!.password);
+      await setup.reload();
+      await expect(setup.removalTitle()).toBeVisible();
+      expect(errors, 'console errors with the setting on').toEqual([]);
+    });
   });
 });

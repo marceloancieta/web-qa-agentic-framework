@@ -39,6 +39,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parse, stringify } from 'yaml';
 import { REPO_ROOT } from './lib/cli.mjs';
+import { loadLocalEnv } from './lib/env.mjs';
 import { activeEnvironment, packVariable } from './lib/qa-config.mjs';
 import { describeExit, exitCodeOf, spawnFailure } from './lib/spawn.mjs';
 
@@ -459,6 +460,7 @@ function machineIo() {
 }
 
 function main() {
+  loadLocalEnv();
   const plan = planScan(process.argv.slice(2), {
     environment: activeEnvironment(REPO_ROOT),
     services: composeServices(REPO_ROOT),

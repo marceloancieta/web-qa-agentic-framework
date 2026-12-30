@@ -8,6 +8,21 @@ export class CatalogPage {
     await this.page.waitForTimeout(500); // expect-finding: fixed-wait
   }
 
+  async openUntilStocked(): Promise<void> {
+    for (let attempt = 0; attempt < 3; attempt += 1) { // expect-finding: repeated-navigation
+      await this.open();
+    }
+  }
+
+  // The import job publishes the catalog within a minute and the page never refreshes itself.
+  async reloadUntilImported(): Promise<void> {
+    while (await this.empty().isVisible()) await this.page.reload();
+  }
+
+  async openPage(number: number): Promise<void> {
+    await this.page.goto(`/catalog?page=${number}`);
+  }
+
   heading(): Locator {
     return this.page.getByRole('heading', { level: 1 });
   }

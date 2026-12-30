@@ -28,9 +28,13 @@
  * `recovery`. After the run, passed or not, it runs the recovery of every selected pack and waits
  * until the pack's base URL answers (`ready_timeout_s`, 60 by default).
  *
+ * A lane takes the packs the active environment configures and names the others in one line
+ * (`scripts/lib/pack-selection.mjs`); one that `--project` or a spec file names must be configured.
+ *
  * Exit codes: 0 the lane passed, or had no case; 1 a case failed, a known gap passed, a recovery
  * failed or Playwright could not run; 2 refused (usage, an option the lane does not take, a pack
- * without recovery).
+ * asked for that the environment does not configure, an environment without any, a pack without
+ * recovery).
  */
 
 import { spawnSync } from 'node:child_process';
@@ -38,6 +42,9 @@ import { readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { REPO_ROOT } from './lib/cli.mjs';
+import { loadLocalEnv } from './lib/env.mjs';
+import { GAP_ELSEWHERE } from './lib/gap-devices.mjs';
+import { LANE_PACKS_ENV, namedPacks, selectPacks } from './lib/pack-selection.mjs';
 import { activeEnvironment, packVariable } from './lib/qa-config.mjs';
 import { describeExit, exitCodeOf } from './lib/spawn.mjs';
 import {
@@ -120,8 +127,8 @@ export function laneGrep(tag, narrowing = null) {
 }
 
 /**
- * A lane's plan from its name and arguments: `{ name, tag, env, recovery, summary, listArgs,
- * runArgs }`, or `{ refusal, usage }`.
+ * A lane's plan from its name and arguments: `{ name, tag, env, recovery, summary, forwarded,
+ * listArgs, runArgs }`, or `{ refusal, usage }`.
  */
 export function planLane(name, args = []) {
   const lane = Object.hasOwn(LANES, name ?? '') ? LANES[name] : null;
@@ -161,6 +168,7 @@ export function planLane(name, args = []) {
     env: lane.env ?? {},
     recovery: lane.recovery === true,
     summary: lane.summary ?? null,
+    forwarded,
     // An empty selection is an answer here, not an error: the lane says so and exits 0.
     listArgs: ['test', '--list', '--pass-with-no-tests', ...selection],
     runArgs: [
@@ -175,6 +183,7 @@ export function planLane(name, args = []) {
 const LANE_VARIABLES = [
   VISUAL_LANE_ENV,
   FAULT_LANE_ENV,
+  LANE_PACKS_ENV,
   ...new Set(Object.values(LANES).flatMap((lane) => Object.keys(lane.env ?? {}))),
 ];
 
@@ -240,6 +249,10 @@ export function reportEntries(report) {
     for (const child of suite.suites ?? []) walk(child, [...titles, child.title]);
     for (const spec of suite.specs ?? []) {
       for (const test of spec.tests ?? []) {
+        const annotations = [
+          ...(test.annotations ?? []),
+          ...(test.results?.at(-1)?.annotations ?? []),
+        ];
         entries.push({
           id: CASE_ID.exec(spec.title)?.[0] ?? [...titles, spec.title].filter(Boolean).join(' > '),
           project: test.projectName,
@@ -247,9 +260,8 @@ export function reportEntries(report) {
           outcome: test.status,
           expected: test.expectedStatus,
           last: test.results?.at(-1)?.status ?? null,
-          health: [...(test.annotations ?? []), ...(test.results?.at(-1)?.annotations ?? [])].some(
-            (a) => a.type === 'page-health',
-          ),
+          health: annotations.some((a) => a.type === 'page-health'),
+          gapElsewhere: annotations.some((a) => a.type === GAP_ELSEWHERE),
         });
       }
     }
@@ -277,17 +289,21 @@ function grouped(entries) {
 /**
  * Which known gaps still fail as armed, which now pass and which fail for another reason. A test
  * without the tag (a preflight) counts only when it failed. `{ groups, lines, ok }`; ok when no gap
- * passed and nothing failed for another reason. `health` lists the gaps whose run the page health
+ * passed where it exists and nothing failed for another reason. A gap limited to some devices
+ * (`knownGap`'s `on`) is expected to pass on the others, which `elsewhere` lists. `health` lists the gaps whose run the page health
  * guard found problems in: the guard only notes them on an armed case, so they are read here.
  */
 export function summarizeKnownGaps(report) {
-  const groups = { armed: [], passing: [], other: [], skipped: [] };
+  const groups = { armed: [], passing: [], elsewhere: [], other: [], skipped: [] };
   const health = [];
   for (const entry of reportEntries(report)) {
     if (entry.health) health.push(entry);
     if (!entry.tags.includes(KNOWN_GAP_TAG)) {
       if (entry.outcome === 'unexpected') groups.other.push(entry);
     } else if (entry.outcome === 'skipped') groups.skipped.push(entry);
+    // Not armed here: the case said that its gap exists on other devices, and passed as it should.
+    else if (entry.gapElsewhere && entry.expected === 'passed' && entry.last === 'passed')
+      groups.elsewhere.push(entry);
     // Ran to the end and passed; armed, Playwright reports it as "Expected to fail, but passed".
     else if (entry.last === 'passed') groups.passing.push(entry);
     else if (entry.outcome === 'expected' && entry.expected === 'failed') groups.armed.push(entry);
@@ -301,6 +317,9 @@ export function summarizeKnownGaps(report) {
     lines: [
       line('still failing as armed (expected)', ids.armed),
       line('now passing (check the issue; if it is fixed, the arm and the tag go)', ids.passing),
+      ...(ids.elsewhere.length
+        ? [line('passing where the gap does not exist (expected)', ids.elsewhere)]
+        : []),
       line('failing for another reason', ids.other),
       ...(ids.skipped.length ? [line('skipped', ids.skipped)] : []),
       ...(health.length ? [line('page health problems noted', grouped(health))] : []),
@@ -369,6 +388,16 @@ async function recover({ pack, command, baseUrl, timeoutS }, io) {
  */
 export async function runLane(plan, io) {
   const env = laneEnvironment(plan, io.env);
+  const environment = io.environment();
+  const repository = io.packs();
+  const asked = namedPacks(plan.forwarded, repository);
+  const selection = selectPacks({ repository, environment, asked });
+  if (selection.refusal) {
+    io.out.error(`lanes: refused: ${selection.refusal}`);
+    return 2;
+  }
+  if (selection.leftOut) io.out.log(`lanes: ${plan.name}: ${selection.leftOut}`);
+  env[LANE_PACKS_ENV] = selection.packs.join(',');
   const listing = io.playwright(plan.listArgs, env, true);
   if (exitCodeOf(listing) !== 0) {
     io.out.error(`${listing.stdout ?? ''}${listing.stderr ?? ''}`.trim());
@@ -383,7 +412,7 @@ export async function runLane(plan, io) {
   let recoveries = [];
   if (plan.recovery) {
     const projects = new Set(listed.map(({ project }) => project));
-    const planned = recoveryPlan(packsOf(projects, io.packs()), io.environment(), env);
+    const planned = recoveryPlan(packsOf(projects, repository), environment, env);
     if (planned.refusal) {
       io.out.error(`lanes: refused: ${planned.refusal}`);
       return 2;
@@ -465,6 +494,8 @@ function machineIo() {
 }
 
 async function main() {
+  // Playwright reads the local env file too: the lane and its run then agree on QA_ENV.
+  loadLocalEnv();
   const [name, ...args] = process.argv.slice(2);
   const plan = planLane(name, args);
   if (plan.refusal) {

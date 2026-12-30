@@ -89,7 +89,9 @@ The generation rule is the reference, and the reviewer checks against it:
 - a `decision-table` case walks `loadDecisionTable('apps/<pack>/rules/<case id>.yaml')`, one step
   per combination, the step named after the combination;
 - a case with a key in the Defect column arms `test.fail(true, await knownGap('<KEY>', why))` right
-  before the action that fails, with `@known-gap` in its tags and no `expect.soft` above the arm;
+  before the action that fails, with `@known-gap` in its tags and no `expect.soft` above the arm; a
+  key with devices, `<KEY> (webkit)`, arms
+  `test.fail(...(await knownGap('<KEY>', why, { on: ['webkit'] })))` with the same list;
 - a case that writes skips with its reason when the environment's `allow_writes` is false; data in
   the wrong state fails, it never skips;
 - the page health guard stays on unless the case says why (`test.use({ pageHealth: { off } })`);

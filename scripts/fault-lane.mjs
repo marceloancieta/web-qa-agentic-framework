@@ -10,7 +10,8 @@
  *
  * The specs do not change: the lane sets QA_FAULT_STAND_INS, and the core signs the stand-in in when
  * a spec asks for the actor it replaces. Each run is one Playwright run without retries of the
- * declared cases, on the pack's device projects or the ones named. It passes only when, on every
+ * declared cases, on the pack's device projects or the ones named; a run whose fault exists on some
+ * devices only (`on`) takes those. It passes only when, on every
  * project,
  * - every case under `fails` failed by an assertion of its own (the rule `assertion-failed` of
  *   scripts/triage.mjs), and
@@ -23,9 +24,13 @@
  * blob or JUnit report, its reports go to `reports/faults/<pack>-<run>/` whatever QA_JSON_REPORT says,
  * and the quality gate refuses them.
  *
+ * Packs the environment does not configure are left out and named in one line
+ * (`scripts/lib/pack-selection.mjs`).
+ *
  * Exit codes: 0 every run failed exactly where it must, or no pack declares one here; 1 a fault was
- * not detected or a run proves nothing; 2 refused (usage, a broken declaration, an actor the
- * environment does not have or whose variables are not set).
+ * not detected or a run proves nothing; 2 refused (usage, a pack asked for that the environment does
+ * not configure, an environment without any, a broken declaration, an actor the environment does not
+ * have or whose variables are not set).
  */
 
 import { spawnSync } from 'node:child_process';
@@ -36,9 +41,12 @@ import { parseArgs } from 'node:util';
 import { laneEnvironment, listedTests, packsOf, reportEntries } from './lanes.mjs';
 import { REPO_ROOT } from './lib/cli.mjs';
 import { specCases } from './lib/corpus.mjs';
+import { deviceProjects } from './lib/devices.mjs';
 import { missingVariableMessage } from './lib/env-names.mjs';
 import { loadLocalEnv } from './lib/env.mjs';
 import { FAULTS_FILE, faultRunProblems, parseFaults, standInValue } from './lib/faults.mjs';
+import { describeDevices, deviceOfProject, existsOn } from './lib/gap-devices.mjs';
+import { namedPacks, selectPacks } from './lib/pack-selection.mjs';
 import { activeEnvironment } from './lib/qa-config.mjs';
 import { describeExit, exitCodeOf, spawnFailure } from './lib/spawn.mjs';
 import { FAULT_LANE_ENV } from './lib/tags.mjs';
@@ -55,6 +63,8 @@ export const USAGE =
  * the core's own checks are defect candidates too, but no assertion of the case noticed them.
  */
 const DETECTION = 'assertion-failed';
+
+const CATALOG = deviceProjects(REPO_ROOT);
 
 /** Variables of an ordinary run that would hand this one's results to someone else. */
 const OTHER_REPORTS = ['QA_BLOB_REPORT', 'QA_JUNIT_REPORT', 'QA_RETRIES'];
@@ -98,11 +108,13 @@ export function caseGrep(ids) {
  */
 export function selectRuns(plan, { packs, declared, environment, env }) {
   const refusals = [];
-  const notes = [];
   const runs = [];
-  for (const pack of plan.packs) {
-    if (!packs.includes(pack)) refusals.push(`no pack "${pack}": ${packs.join(', ')}`);
-    else if (!declared.some((d) => d.pack === pack))
+  const projects = plan.projects.map((name) => `--project=${name}`);
+  const asked = [...plan.packs, ...namedPacks(projects, packs)];
+  const selection = selectPacks({ repository: packs, environment, asked });
+  if (selection.refusal) refusals.push(selection.refusal);
+  for (const pack of plan.packs.filter((name) => packs.includes(name))) {
+    if (!declared.some((d) => d.pack === pack))
       refusals.push(`pack "${pack}" declares no fault run (apps/${pack}/${FAULTS_FILE})`);
   }
   const wanted = declared.filter(({ pack }) => !plan.packs.length || plan.packs.includes(pack));
@@ -110,11 +122,7 @@ export function selectRuns(plan, { packs, declared, environment, env }) {
   for (const { pack, faults, tests } of wanted) {
     const at = `app.environments.${environment.name}.packs.${pack}`;
     const entry = environment.packs[pack];
-    if (!entry) {
-      if (plan.packs.includes(pack)) refusals.push(`${environment.source} has no ${at}`);
-      else notes.push(`${pack} left out: ${environment.source} has no ${at}`);
-      continue;
-    }
+    if (!entry) continue;
     // A broken declaration is refused whole, whatever run was asked for.
     for (const { line, message } of faults.problems)
       refusals.push(`${faults.file}:${line} ${message}`);
@@ -123,6 +131,7 @@ export function selectRuns(plan, { packs, declared, environment, env }) {
       const problems = faultRunProblems(run, {
         tests,
         actors: Object.keys(actors),
+        catalog: CATALOG,
         source: `${environment.source} ${at}.actors`,
       });
       for (const { line, message } of problems) refusals.push(`${faults.file}:${line} ${message}`);
@@ -138,7 +147,9 @@ export function selectRuns(plan, { packs, declared, environment, env }) {
   }
   for (const name of plan.runs.filter((n) => !names.includes(n)))
     refusals.push(`no fault run "${name}": ${names.join(', ') || '(none)'}`);
-  return refusals.length ? { refusals } : { runs, notes };
+  return refusals.length
+    ? { refusals }
+    : { runs, notes: selection.leftOut ? [selection.leftOut] : [] };
 }
 
 /** The first line of a failure and where it is, for a person to compare with the declaration. */
@@ -277,11 +288,16 @@ function runOne({ pack, run }, plan, io) {
   }
   // `shop-*` also names the projects of a pack `shop-admin`, so the projects come from the listing.
   const listed = listedTests(listing.stdout ?? '').filter(
-    ({ project }) => packsOf([project], io.packs())[0] === pack,
+    ({ project }) =>
+      packsOf([project], io.packs())[0] === pack &&
+      existsOn(run.on, deviceOfProject(project, pack, CATALOG) ?? {}),
   );
   const selected = selectedCases(listed, ids);
   if (selected.length === 0) {
-    io.out.error(`${TOOL}: ${label}: none of its cases is selected on ${asked.join(', ')}.`);
+    const limit = run.on ? `; its fault exists on ${describeDevices(run.on)} only` : '';
+    io.out.error(
+      `${TOOL}: ${label}: none of its cases is selected on ${asked.join(', ')}${limit}.`,
+    );
     return 1;
   }
   const projects = [...new Set(selected.map(({ project }) => project))];

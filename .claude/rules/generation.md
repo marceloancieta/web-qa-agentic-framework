@@ -26,6 +26,8 @@ the locator order in ADR 0007; `apps/juice-shop/` is the worked example.
 | Security headers | the `securityHeaders` fixture: `securityHeaders.expectNoNewGaps(page)` against `headers-known.json`, over every response of the pack's origin the page received; each pack's `specs/security/headers.spec.ts` already sweeps its documents | checks the page after the step whose answer the case is about |
 | Visual | the `visual` fixture: `visual.expectToMatch(target, name, mask, { wholePage })`; masks belong to the page object; `wholePage` when the case claims more than the first screen; `visual.expectNotToMatch` with the same arguments when the case claims a view differs from a baseline another step wrote | carries `@visual`; runs only in the visual lane |
 | Keyboard, overflow, time, files | `helpers/keyboard.ts`, `helpers/layout.ts`, `helpers/time.ts`, `helpers/files.ts` | asserts on what they return |
+| The content of a downloaded CSV | `csvProblems(text, { separator, columns })` and `readCsv` in `helpers/files.ts`; the separator and the columns are the pack's | asserts the problems are `[]`, then the values the case claims; a name and a size alone pass for a file that holds only its header |
+| A table or a list that sorts | `helpers/table-sort.ts`: a page object gives the column with `tableColumn(table, header)` or `listColumn(cells, activate)`; the format of its dates, or a function for any other kind of value, is the pack's | calls `expectSorts(column, { direction, as })` once per direction; `aria-sort` alone proves the arrow, not the rows. In a table with pages it proves the order of the page shown |
 | Two-factor codes | `helpers/totp.ts` (RFC 6238), from the secret of an account the case created; `freshTotp` when the code must stay in its step until the server reads it | types a code it made, never one written in the spec |
 | Design tokens | `helpers/design-tokens.ts` (ADR 0015): `loadDesignTokens` on the pack's `design-tokens.json`, then `tokenMismatches(component, { property: token }, tokens)` | asserts the mismatches are `[]`; the property-to-token map is the case's expected result, never read from the page |
 | Reduced motion | `reducedMotion: 'reduce'` through `test.use` or `page.emulateMedia`, then `helpers/motion.ts`: `motionOf(locator, { subtree })`, `pageMotion(page)`, and `animationsOf(locator, { subtree })` for an animation that is not motion, such as a pulse (ADR 0015) | shows the motion without the preference before it claims the preference removes it |
@@ -68,21 +70,33 @@ changed in review.
 3. **Arrange through actors and `api/`, act through pages, assert with web-first assertions**:
    `await expect(locator).toBeVisible()`, `toHaveText`, `toHaveURL`, `toBeDisabled`, `toBeFocused`,
    `toMatchAriaSnapshot`. A value read once (`isVisible()`, `textContent()`) and compared does not
-   retry and passes or fails by timing.
+   retry and passes or fails by timing. `toContainText` with a list passes when a row is repeated:
+   count the elements too, or use `toHaveText` (uncounted-list).
 4. **No fixed waits** (`waitForTimeout`, `setTimeout`: fixed-wait). Wait for what the user would
    see: an element, a URL, a response.
+   Nor a `toPass`, a poll or a loop that opens or reloads the page until it works
+   (repeated-navigation): a page that fails once then passes. When the application needs the reload,
+   a comment says why.
 5. **Every assertion runs every time.** No assertion only in one branch of an `if` or in a `catch`
    (optional-assertion). A difference between devices is a tag and a registry reason, not a branch.
 6. **The case proves its own result.** Assert on what the case created, and check through `api/`
    what the UI claims to have done when the claim matters: a success toast does not prove the change.
 7. **Known gaps arm right before the action**: `test.fail(true, await knownGap('<KEY>', why))`, with
    `@known-gap` in the title and no `expect.soft` above the arm (soft-before-arm). The key is written
-   in the call, where `cited-status` reads it (dynamic-key).
+   in the call, where `cited-status` reads it (dynamic-key). A gap that exists on some devices only
+   takes their list, the one of the registry's Defect cell:
+   `test.fail(...(await knownGap('<KEY>', why, { on: ['webkit'] })))`. The case must then fail there
+   and pass everywhere else. Never write the condition of the arm by hand: the known-gap lane would
+   report the other devices as a gap that was fixed.
 8. **The page health guard stays on.** Switching it off takes a reason
    (`test.use({ pageHealth: { off: '<why>' } })`). A failure the case expects is allowed one by one
    instead: `allowRequests` for a URL, `allowConsole` for a console error, and `allowErrors`
    (`[{ match, reason }]`) for an uncaught error of a third party, with words only that party
-   writes, since the message does not say who threw it. On a case armed with `knownGap` it never fails
+   writes, since the message does not say who threw it. An allowance of a whole file or describe has its
+   tracker key or its reason in a comment beside it (wide-allowance), and never covers a case whose
+   title claims there is no such error: that case gets a describe with `pageHealth: {}`, and waits for
+   `fontsSettled(page)` (`helpers/layout.ts`) before it navigates again, since Firefox logs a font
+   download cut off (allowance-hides-claim). On a case armed with `knownGap` it never fails
    the case, so a fixed gap shows as an unexpected pass; it notes its report, and
    `lanes:known-gap` lists those cases.
 9. **Steps** (`test.step`) are optional; a step's name says what it does to the page.

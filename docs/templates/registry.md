@@ -13,7 +13,9 @@ Copy the example below and replace its content. A test parses this example, so i
 - **Dimensions.** Copy the verdicts of the contract's quality dimensions table: `applies`, or
   `n/a: <why>`. Each dimension that applies needs a case with its tag.
 - **Cases.** One row per case, with every column, even the empty ones. Exactly one layer tag. Devices
-  is `all` unless the contract records a real difference. New cases start as `draft`.
+  is `all` unless the contract records a real difference. New cases start as `draft`. Defect
+  holds the tracker key of a known gap, followed by its devices when it exists on some only:
+  `LOCAL-12 (webkit)`.
 - **Notes.** Free text may follow the table: the techniques used and why, the partitions and
   boundaries, why the pairwise runs are enough, open questions for the reviewer. The runs
   themselves go in the front matter, under `pairwise` (the registry rule).

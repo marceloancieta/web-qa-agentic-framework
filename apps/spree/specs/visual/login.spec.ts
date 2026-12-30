@@ -14,6 +14,7 @@ const REFUSAL = 'Invalid email or password';
 // A sign-in answer took up to a few seconds on a local container busy with parallel workers.
 const ANSWER = { timeout: 15_000 };
 
+// Firefox logs an error for a font download that a navigation cut off (ABORTED_FONT_DOWNLOAD).
 test.use({ pageHealth: { allowConsole: [ABORTED_FONT_DOWNLOAD] } });
 
 test('TC-LOGIN-21 the login page looks as designed when it opens: the heading, Email, Password, "Sign in" and "Forgot password?", with Email focused @regression @visual @layout', async ({

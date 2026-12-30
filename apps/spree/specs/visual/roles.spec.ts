@@ -19,6 +19,7 @@ const REMOVED = 204;
 // A sign-in answer took up to a few seconds on a local container busy with parallel workers.
 const ANSWER = { timeout: 15_000 };
 
+// Firefox logs an error for a font download that a navigation cut off (ABORTED_FONT_DOWNLOAD).
 test.use({ pageHealth: { allowConsole: [ABORTED_FONT_DOWNLOAD] } });
 
 test.beforeEach(({ qa }) => {

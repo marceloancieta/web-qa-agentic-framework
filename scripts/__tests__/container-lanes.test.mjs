@@ -8,7 +8,7 @@ import { mergePlan } from '../ci-merge.mjs';
 import { REPO_ROOT } from '../lib/cli.mjs';
 import { containerUrl, imageProblem, pinnedImage, returnOwnership } from '../lib/container.mjs';
 import { evaluate, newestPackResultStart, reportTests, staleReasons } from '../quality-gate.mjs';
-import { laneEnvironment, planLane, playwrightArgs } from '../visual-lane.mjs';
+import { laneEnvironment, lanePacks, planLane, playwrightArgs } from '../visual-lane.mjs';
 
 const DIGEST = 'a'.repeat(64);
 
@@ -42,7 +42,7 @@ test('host addresses become host.docker.internal; other hosts stay', () => {
   assert.equal(containerUrl('http://localhost:3000'), 'http://host.docker.internal:3000');
   assert.equal(containerUrl('http://127.0.0.1:3000/app'), 'http://host.docker.internal:3000/app');
   assert.equal(containerUrl('https://www.saucedemo.com'), 'https://www.saucedemo.com');
-  const env = laneEnvironment(REPO_ROOT, { QA_ENV: 'local' });
+  const env = laneEnvironment(REPO_ROOT, ['one', 'two'], { QA_ENV: 'local' });
   assert.equal(env.QA_VISUAL, '1');
   assert.equal(env.QA_JUICE_SHOP_BASE_URL, 'http://host.docker.internal:3000');
   assert.equal(env.QA_JSON_REPORT, 'reports/lanes/visual.json');
@@ -105,6 +105,23 @@ test('the lane: updates only in the automate phase, Playwright options passed th
     /--update-snapshots/,
   );
   assert.match(planLane(['--phase', 'publish']).refusal, /run or automate/);
+});
+
+test("the lane takes the environment's packs and refuses one it does not configure", () => {
+  const root = mkdtempSync(join(tmpdir(), 'visual-packs-'));
+  for (const pack of ['blog', 'shop']) {
+    mkdirSync(join(root, 'apps', pack), { recursive: true });
+    writeFileSync(join(root, 'apps', pack, 'app.json'), '{}');
+  }
+  const packs = { shop: { base_url: 'http://localhost:3000' } };
+  const app = { default_environment: 'local', environments: { local: { packs }, bare: {} } };
+  writeFileSync(join(root, 'qa-config.json'), JSON.stringify({ app }));
+  const choose = (args, env = {}) => lanePacks(planLane(args), root, env);
+  assert.deepEqual(choose([]).packs, ['shop']);
+  assert.match(choose([]).leftOut, /^left out, .*: blog$/);
+  assert.equal(choose(['--project=shop-*']).leftOut, null);
+  assert.match(choose(['--project', 'blog-*']).refusal, /has no .*packs\.blog/);
+  assert.match(choose([], { QA_ENV: 'bare' }).refusal, /configures none/);
 });
 
 test('an update narrowed to one spec file keeps the file as a filter, not as the update mode', () => {

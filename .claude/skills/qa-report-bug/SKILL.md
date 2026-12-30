@@ -65,7 +65,8 @@ cases affected. Wait for approval.
 3. The wrapper sends text only. Name the evidence in the body (the trace, the screenshot, the axe
    result, the visual diff) with the run id that holds it; a file that leaves the machine is
    redacted, and a trace or HAR only after the secret scan passed on it.
-4. **Map the cases**: each affected case cites the key in the registry Defect column, and a case
+4. **Map the cases**: each affected case cites the key in the registry Defect column, with the
+   devices when the defect does not show on all of them (`<KEY> (webkit)`), and a case
    that still runs arms `knownGap('<KEY>', why)` with `@known-gap` (through `qa-automate`, since
    that is a spec change). The status does not change; `blocked` means the case has no way to
    execute.

@@ -15,9 +15,11 @@ import {
   selectRuns,
 } from '../fault-lane.mjs';
 import { REPO_ROOT } from '../lib/cli.mjs';
+import { deviceProjects } from '../lib/devices.mjs';
 import { faultRunProblems, parseFaults, standInFor, standInValue } from '../lib/faults.mjs';
 import { faultRunReasons } from '../quality-gate.mjs';
 
+const CATALOG = deviceProjects(REPO_ROOT);
 const RUN = {
   name: 'broken-cart',
   why: 'Remove does nothing.',
@@ -83,6 +85,10 @@ test('a run names only actors and cases that exist and can be judged', () => {
       "TC-CART-09 has no test in the pack's specs",
     ],
   );
+  const [nowhere] = parse({ ...RUN, on: ['safari'] }).runs;
+  const actors = ['customer', 'broken'];
+  const devices = faultRunProblems(nowhere, { tests: TESTS, actors, catalog: CATALOG });
+  assert.match(devices[0].message, /`on`: "safari" is not a device project/);
   const [sound] = parse(RUN).runs;
   assert.deepEqual(faultRunProblems(sound, { tests: TESTS, actors: ['customer', 'broken'] }), []);
 });
@@ -147,7 +153,7 @@ test('the runs are chosen by pack and name; what does not exist is refused', () 
   );
   assert.match(choose(['--run', 'b']).refusals[0], /no fault run "b": broken-cart/);
   assert.match(choose(['--pack', 'nope']).refusals[0], /no pack "nope"/);
-  assert.match(choose(['--pack', 'shop-admin']).refusals[0], /declares no fault run/);
+  assert.match(choose(['--pack', 'shop-admin']).refusals[1], /declares no fault run/);
   assert.match(
     choose([], { declared: declared({ ...RUN, stand_in: { customer: 'ghost' } }) }).refusals[0],
     /faults\.json:\d+ .*actor "ghost" is not one/,
@@ -155,11 +161,22 @@ test('the runs are chosen by pack and name; what does not exist is refused', () 
 });
 
 test('a pack the environment lacks is left out, or refused when asked for', () => {
-  const environment = { ...ENVIRONMENT, name: 'ci', packs: {} };
+  const { shop } = ENVIRONMENT.packs;
+  const environment = { ...ENVIRONMENT, name: 'ci', packs: { 'shop-admin': shop } };
   const all = choose([], { environment });
   assert.deepEqual(all.runs, []);
-  assert.match(all.notes[0], /shop left out: .*app\.environments\.ci\.packs\.shop/);
-  assert.match(choose(['--pack', 'shop'], { environment }).refusals[0], /has no app\.env/);
+  assert.equal(all.notes.length, 1);
+  assert.match(all.notes[0], /^left out, with no entry in app\.environments\.ci\.packs .*: shop$/);
+  for (const args of [
+    ['--pack', 'shop'],
+    ['--project', 'shop-*'],
+  ])
+    assert.match(
+      choose(args, { environment }).refusals[0],
+      /has no app\.environments\.ci\.packs\.shop/,
+    );
+  const none = choose([], { environment: { ...environment, packs: {} } });
+  assert.match(none.refusals[0], /configures none of the repository's packs/);
 });
 
 test('a variable that is not set is named, and no value is', () => {
@@ -352,6 +369,27 @@ test('the lane passes on the expected failures, on the projects of its own pack 
   );
   assert.ok(run.args.includes('--retries=0'));
   assert.equal(run.env.QA_FAULT_STAND_INS, 'customer=broken');
+});
+
+test('a run that names its devices takes only their projects, and says so when there is none', () => {
+  const listing = [DESKTOP, 'shop-mobile-safari']
+    .flatMap((project) =>
+      ['TC-CART-01 adds', 'TC-CART-04 removes'].map(
+        (title) => `  [${project}] › cart.spec.ts:1:1 › ${title}`,
+      ),
+    )
+    .join('\n');
+  const over = (on) => ({ declared: () => declared({ ...RUN, on }) });
+  const io = fakeIo({ report: reportOf(control, detection), listing, over: over(['chromium']) });
+  assert.equal(lane(io), 0, io.lines.join('\n'));
+  assert.deepEqual(
+    io.calls[1].args.filter((arg) => arg.startsWith('--project')),
+    [`--project=${DESKTOP}`],
+  );
+  const absent = fakeIo({ listing, over: over(['firefox']) });
+  assert.equal(lane(absent), 1);
+  assert.equal(absent.calls.length, 1, 'nothing ran');
+  assert.match(absent.lines.at(-1), /none of its cases .*its fault exists on firefox only/);
 });
 
 test('the lane fails when Playwright was cut short, wrote no report or selected nothing', () => {

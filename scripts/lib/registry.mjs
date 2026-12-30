@@ -31,6 +31,9 @@
 // Tags are the case's tags, space separated; Devices is `all`, or `desktop-only: <why>`,
 // `mobile-only: <why>` or `not-webkit: <why>` for a real difference in behaviour, matched by the
 // tag of the same name.
+// Defect is the tracker key of a blocked case or of a known gap, or several separated by commas. A
+// gap that exists on some devices only lists them after its key, `LOCAL-3 (webkit, mobile)`, the
+// same list as the spec's arm (scripts/lib/gap-devices.mjs, lint-suite known-gap-devices).
 // The shape of the table is read first: a row with the wrong number of cells is reported and
 // skipped, never read with shifted columns.
 

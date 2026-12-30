@@ -40,6 +40,41 @@ export function testsIn(sourceFile) {
   return tests;
 }
 
+/** The `on` list of a `knownGap` call: null without one, undefined when it is not literal. */
+function devicesOf(options) {
+  if (!options) return null;
+  if (!ts.isObjectLiteralExpression(options)) return undefined;
+  const list = options.properties.find((property) => property.name?.getText() === 'on');
+  if (!list) return options.properties.length ? undefined : null;
+  if (!ts.isPropertyAssignment(list) || !ts.isArrayLiteralExpression(list.initializer))
+    return undefined;
+  const names = list.initializer.elements.map(literalText);
+  return names.includes(null) ? undefined : names;
+}
+
+/**
+ * The `knownGap(...)` calls under a node, `{ call, at, key, on }`: `at` is the node of the key (the
+ * call itself without one), `key` is null when an expression gives it, and `on` the devices the gap
+ * is limited to (scripts/lib/gap-devices.mjs), null without a list and undefined when the list is
+ * not literal.
+ */
+export function knownGapCalls(node) {
+  const calls = [];
+  const walk = (child) => {
+    if (
+      ts.isCallExpression(child) &&
+      ts.isIdentifier(child.expression) &&
+      child.expression.text === 'knownGap'
+    ) {
+      const [key, , options] = child.arguments;
+      calls.push({ call: child, at: key ?? child, key: literalText(key), on: devicesOf(options) });
+    }
+    ts.forEachChild(child, walk);
+  };
+  walk(node);
+  return calls;
+}
+
 /** The spec files under `dir`, as paths that start with `rel`. */
 export function specFilesUnder(dir, rel) {
   if (!existsSync(dir)) return [];
@@ -50,7 +85,10 @@ export function specFilesUnder(dir, rel) {
   });
 }
 
-/** Every test of every pack's specs (or one pack's): `{ pack, file, line, title, id, tags }`. */
+/**
+ * Every test of every pack's specs (or one pack's): `{ pack, file, line, title, id, tags, gaps }`,
+ * where `gaps` are its `knownGap` calls, `{ line, key, on }` (`knownGapCalls`).
+ */
 export function specCases(root, pack = null) {
   const apps = join(root, 'apps');
   if (!existsSync(apps)) return [];
@@ -69,13 +107,16 @@ export function specCases(root, pack = null) {
         true,
         ts.ScriptKind.TS,
       );
+      const lineOf = (node) =>
+        sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
       return testsIn(sourceFile).map(({ call, title, id, tags }) => ({
         pack: name,
         file,
-        line: sourceFile.getLineAndCharacterOfPosition(call.getStart(sourceFile)).line + 1,
+        line: lineOf(call),
         title,
         id,
         tags,
+        gaps: knownGapCalls(call).map(({ at, key, on }) => ({ line: lineOf(at), key, on })),
       }));
     }),
   );

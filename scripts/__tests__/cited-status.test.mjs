@@ -78,6 +78,8 @@ test('a finding names the row that cites the key, and each key is read once', as
   const at = (file, line) => findings.find((f) => f.file === file && f.line === line).message;
   assert.match(at('apps/shop/specs/basket.spec.ts', 11), /^TC-BASKET-02 cites BUG-2: /);
   assert.match(at('apps/shop/specs/basket.spec.ts', 33), /^TC-BASKET-08: knownGap takes its key/);
+  const limited = messages.filter((m) => /^TC-BASKET-11 cites BUG-2 \(webkit\): /.test(m));
+  assert.equal(limited.length, 2, 'the registry and the spec give the same devices');
   assert.match(at('apps/shop/docs/app-notes.md', 6), /^BUG-2: /, 'a note names no row');
   assert.match(at('apps/shop/a11y-known.json', 3), /^BUG-2: /);
   assert.match(at('apps/shop/headers-known.json', 2), /^BUG-2: /);
@@ -134,6 +136,18 @@ test('a knownGap citation is the first argument of the call, read from the synta
     { line: 12, key: 'BUG-3', row: null },
     { line: 13, key: null, row: null },
     { line: 14, key: null, row: null },
+  ]);
+});
+
+test('a key limited to some devices is read with them; other words in parentheses are prose', () => {
+  const row = '| TC-A-01 | BUG-1 (webkit, mobile), BUG-2 (the menu), BUG-3 |';
+  assert.deepEqual(citationsIn(row, KEY), [
+    { line: 1, key: 'BUG-1', row: 'TC-A-01', on: ['webkit', 'mobile'] },
+    { line: 1, key: 'BUG-2', row: 'TC-A-01' },
+    { line: 1, key: 'BUG-3', row: 'TC-A-01' },
+  ]);
+  assert.deepEqual(knownGapCitations("knownGap('BUG-1', why, { on: ['tablet'] });"), [
+    { line: 1, key: 'BUG-1', row: null, on: ['tablet'] },
   ]);
 });
 
@@ -211,7 +225,7 @@ test('exit codes: 1 on findings, and every issue open leaves only what no tracke
     await runCitedStatus({ root: FIXTURES, config, load: fixtureTracker, out: findings }),
     1,
   );
-  assert.match(findings.lines.at(-1), /^cited-status: 23 finding\(s\)\.$/);
+  assert.match(findings.lines.at(-1), /^cited-status: 25 finding\(s\)\.$/);
   const allOpen = output();
   const open = { status: 'open', category: 'open' };
   const tracker = fakeTracker({ 'BUG-1': open, 'BUG-2': open, 'BUG-3': open, 'BUG-9': open });
@@ -221,7 +235,7 @@ test('exit codes: 1 on findings, and every issue open leaves only what no tracke
   );
   assert.equal(
     allOpen.lines[0],
-    'cited-status: 4 key(s), cited 32 time(s) in 7 file(s), read in the local tracker.',
+    'cited-status: 4 key(s), cited 35 time(s) in 7 file(s), read in the local tracker.',
   );
   assert.deepEqual(
     allOpen.lines.slice(1, -1).map((line) => line.split('  ').slice(0, 2).join(' ')),

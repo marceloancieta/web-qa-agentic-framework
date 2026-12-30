@@ -17,6 +17,9 @@
  *           when it holds none (a run sent to the wrong project, cases never published there), no
  *           run is started and the phase exits 3, so the run cannot pass while reporting nothing
  *
+ * Both phases take the packs the active environment configures and name the others in one line
+ * (`scripts/lib/pack-selection.mjs`); `--pack` must name one of them.
+ *
  * `--case` (repeatable) limits either phase to the named cases, so a repair of their definitions or
  * of one run's results never touches the rest; an id that matches no case is refused.
  *
@@ -24,7 +27,8 @@
  *
  * Exit codes: 0 the phase finished, or was skipped with a notice (a tool without definitions or
  * runs, no results to report); 1 the phase failed (an adapter error, a failed read-back, a report
- * generator that exited non-zero); 2 a usage error; 3 nothing was reported, since the tool holds
+ * generator that exited non-zero); 2 a usage error, a `--pack` the environment does not configure or an
+ * environment that configures no pack included; 3 nothing was reported, since the tool holds
  * none of the run's cases.
  */
 
@@ -36,7 +40,7 @@ import { REPO_ROOT } from '../lib/cli.mjs';
 import { loadLocalEnv } from '../lib/env.mjs';
 import { createLogger, RUN_ID_VARIABLE } from '../lib/log.mjs';
 import { loadAdapter } from './adapters/index.mjs';
-import { buildManifest } from './manifest.mjs';
+import { buildManifest, manifestPacks } from './manifest.mjs';
 
 export const PUBLISHABLE = ['automated', 'published'];
 
@@ -207,9 +211,16 @@ async function main() {
     );
     process.exit(2);
   }
+  const { provider, options } = testManagementConfig();
+  loadLocalEnv();
+  const selection = manifestPacks(values.pack);
+  if (selection.refusal) {
+    console.error(`tm-${phase}: refused: ${selection.refusal}`);
+    process.exit(2);
+  }
   const manifest = scopeManifest(
     buildManifest({
-      packs: values.pack ? [values.pack] : undefined,
+      packs: selection.packs,
       resultsDir: values.results ? resolve(values.results) : undefined,
     }),
     values.case,
@@ -217,9 +228,8 @@ async function main() {
   // Continue the test run's id when this step runs in a separate process.
   process.env[RUN_ID_VARIABLE] ||= recordedRunId(manifest) ?? '';
   const log = createLogger(`tm-${phase}`);
+  if (selection.leftOut) log.info(selection.leftOut);
   manifest.runId = log.runId;
-  const { provider, options } = testManagementConfig();
-  loadLocalEnv();
   const adapter = await loadAdapter(provider, options, { root: REPO_ROOT, log });
   const outcome =
     phase === 'publish'

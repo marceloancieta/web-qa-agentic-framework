@@ -36,7 +36,7 @@ generation and tagging rules still apply, and a test whose id has no approved ro
 4. Every block the spec uses: the pack's `fixtures.ts`, page objects, components, flows, builders,
    mocks and `api/` clients. A locator lives in a page object, so the review of a case includes the
    locators it asserts on. Read a helper before saying what it checks: `helpers/page-health.ts`,
-   `helpers/layout.ts`, `helpers/keyboard.ts`, `helpers/accessibility.ts`, `helpers/network.ts`,
+   `helpers/layout.ts`, `helpers/table-sort.ts`, `helpers/files.ts`, `helpers/keyboard.ts`, `helpers/accessibility.ts`, `helpers/network.ts`,
    `knownGap` in `helpers/case-meta.ts`.
 5. The app map (`apps/<pack>/docs/app-map.json`, and `app-map.<role>.json` signed in): the role and
    accessible name of each element on each route, to check that a locator names something the page
@@ -106,7 +106,8 @@ contract rule. Every finding uses one of these ids:
   `page.evaluate` instead of a helper or page object, a builder or api client bypassed by a literal,
   a device branch inside a page object that the project should decide.
 - `case-shape`: the known-gap arm right before the failing action with `@known-gap` and the
-  registry's key; a skip with its reason; the page health guard switched off with a reason; steps,
+  registry's key, and with the devices of a gap that does not exist on all of them (`on`), never a
+  condition written by hand; a skip with its reason; the page health guard switched off with a reason; steps,
   when used, named after their effect on the page; a decision table walked whole, one step per
   combination; a `@destructive` case alone in its file with its recovery; a journey (`@e2e`) that
   arranges through `api/` a step it claims to take, skips the pack's flows, or ends on the last

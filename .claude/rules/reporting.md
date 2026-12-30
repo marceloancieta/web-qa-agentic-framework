@@ -61,4 +61,5 @@ reviewed from the steps and the message, and reproduced where the data is invent
 - Every write to the tool or the tracker is read back by the adapter. A publish or report that says
   it worked without a read-back is not trusted.
 - A known gap shows as `failed` with its issue link while the issue is open, and as `passed` with
-  `knownGap: closed` once it is fixed, which means the arm and the tag must go.
+  `knownGap: closed` once it is fixed, which means the arm and the tag must go. A gap limited to some
+  devices counts so only there: a failure on another device is reported as a plain `failed`.

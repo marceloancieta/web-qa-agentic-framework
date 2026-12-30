@@ -39,6 +39,9 @@ exactly the declared cases fail, each by an assertion of its own.**
 - **A fault run is not a run of the product.** It writes no Allure results, so test management never
   sees it, and no blob or JUnit report. Its reports stay in `reports/faults/<pack>-<run>/`, and its
   JSON report records the stand-ins, so the quality gate refuses it.
+- **A run may name its devices.** A fault that exists in one engine or form factor only (`on`, the list
+  of `scripts/lib/gap-devices.mjs`) is judged on those projects and on no other. When the environment
+  has none of them the lane fails, since the run proved nothing.
 - **The declaration is checked without a browser.** `lint-suite` (fault-run) checks its format, its
   cases and its actors in the gates. The lane checks it again against the active environment and
   names any variable that is not set.
