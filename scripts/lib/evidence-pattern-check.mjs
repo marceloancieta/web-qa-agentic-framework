@@ -21,6 +21,8 @@ const ordinaryText = () => (ordinary ??= htmlToText(readFileSync(ORDINARY_PAGE, 
 
 /** The longest a pattern may take on one probe; a safe one takes a few milliseconds. */
 const PROBE_LIMIT_MS = 250;
+/** A busy machine can hold one reading past the limit; a pattern that explodes passes it every time. */
+const PROBE_ATTEMPTS = 3;
 /** As long as the windows helpers/redact.ts reads a text in. */
 const PROBE_LENGTH = 4096;
 
@@ -36,16 +38,23 @@ function probes(pattern) {
 /** Reads the whole text, in a context of its own that can be stopped. */
 const READ = 'for (const m of text.matchAll(new RegExp(source, flags))) void m;';
 
-function isSlow({ pattern, flags = '' }) {
+/** Whether one reading of `text` ends within the limit. */
+function readsInTime(context) {
+  try {
+    runInNewContext(READ, context, { timeout: PROBE_LIMIT_MS });
+    return true;
+  } catch (error) {
+    if (error.code === 'ERR_SCRIPT_EXECUTION_TIMEOUT') return false;
+    throw error;
+  }
+}
+
+/** Whether a pattern passes the limit on a probe in every attempt (`reads` is replaced in the tests). */
+export function isSlow({ pattern, flags = '' }, reads = readsInTime) {
   return probes(pattern).some((text) => {
-    try {
-      const context = { text, source: pattern, flags: `g${flags}` };
-      runInNewContext(READ, context, { timeout: PROBE_LIMIT_MS });
-      return false;
-    } catch (error) {
-      if (error.code === 'ERR_SCRIPT_EXECUTION_TIMEOUT') return true;
-      throw error;
-    }
+    const context = { text, source: pattern, flags: `g${flags}` };
+    for (let attempt = 0; attempt < PROBE_ATTEMPTS; attempt += 1) if (reads(context)) return false;
+    return true;
   });
 }
 
