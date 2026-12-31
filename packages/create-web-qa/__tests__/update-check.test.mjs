@@ -16,7 +16,10 @@ function check(answers = {}, has = () => true) {
     return Object.entries(answers).find(([start]) => line.startsWith(start))?.[1] ?? ok;
   };
   const releases = { last: 'v0.4.0', next: 'v0.5.0', examples: ['blog'] };
-  return { calls, ...checkUpdate({ dir: 'work', upstream: 'copy', ...releases, run, has }) };
+  return {
+    calls,
+    ...checkUpdate({ dir: 'work', upstream: 'copy', ...releases, run, has, write: () => {} }),
+  };
 }
 
 test('it starts from the last release, by number, and passes over other tags', () => {

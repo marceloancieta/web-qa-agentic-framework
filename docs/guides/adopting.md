@@ -126,6 +126,9 @@ npm ci --ignore-scripts
 npm run examples:remove -- --write      # unless the project keeps them
 ```
 
+The `README.md` that v0.4.0 gave the project is the framework's, and names the examples: write the
+project's own in its place.
+
 A pack of the team's own may need changes for the later core; the changelog lists them under the
 breaking changes, and the gates name the lines.
 

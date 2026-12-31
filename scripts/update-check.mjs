@@ -14,7 +14,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -62,9 +62,18 @@ export function releasesFrom(tags) {
 /**
  * Update a project of the release `last` to `next`, which `upstream` holds, in the folder `dir`:
  * `{ code, lines }`. `run(command, args, cwd)` runs one command and returns its `spawnSync` result
- * (replaced in the tests); `examples` are the names of the example packs.
+ * (replaced in the tests, as `has` and `write` are); `examples` names the example packs.
  */
-export function checkUpdate({ dir, upstream, last, next, examples = [], run, has = existsSync }) {
+export function checkUpdate({
+  dir,
+  upstream,
+  last,
+  next,
+  examples = [],
+  run,
+  has = existsSync,
+  write = writeFileSync,
+}) {
   const project = join(dir, 'project');
   const npm = (...args) => ['npm', args, project];
   const git = (...args) => ['git', args, project];
@@ -106,6 +115,9 @@ export function checkUpdate({ dir, upstream, last, next, examples = [], run, has
     npm('run', 'gates'),
   ];
   for (const [command, args, cwd] of steps) {
+    // The README v0.4.0 gave a project is the framework's: a person writes the project's own.
+    if (last === 'v0.4.0' && args.includes('examples:remove'))
+      write(join(project, 'README.md'), '# Project\n');
     const result = run(command, args, cwd);
     if (exitCodeOf(result) !== 0)
       return {
