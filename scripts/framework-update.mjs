@@ -11,7 +11,8 @@
  * What the project was given is not the release byte for byte: its package.json and lockfile carry
  * its own name and version, and in a project of `npm create web-qa` the documents link to the
  * framework's records and leave out what serves only its repository. A project without the example
- * packs has no trace of them (`removed` in .web-qa.json). Both releases are read as the project would
+ * packs has no trace of them: those that .web-qa.json records as `removed`, and any example of the
+ * later release whose folder the project does not hold. Both releases are read as the project would
  * have received them (scripts/lib/project-files.mjs), so none of that is taken for a change of the
  * project's own, and an update brings none of it back (FUT-21, FUT-23).
  *
@@ -136,10 +137,23 @@ function configuredName(root) {
 }
 
 /**
- * The tree of a fetched release as the project received it, or would have: its object id, and the
- * example packs it leaves out. A project that removed the examples takes no new one either.
+ * The example packs the project does not hold: the ones on record, and those of the fetched release
+ * `tag` that have no folder in it, since an update never brings a pack (`[{ name, title }]`).
  */
-function receivedTree(root, tag, { generated, record }) {
+function absentExamples(root, tag, record) {
+  const known = record.removed ?? [];
+  const ref = `${REF_PREFIX}${tag}`;
+  const paths = must(root, ['ls-tree', '-r', '-z', '--name-only', ref, '--', 'apps/']).split('\0');
+  const read = (path) => must(root, ['cat-file', 'blob', `${ref}:${path}`]);
+  const absent = examplePacks({ paths, read }).filter(
+    ({ name }) =>
+      !known.some((pack) => pack.name === name) && !existsSync(join(root, 'apps', name)),
+  );
+  return [...known, ...absent];
+}
+
+/** The tree of a fetched release as the project received it, or would have: its object id. */
+function receivedTree(root, tag, { generated, removed }) {
   const dir = mkdtempSync(join(tmpdir(), 'web-qa-update-'));
   const index = { GIT_INDEX_FILE: join(dir, 'index') };
   try {
@@ -160,14 +174,8 @@ function receivedTree(root, tag, { generated, record }) {
         texts.set(path, must(root, ['cat-file', 'blob', entries.get(path).object]));
       return texts.get(path);
     };
-    // What the update never takes needs no reading, but the packs say which of them are examples.
+    // What the update never takes needs no reading; the packs do, for the issues only they cite.
     const paths = [...entries.keys()].filter((path) => isUpdated(path) || isAdopterOwned(path));
-    const known = record.removed ?? [];
-    const names = new Set(known.map(({ name }) => name));
-    const added = known.length
-      ? examplePacks({ paths, read }).filter(({ name }) => !names.has(name))
-      : [];
-    const removed = [...known, ...added];
     const { edited } = projectFiles(
       { paths, read },
       {
@@ -183,7 +191,7 @@ function receivedTree(root, tag, { generated, record }) {
       const { mode } = entries.get(path);
       must(root, ['update-index', '--cacheinfo', `${mode},${written},${path}`], undefined, index);
     }
-    return { tree: must(root, ['write-tree'], undefined, index).trim(), removed };
+    return must(root, ['write-tree'], undefined, index).trim();
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -254,8 +262,9 @@ export function frameworkUpdate(root, { to, from, repository, write = false }) {
 
   fetchReleases(root, source.repository, [source.from, to]);
   const generated = isGenerated(root, source.from);
-  const { tree: fromTree } = receivedTree(root, source.from, { generated, record });
-  const { tree: toTree, removed } = receivedTree(root, to, { generated, record });
+  const removed = absentExamples(root, to, record);
+  const fromTree = receivedTree(root, source.from, { generated, removed });
+  const toTree = receivedTree(root, to, { generated, removed });
   const changes = plannedChanges(root, fromTree, toTree);
   const lines = [
     `${source.from} -> ${to}: ${changes.length} product file(s) change`,

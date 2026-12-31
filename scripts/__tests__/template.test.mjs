@@ -332,42 +332,45 @@ function upstreamWithExamples() {
 
 test('an update brings back neither the examples nor what serves the framework alone', () => {
   const upstream = upstreamWithExamples();
-  const removed = [{ name: 'blog', title: 'The blog' }];
-  const project = repoWith(
-    {
-      'package.json': `${JSON.stringify({ name: 'mine', version: '1.2.3', scripts: { gates: 'x' } }, null, 2)}\n`,
-      'qa-config.example.json': `{\n  "project": {\n    "name": "mine"\n  },\n  "app": {\n    "environments": {\n      "ci": {\n        "packs": {}\n      }\n    }\n  }\n}\n`,
-      '.env.example': 'QA_ENV=local\n',
-      'CLAUDE.md': '| Skill |\n|---|\n',
-      'ci.yml': 'jobs:\n  gates: one\n',
-      'README.md': '# Mine\n',
-      'docs/a.md': `[adr](${FRAMEWORK_REPOSITORY}/blob/v0.5.0/docs/adr/README.md)\n`,
-      '.web-qa.json': `${JSON.stringify({ repository: upstream, release: 'v0.5.0', removed })}\n`,
-    },
-    'without-',
-  );
-  const { code, lines } = frameworkUpdate(project, { to: 'v0.6.0', write: true });
-  assert.equal(code, 0, lines.join('\n'));
-  const read = (path) => readFileSync(join(project, path), 'utf8');
-  assert.deepEqual(JSON.parse(read('package.json')), {
-    name: 'mine',
-    version: '1.2.3',
-    scripts: { gates: 'x2' },
-  });
-  const config = JSON.parse(read('qa-config.example.json'));
-  assert.equal(config.project.name, 'mine');
-  assert.deepEqual(config.app.environments.ci.packs, {});
-  assert.deepEqual(config.reporting, {}, 'the rest of the release is taken');
-  assert.equal(read('.env.example'), 'QA_ENV=local\n\nQA_NEW=\n');
-  assert.equal(read('CLAUDE.md'), '| Skill |\n|---|\n\nNew.\n');
-  assert.equal(read('ci.yml'), 'jobs:\n  gates: two\n');
-  assert.equal(read('README.md'), '# Mine\n');
-  assert.ok(!existsSync(join(project, 'apps')));
-  // An example the release adds is left out too, and checked for from now on.
-  assert.deepEqual(
-    readRecord(project).removed.map(({ name }) => name),
-    ['blog', 'wiki'],
-  );
+  const blog = { name: 'blog', title: 'The blog' };
+  // On record, or only gone from apps/, as after the remove:app of v0.4.0 or a removal by hand.
+  for (const removed of [[blog], undefined]) {
+    const project = repoWith(
+      {
+        'package.json': `${JSON.stringify({ name: 'mine', version: '1.2.3', scripts: { gates: 'x' } }, null, 2)}\n`,
+        'qa-config.example.json': `{\n  "project": {\n    "name": "mine"\n  },\n  "app": {\n    "environments": {\n      "ci": {\n        "packs": {}\n      }\n    }\n  }\n}\n`,
+        '.env.example': 'QA_ENV=local\n',
+        'CLAUDE.md': '| Skill |\n|---|\n',
+        'ci.yml': 'jobs:\n  gates: one\n',
+        'README.md': '# Mine\n',
+        'docs/a.md': `[adr](${FRAMEWORK_REPOSITORY}/blob/v0.5.0/docs/adr/README.md)\n`,
+        '.web-qa.json': `${JSON.stringify({ repository: upstream, release: 'v0.5.0', removed })}\n`,
+      },
+      'without-',
+    );
+    const { code, lines } = frameworkUpdate(project, { to: 'v0.6.0', write: true });
+    assert.equal(code, 0, lines.join('\n'));
+    const read = (path) => readFileSync(join(project, path), 'utf8');
+    assert.deepEqual(JSON.parse(read('package.json')), {
+      name: 'mine',
+      version: '1.2.3',
+      scripts: { gates: 'x2' },
+    });
+    const config = JSON.parse(read('qa-config.example.json'));
+    assert.equal(config.project.name, 'mine');
+    assert.deepEqual(config.app.environments.ci.packs, {});
+    assert.deepEqual(config.reporting, {}, 'the rest of the release is taken');
+    assert.equal(read('.env.example'), 'QA_ENV=local\n\nQA_NEW=\n');
+    assert.equal(read('CLAUDE.md'), '| Skill |\n|---|\n\nNew.\n');
+    assert.equal(read('ci.yml'), 'jobs:\n  gates: two\n');
+    assert.equal(read('README.md'), '# Mine\n');
+    assert.ok(!existsSync(join(project, 'apps')));
+    // An example the release adds is left out too, and checked for from now on.
+    assert.deepEqual(
+      readRecord(project).removed.map(({ name }) => name),
+      ['blog', 'wiki'],
+    );
+  }
 });
 
 test('a pack is read by the core when code or a test names its folder or quotes its name', () => {

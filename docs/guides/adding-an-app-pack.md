@@ -43,11 +43,12 @@ health guard, and the skill `.claude/skills/<pack>-ui/SKILL.md` from
 2. Fill in `apps/<pack>/app.json`: the breakpoints the layout changes at, the third-party hosts to
    block, the cookies every context starts with (consent banners, a fixed language), what the
    evidence must hide ([below](#hide-personal-data-from-the-evidence)), and where the app map starts.
-3. Add the pack's actors. An actor with an existing account reads its user name and password from
-   the variables its qa-config entry names; add those names to `.env.example`, with where their
-   values come from, and the values to your `.env`. An actor whose accounts are created during the
-   run needs an API client in `apps/<pack>/api/`. When a CAPTCHA, a code or an identity provider
-   asks for a person, see [signing in when a script cannot](signing-in.md).
+3. Add the pack's actors, or leave `"actors": {}` for an application without accounts. An actor with
+   an existing account reads its user name and password from the variables its qa-config entry
+   names; add those names to `.env.example`, with where their values come from, and the values to
+   your `.env`. An actor whose accounts are created during the run needs an API client in
+   `apps/<pack>/api/`. When a CAPTCHA, a code or an identity provider asks for a person, see
+   [signing in when a script cannot](signing-in.md).
 4. Add the pack to the app packs table of the repository's `README.md`, with a link to
    `apps/<pack>/README.md`; the script tests report a pack it does not link. The pack's own README
    names each folder of its `specs/`, and its skill each tracker key the pack cites.

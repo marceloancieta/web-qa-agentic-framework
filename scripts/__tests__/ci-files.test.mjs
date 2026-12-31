@@ -11,6 +11,7 @@ import { DEPENDENCY_UPDATES } from '../changelog.mjs';
 import { APT_CACHE_PATH } from '../ci-browsers.mjs';
 import { titleProblem } from '../commit-title.mjs';
 import { BASELINE, laneOf } from '../ci-previous-vitals.mjs';
+import { openInstalls } from './open-installs.mjs';
 import { CHANGE_LANES, ciPlan, WEEKLY_LANES } from '../lib/ci-plan.mjs';
 
 const scripts = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8')).scripts;
@@ -43,14 +44,24 @@ export function notAnNpmScript(line) {
     : `npm run ${run[1]}: no such script in package.json`;
 }
 
-const workflowCommands = () =>
-  Object.values(workflow.jobs).flatMap((job) =>
+/** The command lines of a workflow's jobs, one for each value of a matrix list a line names. */
+const commandsOf = (jobs) =>
+  Object.values(jobs).flatMap((job) =>
     (job.steps ?? [])
       .filter((step) => typeof step.run === 'string')
       .flatMap((step) => step.run.split('\n'))
       .map((line) => line.trim())
-      .filter((line) => line && !line.startsWith('#')),
+      .filter((line) => line && !line.startsWith('#'))
+      .flatMap((line) => {
+        const [expression, name] = /\$\{\{ matrix\.(\w+) \}\}/.exec(line) ?? [];
+        const values = job.strategy?.matrix?.[name];
+        return Array.isArray(values)
+          ? values.map((value) => line.replace(expression, () => value))
+          : [line];
+      }),
   );
+
+const workflowCommands = () => commandsOf(workflow.jobs);
 
 // Every step of the Jenkinsfile goes through its `shell` helper (`sh` or `bat` by agent), as
 // `shell '<command>'`, `shell "<command>"` or `shell(<options>, '<command>')`; a bare `sh` or `bat`
@@ -83,20 +94,18 @@ test('every run step of the GitHub workflow calls an npm script', () => {
   assert.deepEqual(commands.map(notAnNpmScript).filter(Boolean), []);
 });
 
+test('a script named by a matrix is checked for each of its values', () => {
+  const job = { strategy: { matrix: { check: ['gates', 'none'] } } };
+  const jobs = { a: { ...job, steps: [{ run: 'npm run ${{ matrix.check }}' }] } };
+  assert.deepEqual(commandsOf(jobs), ['npm run gates', 'npm run none']);
+  assert.match(commandsOf(jobs).map(notAnNpmScript).join(), /npm run none: no such script/);
+});
+
 test('every step of the Jenkinsfile calls an npm script', () => {
   const commands = jenkinsCommands();
   assert.ok(commands.length > 10);
   assert.deepEqual(commands.map(notAnNpmScript).filter(Boolean), []);
 });
-
-/** The install commands of a document's code blocks that let a dependency run code. */
-export function openInstalls(markdown) {
-  const blocks = [...markdown.matchAll(/^ *```sh\r?\n([\s\S]*?)^ *```/gm)].map(([, code]) => code);
-  return blocks
-    .flatMap((code) => code.split(/\r?\n|&&/))
-    .map((line) => line.trim())
-    .filter((line) => /^npm (?:ci|install|i)\b/.test(line) && !/ --ignore-scripts\b/.test(line));
-}
 
 test('a documented install without --ignore-scripts is a finding, a mention in prose is not', () => {
   const block = (line) => `Text about \`npm ci\`.\n\n\`\`\`sh\n${line}\n\`\`\`\n`;
@@ -107,11 +116,8 @@ test('a documented install without --ignore-scripts is a finding, a mention in p
 });
 
 test('the documents install as the pipelines do', () => {
-  const documents = [
-    'README.md',
-    ...['onboarding.md', 'guides/adopting.md'].map((f) => `docs/${f}`),
-  ];
-  for (const file of documents) {
+  // The README is checked in readme.test.mjs: a project's own says what the project wants.
+  for (const file of ['docs/onboarding.md', 'docs/guides/adopting.md']) {
     const text = readFileSync(join(REPO_ROOT, file), 'utf8');
     assert.ok(text.includes(INSTALL), file);
     assert.deepEqual(openInstalls(text), [], file);
@@ -314,12 +320,7 @@ test('every action of every workflow is pinned to a commit SHA', () => {
 test('every run step of every workflow calls an npm script', () => {
   for (const name of workflowFiles()) {
     const jobs = parse(readFileSync(join(WORKFLOWS, name), 'utf8')).jobs;
-    const commands = Object.values(jobs)
-      .flatMap((job) => (job.steps ?? []).filter((step) => typeof step.run === 'string'))
-      .flatMap((step) => step.run.split('\n'))
-      .map((line) => line.trim())
-      .filter((line) => line && !line.startsWith('#'));
-    assert.deepEqual(commands.map(notAnNpmScript).filter(Boolean), [], name);
+    assert.deepEqual(commandsOf(jobs).map(notAnNpmScript).filter(Boolean), [], name);
   }
 });
 

@@ -21,15 +21,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # A release whose new projects fail their gates is not published (FUT-21): the job below waits for
-  # this one, which makes a project from the tag's package and runs its gates. It installs
-  # dependencies, so it is a job of its own, with no OIDC permission and outside the `npm`
-  # environment.
+  # A release whose new projects fail, or that a project of the last release cannot take, is not
+  # published (FUT-21, CI-17): the job below waits for this one. It installs dependencies, so it is a
+  # job of its own, with no OIDC permission and outside the `npm` environment.
   new-project:
-    name: check (a new project passes its gates)
+    name: check (${{ matrix.check }})
     if: ${{ github.repository == 'marceloancieta/web-qa-agentic-framework' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        check: ['create:check', 'update:check']
     permissions:
       contents: read
     env:
@@ -40,6 +43,8 @@ jobs:
       - name: Check out the tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # update:check starts from the release before this one, and clones the history.
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up Node from .nvmrc
@@ -67,8 +72,8 @@ jobs:
         env:
           QA_APT_CACHE: '1'
 
-      - name: Make a project from the package and run its gates
-        run: npm run create:check
+      - name: Try a new project, or the update of one
+        run: npm run ${{ matrix.check }}
 
   create-web-qa:
     name: publish (create-web-qa)

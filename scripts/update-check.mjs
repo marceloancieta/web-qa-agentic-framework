@@ -20,8 +20,11 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { AUTHOR, GENERATOR, runCommand } from './create-check.mjs';
+import { trackedRepository } from './remove-app.mjs';
 import { REPO_ROOT } from './lib/cli.mjs';
 import { gitEnv } from './lib/git.mjs';
+import { packPaths } from './lib/product.mjs';
+import { examplePacks } from './lib/pack-removal.mjs';
 import { describeExit, exitCodeOf } from './lib/spawn.mjs';
 
 const TOOL = 'update-check';
@@ -34,6 +37,13 @@ const UPDATER = [
   'scripts/lib/product.mjs',
   'scripts/lib/project-files.mjs',
   'scripts/lib/pack-removal.mjs',
+];
+
+/** What a project of v0.4.0 holds that only the framework's repository uses; it has them no more. */
+const LEFTOVERS = [
+  '.github/workflows/publish.yml',
+  'scripts/create-*.mjs',
+  'scripts/__tests__/readme.test.mjs',
 ];
 
 /** The last release among `tags`, and the name the next one goes by here: `{ last, next }`. */
@@ -52,13 +62,15 @@ export function releasesFrom(tags) {
 /**
  * Update a project of the release `last` to `next`, which `upstream` holds, in the folder `dir`:
  * `{ code, lines }`. `run(command, args, cwd)` runs one command and returns its `spawnSync` result
- * (replaced in the tests).
+ * (replaced in the tests); `examples` are the names of the example packs.
  */
-export function checkUpdate({ dir, upstream, last, next, run, has = existsSync }) {
+export function checkUpdate({ dir, upstream, last, next, examples = [], run, has = existsSync }) {
   const project = join(dir, 'project');
   const npm = (...args) => ['npm', args, project];
   const git = (...args) => ['git', args, project];
   const commit = (message) => git(...AUTHOR, 'commit', '-q', '-m', message);
+  // Specs of v0.4.0 have errors that a later core finds, and an update never changes a pack.
+  const packs = examples.flatMap(packPaths);
   const steps = [
     [
       'npm',
@@ -71,12 +83,26 @@ export function checkUpdate({ dir, upstream, last, next, run, has = existsSync }
     commit(`chore: start from web-qa ${last}`),
     git('fetch', '-q', '--no-tags', upstream, `refs/tags/${next}`),
     git('checkout', 'FETCH_HEAD', '--', ...UPDATER),
+    ...(last === 'v0.4.0'
+      ? [
+          git('rm', '-r', '-q', '--', ...LEFTOVERS),
+          git('rm', '-r', '-q', '--', ...packs),
+          git('checkout', 'FETCH_HEAD', '--', ...packs),
+        ]
+      : []),
     commit(`chore: take the updater of web-qa ${next}`),
     npm('ci', '--ignore-scripts', '--no-audit', '--no-fund'),
     npm('run', 'framework:update', '--', '--repository', upstream, '--to', next, '--write'),
     git('add', '-A'),
     commit(`chore: update to web-qa ${next}`),
     npm('ci', '--ignore-scripts', '--no-audit', '--no-fund'),
+    ...(last === 'v0.4.0'
+      ? [
+          npm('run', 'examples:remove', '--', '--write'),
+          git('add', '-A'),
+          commit('chore: remove the examples'),
+        ]
+      : []),
     npm('run', 'gates'),
   ];
   for (const [command, args, cwd] of steps) {
@@ -107,12 +133,18 @@ function publishLocally(dir, next) {
 
 function main() {
   const { values } = parseArgs({ options: { keep: { type: 'boolean', default: false } } });
-  const tags = spawnSync('git', ['tag'], { cwd: REPO_ROOT, env: gitEnv(), encoding: 'utf8' });
+  // On a release's own tag, the release before it: the new one is not in the registry yet.
+  const tags = spawnSync('git', ['tag', '--no-contains', 'HEAD'], {
+    cwd: REPO_ROOT,
+    env: gitEnv(),
+    encoding: 'utf8',
+  });
   const { last, next } = releasesFrom((tags.stdout ?? '').split(/\r?\n/));
   const dir = mkdtempSync(join(tmpdir(), 'web-qa-update-check-'));
   try {
     const upstream = publishLocally(dir, next);
-    const { code, lines } = checkUpdate({ dir, upstream, last, next, run: runCommand });
+    const examples = examplePacks(trackedRepository(REPO_ROOT)).map(({ name }) => name);
+    const { code, lines } = checkUpdate({ dir, upstream, last, next, examples, run: runCommand });
     for (const line of lines) (code === 0 ? console.log : console.error)(`${TOOL}: ${line}`);
     return code;
   } finally {
