@@ -293,7 +293,8 @@ web-qa-agentic-framework/
   and provenance, after the owner approves it; the version is only staged, and reaches the registry
   when the owner approves it again on npm with two-factor authentication. The job installs no
   dependency. It waits for one that makes a project from the package and runs the project's gates
-  (`npm run create:check`), which the CI also runs on every change. Its source and tests are in
+  (`npm run create:check`), and for one that updates a project of the last release
+  (`npm run update:check`); the CI runs both on every change. Its source and tests are in
   `packages/create-web-qa/`.
 
 <!-- framework-only:end -->

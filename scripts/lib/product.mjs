@@ -46,6 +46,8 @@ export const REPOSITORY_FILES = [
   'scripts/own-project.mjs',
   'scripts/__tests__/readme.test.mjs',
   'scripts/create-readback.mjs',
+  'scripts/update-check.mjs',
+  'scripts/__fixtures__/trial-pack/',
 ];
 
 /** The record of the release a project holds, and of the examples it removed. */

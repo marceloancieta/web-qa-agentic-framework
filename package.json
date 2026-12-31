@@ -60,6 +60,7 @@
     "examples:remove": "node scripts/remove-app.mjs --examples",
     "create:pack": "node scripts/create-package.mjs",
     "create:check": "node scripts/create-check.mjs",
+    "update:check": "node scripts/update-check.mjs",
     "create:publish": "npm stage publish reports/create-web-qa/package --access public --provenance",
     "create:readback": "node scripts/create-readback.mjs",
     "review:pr": "node scripts/pr-review.mjs",

@@ -541,9 +541,8 @@
           }
         },
         "actors": {
-          "description": "The roles of this pack, by name. \"anonymous\" (no session) is built in.",
+          "description": "The roles of this pack, by name. \"anonymous\" (no session) is built in, so an application without accounts has an empty object.",
           "type": "object",
-          "minProperties": 1,
           "propertyNames": {
             "pattern": "^[a-z][a-z0-9-]*$",
             "not": {

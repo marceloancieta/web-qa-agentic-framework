@@ -103,19 +103,34 @@ Both releases are read as the project received them: under the project's own nam
 without the examples it removed, and, in a project made by the command, with the links of its
 documents to the framework's records. None of that is a conflict, and none of it comes back.
 
-A project made by `npm create web-qa@0.4.0` needs the updater of the later release first, since the
-one it holds stops at the source of the package, which the project does not have:
+A project of v0.4.0 needs more, once. The updater it holds stops at the source of the package, which
+the project does not have, so it takes the later release's first. It also holds what only the
+framework's repository uses, which goes. And its example packs are of the older release: a later core
+finds errors in them, and an update never changes a pack, so take the later release's too, or
+`examples:remove` would not know them. `<examples>` are the names of the ones still in `apps/`,
+separated by spaces:
 
 ```sh
 git fetch --no-tags https://github.com/marceloancieta/web-qa-agentic-framework refs/tags/v0.5.0
 git checkout FETCH_HEAD -- scripts/framework-update.mjs scripts/remove-app.mjs \
   scripts/lib/product.mjs scripts/lib/project-files.mjs scripts/lib/pack-removal.mjs
-git commit -m "chore: take the updater of web-qa v0.5.0"
-npm run framework:update -- --to v0.5.0 --write
+git rm -r -- .github/workflows/publish.yml 'scripts/create-*.mjs' scripts/__tests__/readme.test.mjs
+for pack in <examples>; do
+  git rm -r -q -- "apps/$pack" ".claude/skills/$pack-ui"
+  git checkout FETCH_HEAD -- "apps/$pack" ".claude/skills/$pack-ui"
+done
+git commit -m "chore: take the updater and the examples of web-qa v0.5.0"
+npm run framework:update -- --from v0.4.0 --to v0.5.0 --write
+git add -A && git commit -m "chore: update to web-qa v0.5.0"
+npm ci --ignore-scripts
+npm run examples:remove -- --write      # unless the project keeps them
 ```
 
-Such a project also holds what only the framework's repository uses. Delete it by hand once:
-`.github/workflows/publish.yml`, `scripts/create-*.mjs` and `scripts/__tests__/readme.test.mjs`.
+The `README.md` that v0.4.0 gave the project is the framework's, and names the examples: write the
+project's own in its place.
+
+A pack of the team's own may need changes for the later core; the changelog lists them under the
+breaking changes, and the gates name the lines.
 
 What it never touches:
 

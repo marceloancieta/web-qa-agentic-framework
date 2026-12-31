@@ -69,18 +69,24 @@ enforces this with a ruleset; its settings are in [repository settings](docs/rep
 
 A release is a `vX.Y.Z` tag on `main`, made by the owner:
 
-1. On an up-to-date `main`, in one release commit: set `version` in `package.json` and in
+1. The `Jenkinsfile` of a generated project runs once on a local Jenkins, which no hosted check
+   does: `npm run create:check -- --keep` leaves the project it made and prints its folder; a
+   Pipeline job reads it as the [Jenkins guide](docs/guides/jenkins.md#the-job) says, with the
+   project's folder as the repository URL. The build has to succeed, and its number goes in the
+   message of the release commit below, as `Jenkins: <job> #<build>`. Remove the folder afterwards.
+2. On an up-to-date `main`, in one release commit: set `version` in `package.json` and in
    `packages/create-web-qa/package.json` (a test keeps them equal), and write the changelog section
    with `npm run changelog:write` (`npm run changelog` shows it first; the version comes from the
    commit titles since the last tag).
-2. `npm run release:check -- --version X.Y.Z` runs the checks before a tag in order and stops at
+3. `npm run release:check -- --version X.Y.Z` runs the checks before a tag in order and stops at
    the first that fails: a clean tree, `main` equal to `origin/main`, the gates, the changelog's
    latest section, and the version (in `package.json`, not tagged yet, later than the last tag).
-3. Only then the owner tags (`git tag vX.Y.Z`) and pushes the tag.
-4. The tag starts [`publish.yml`](.github/workflows/publish.yml), which makes a project from the
-   package and runs its gates (`npm run create:check`), then waits in the `npm` environment until the owner approves it, then builds `create-web-qa` from the tag
+4. Only then the owner tags (`git tag vX.Y.Z`) and pushes the tag.
+5. The tag starts [`publish.yml`](.github/workflows/publish.yml), which tries a new project and an
+   update (`npm run create:check`, `npm run update:check`), waits in the `npm` environment until the
+   owner approves it, then builds `create-web-qa` from the tag
    (`npm run create:pack -- --tag vX.Y.Z`) and stages it with provenance.
-5. The owner approves the staged version on npm with two-factor authentication, within the 30
+6. The owner approves the staged version on npm with two-factor authentication, within the 30
    minutes the job waits. The job then reads it back with `npm create web-qa@X.Y.Z` outside the
    repository, and a job after it creates the GitHub release with the tag's changelog section. The
    setup on npm and GitHub, and how to approve, are in

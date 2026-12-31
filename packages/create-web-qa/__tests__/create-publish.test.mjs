@@ -126,10 +126,12 @@ test('the package is published from a release tag of its own repository, with no
   assert.equal(check.if, job.if);
   assert.equal(check.environment, undefined);
   assert.deepEqual(check.permissions, { contents: 'read' });
-  assert.equal(check.steps.at(-1).run, 'npm run create:check');
+  assert.equal(check.steps.at(-1).run, 'npm run ${{ matrix.check }}');
+  assert.deepEqual(check.strategy.matrix.check, ['create:check', 'update:check']);
   const ci = parse(readFileSync(join(WORKFLOWS, 'ci.yml'), 'utf8'));
   assert.equal(check.env.GITLEAKS_VERSION, ci.env.GITLEAKS_VERSION);
-  assert.equal(ci.jobs['new-project'].steps.at(-1).run, 'npm run create:check');
+  assert.equal(ci.jobs['new-project'].steps.at(-1).run, 'npm run ${{ matrix.check }}');
+  assert.deepEqual(ci.jobs['new-project'].strategy.matrix, check.strategy.matrix);
   assert.ok(ci.jobs['new-project'].env.FRAMEWORK.includes(`'${slug}'`));
 
   // The GitHub release follows the publish, and can neither publish nor wait in its environment.
