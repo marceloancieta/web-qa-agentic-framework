@@ -67,6 +67,7 @@ export function checkProject({
     ['node', [GENERATOR, 'project'], dir],
     ['git', ['init', '-q', '--initial-branch=main'], project],
     ['git', ['add', '-A'], project],
+    ['git', ['add', '--chmod=+x', '.githooks'], project],
     ['git', [...AUTHOR, 'commit', '-q', '-m', 'chore: start from web-qa'], project],
     ['npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], project],
     ['npm', ['run', 'gates'], project],

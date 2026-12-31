@@ -76,7 +76,7 @@ project that needs it.
 | 6 | CORE-23, CORE-33 | 5 | `scripts/app-map.mjs`, `scripts/lib/explore-session.mjs`, `browser-guard` |
 | 7 | CORE-35, CORE-38, CORE-29, CORE-31, GATE-34, GATE-28 | 3 | `scripts/lanes.mjs`, `scripts/lint-*.mjs`, `helpers/case-meta.ts`, `helpers/files.ts` |
 | 8 | FUT-23, CI-18 | 1 to 7; an ADR first | almost everything that names an example |
-| 9 | CI-17 | 8 | the workflows, `CONTRIBUTING.md` |
+| 9 | CI-17, GATE-42, GATE-43 | 8 | the workflows, `CONTRIBUTING.md` |
 
 Changes 1 to 4 can be written at once, each in a worktree of its own, then 5 and 7, then 6. They
 merge one at a time: `main` asks for a branch that is up to date, so each merge makes the others
@@ -85,6 +85,8 @@ worktree runs them at a time.
 
 | Id | Item | Origin | Status |
 |---|---|---|---|
+| GATE-42 | The git hooks of a generated project run on every system. A project made on Windows records `.githooks/` without the executable bit, and git on Linux and macOS passes over such a hook: a clone there commits and pushes with no gates and no secret scan. The first Jenkins build of CI-17 found it on a Linux agent; the CI makes its project on Linux, so it could not. Acceptance: the first commit the generator, the guide and the checks ask for records the hooks as executable, and so does the update of an older project; the gates fail on any system when one is not, and say how to repair it; a test has a hook with the defect and look-alikes; a project made on Windows builds on a Linux agent. | exp | in-progress |
+| GATE-43 | A safe evidence pattern is not refused on a busy machine. `config:check` gives a pattern 250 ms on each probe by the clock, and a machine under load held one that needs 19 ms past it: the gates of a generated project failed with nothing wrong in it. Acceptance: a pattern is refused only when it passes the limit in every one of several attempts; one whose time explodes is still refused; tests cover a reading held for a while and one that never ends. | exp | in-progress |
 | CI-17 | A generated project is tried beyond its gates before a release. The first real trial did not reach publishing, a reported run or Jenkins. Acceptance: from the built package, a job generates a project, scaffolds a pack against a small local application, runs its cases, publishes them to the `local` test-management provider and reports the run, checked by read-back; a project generated from the previous release takes the new one with `npm run framework:update` and passes its gates; the `Jenkinsfile` of a generated project runs once on a local Jenkins before the release, and the release steps of `CONTRIBUTING.md` ask for its build number. | exp | in-progress |
 
 ## v0.6.0

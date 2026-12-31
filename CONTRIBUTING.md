@@ -72,7 +72,10 @@ A release is a `vX.Y.Z` tag on `main`, made by the owner:
 1. The `Jenkinsfile` of a generated project runs once on a local Jenkins, which no hosted check
    does: `npm run create:check -- --keep` leaves the project it made and prints its folder; a
    Pipeline job reads it as the [Jenkins guide](docs/guides/jenkins.md#the-job) says, with the
-   project's folder as the repository URL. The build has to succeed, and its number goes in the
+   project's folder as the repository URL. A controller on another machine cannot read that folder:
+   share it for the build with `git daemon --export-all --base-path=<folder> <folder>/project`,
+   read-only and open to the whole network until it is stopped, and give the job
+   `git://<this machine>/project`. The build has to succeed, and its number goes in the
    message of the release commit below, as `Jenkins: <job> #<build>`. Remove the folder afterwards.
 2. On an up-to-date `main`, in one release commit: set `version` in `package.json` and in
    `packages/create-web-qa/package.json` (a test keeps them equal), and write the changelog section

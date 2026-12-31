@@ -118,7 +118,8 @@ export function create(template, target, { version, repository, examples = null,
     lines: [
       `Created ${target} from web-qa v${version}. Next:`,
       `  cd ${target}`,
-      '  git init && git add -A && git commit -m "chore: start from web-qa"',
+      '  git init && git add -A && git add --chmod=+x .githooks',
+      '  git commit -m "chore: start from web-qa"',
       '  npm ci --ignore-scripts && npm run hooks:install',
       '  npm run gates',
       examples

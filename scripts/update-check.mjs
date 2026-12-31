@@ -103,6 +103,7 @@ export function checkUpdate({
     npm('ci', '--ignore-scripts', '--no-audit', '--no-fund'),
     npm('run', 'framework:update', '--', '--repository', upstream, '--to', next, '--write'),
     git('add', '-A'),
+    git('add', '--chmod=+x', '.githooks'),
     commit(`chore: update to web-qa ${next}`),
     npm('ci', '--ignore-scripts', '--no-audit', '--no-fund'),
     ...(last === 'v0.4.0'

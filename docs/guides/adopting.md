@@ -23,12 +23,18 @@ npm create web-qa@latest <dir> -- --with-examples
 Then, in the folder:
 
 ```sh
-git init && git add -A && git commit -m "chore: start from web-qa"
+git init && git add -A
+git add --chmod=+x .githooks
+git commit -m "chore: start from web-qa"
 npm ci --ignore-scripts
 npm run ci:browsers      # the three engines; onboarding has a lighter install for one
 npm run hooks:install
 npm run gates
 ```
+
+The second `git add` records the git hooks as executable, which Windows does not do by itself. On
+Linux and macOS git passes over a hook that is not, so a clone there would commit and push with
+no check. The gates fail when one is not.
 
 ### From the GitHub template
 
@@ -121,7 +127,8 @@ for pack in <examples>; do
 done
 git commit -m "chore: take the updater and the examples of web-qa v0.5.0"
 npm run framework:update -- --from v0.4.0 --to v0.5.0 --write
-git add -A && git commit -m "chore: update to web-qa v0.5.0"
+git add -A && git add --chmod=+x .githooks
+git commit -m "chore: update to web-qa v0.5.0"
 npm ci --ignore-scripts
 npm run examples:remove -- --write      # unless the project keeps them
 ```
