@@ -44,7 +44,7 @@ test('only a project of v0.4.0 takes the examples again and removes what it shou
   const later = [];
   const run = (command, args) => (later.push([command, ...args].join(' ')), ok);
   checkUpdate({ dir: 'w', upstream: 'c', last: 'v0.5.0', next: 'v0.6.0', run, has: () => true });
-  assert.ok(!later.some((line) => /^git rm|examples:remove/.test(line)));
+  assert.ok(!later.some((line) => line.startsWith('git rm') || line.includes('examples:remove')));
   assert.ok(check().calls.includes('npm run examples:remove -- --write'));
 });
 
