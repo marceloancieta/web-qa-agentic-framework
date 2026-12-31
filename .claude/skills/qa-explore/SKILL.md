@@ -20,7 +20,7 @@ nothing to test management and file nothing.
 ## Inputs
 
 - The pack (`.claude/rules/app-packs.md`), its skill `.claude/skills/<pack>-ui/SKILL.md`, its
-  `docs/app-notes.md` and app map, and the contract and registry of the feature when they exist, so
+  `apps/<pack>/docs/app-notes.md` and app map, and the contract and registry of the feature when they exist, so
   the session looks past what is already written down.
 - What the user wants found, in their words. That becomes the mission.
 - [The session sheet template](../../../docs/templates/session-sheet.md): the charter keys, the
@@ -35,7 +35,7 @@ nothing to test management and file nothing.
 2. **Check before the gate.** `npm run lint:docs` shows the charter's problems. Reachability
    (`.claude/rules/reachability.md`): a local pack that is down is started; anything else that does
    not answer stops the session before it starts. A role needs a state a spec run wrote; a writing
-   session needs `allow_writes: true` and a `<pack>-explore` service in `docker/compose.yml`, and
+   session needs `allow_writes: true` and a `<pack>-explore` service in `apps/<pack>/service/compose.yml`, and
    Docker running.
 3. **Gate 1, the charter.** Show the charter, the environment (`QA_ENV`), the base URL the session
    will use (the copy's, for a writing session) and the time box. Wait for "go". Change the charter

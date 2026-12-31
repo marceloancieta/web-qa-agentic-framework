@@ -156,11 +156,13 @@ test('npm run pairwise gives each pack of the environment its runs: anonymous an
     'admin',
   ]);
   assert.deepEqual(packRoles({}), ['anonymous']);
-  const result = environmentRuns(example(), 'ci');
+  const config = example();
+  config.app.environments.ci.packs = { 'corner-shop': { actors: { customer: {} } } };
+  const result = environmentRuns(config, 'ci');
   assert.equal(result.pairwise, true);
   assert.deepEqual(result.gaps, []);
   const [shop] = result.packs;
-  assert.equal(shop.pack, 'juice-shop');
+  assert.equal(shop.pack, 'corner-shop');
   assert.equal(shop.full, 12);
   assert.ok(shop.runs.length < shop.full);
   assert.deepEqual(runGaps(shop.runs, deviceProjects(REPO_ROOT), shop.roles), {

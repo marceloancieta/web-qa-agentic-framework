@@ -20,6 +20,9 @@ concurrency:
   group: triage-summary
   cancel-in-progress: true
 
+env:
+  QA_ENV: ci # the environment whose plan says which reports a run of ci.yml leaves
+
 jobs:
   summary:
     if: github.ref == 'refs/heads/main'
@@ -41,7 +44,7 @@ jobs:
       - run: npm run ci:latest-reports
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: npm run triage -- --out reports/latest-main --report reports/latest-main/reports/playwright.json --report reports/latest-main/reports/lanes/a11y.json --report reports/latest-main/reports/lanes/a11y-spree.json --report reports/latest-main/reports/lanes/visual.json --report reports/latest-main/reports/lanes/visual-spree.json --report reports/latest-main/reports/lanes/destructive.json --report reports/latest-main/reports/lanes/web-vitals.json
+      - run: npm run triage -- --out reports/latest-main --planned reports/latest-main
       - run: npm run triage:summary -- --triage reports/latest-main/triage.json
         env:
           QA_SUMMARY_PROVIDER: anthropic

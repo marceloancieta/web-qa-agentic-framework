@@ -8,7 +8,7 @@ see; the last section covers what most often stops a first run.
 | Tool | Why |
 |---|---|
 | Node, at the version `engines` in [`package.json`](../package.json) names | the scripts, the linters and Playwright |
-| [Docker](https://docs.docker.com/get-docker/) | Juice Shop and Spree run in containers, and so does the visual lane |
+| [Docker](https://docs.docker.com/get-docker/) | the visual lane runs in a container, and so does the application of a pack that brings one |
 | [gitleaks](https://github.com/gitleaks/gitleaks#installing), at the version `GITLEAKS_VERSION` in [the CI workflow](../.github/workflows/ci.yml) names | the secret scan of the commit hook and the gates; without it they fail closed |
 | [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) | the phases, from intake to run |
 
@@ -51,19 +51,18 @@ cp qa-config.example.json qa-config.json   # optional: without it, the example i
 ## 4. A first run
 
 ```sh
-npm run juice-shop:up
-npx playwright test --project='juice-shop-*' --grep @smoke
+npm run app:up -- --pack <pack>      # a pack that brings its application
+npx playwright test --project='<pack>-*' --grep @smoke
 npx playwright show-report
 ```
 
-- `juice-shop:up` starts the container and waits until it is healthy; `juice-shop:down` removes it,
-  and the next start has an empty database.
-- The Spree pack runs the same way: set `SPREE_ADMIN_EMAIL` and `SPREE_ADMIN_PASSWORD` in `.env`,
-  then `npm run spree:up` starts Spree, its database and the mail catcher Spree sends every email
-  to (Mailpit, `http://localhost:8025`), makes that admin and loads the sample data; `spree:down`
-  removes all three. The `local` environment of the example configuration names it, so a
-  plain `npm test` expects it to be running.
-- A project name is `<pack>-<device>`, such as `juice-shop-desktop-chromium`. The `local`
+- The packs are the folders of `apps/`, and the README of each one says how to run it. A project
+  without a pack yet starts with [adding one](guides/adding-an-app-pack.md).
+- `app:up` starts the application's containers, waits until it is healthy and prepares what the pack
+  needs, such as its first account, whose values come from the environment. `app:down` removes them,
+  and the next start is empty. A plain `npm test` runs every pack of the environment, so it expects
+  all of their applications to answer.
+- A project name is `<pack>-<device>`, such as `my-shop-desktop-chromium`. The `local`
   environment runs the devices it names in `qa-config`; the full list is in
   [`helpers/device-projects.json`](../helpers/device-projects.json).
 - Each pack starts with a `preflight-<pack>` project that checks the application answers and the
@@ -87,7 +86,7 @@ lists what it checks. Every step runs, and the last lines name each one that fai
 
 Open Claude Code in the repository. A session starts with a probe that reports the configuration in
 effect and whether each pack's application answers. Then ask for intake of a feature, for example
-"intake the Juice Shop contact form": the `qa-intake` skill reads the app map and the live pages,
+"intake the contact form of my-shop": the `qa-intake` skill reads the app map and the live pages,
 writes the feature contract and stops for your review. Each later phase works the same way.
 [Working with Claude Code](guides/working-with-claude-code.md) walks a feature through all five.
 
@@ -96,8 +95,8 @@ writes the feature contract and stops for your review. Each later phase works th
 | What you see | Why | What to do |
 |---|---|---|
 | `Executable doesn't exist at …/chromium_headless_shell-<n>/…` | the installed browsers belong to another Playwright version | `npx playwright install chromium` (or the project's browser) with the repository's own Playwright |
-| `connect ECONNREFUSED 127.0.0.1:3000`, or the preflight says the application does not answer | Juice Shop is not running | `npm run juice-shop:up`; if Docker itself is not running, start it first |
-| the preflight names a variable such as `SAUCEDEMO_PASSWORD` | the actor's credential is not in the environment | set it in `.env`; `.env.example` says where the value comes from |
+| `connect ECONNREFUSED 127.0.0.1:3000`, or the preflight says the application does not answer | the pack's application is not running | `npm run app:up -- --pack <pack>`; if Docker itself is not running, start it first |
+| the preflight names a variable such as `SHOP_PASSWORD` | the actor's credential is not in the environment | set it in `.env`; `.env.example` says where the value comes from |
 | `secret-scan: gitleaks is not installed, so the secret scan could NOT run` | the secret scan fails closed without its scanner | install gitleaks at the version CI uses |
 | a host times out, or a TLS or DNS error | the network, a VPN or a proxy, not the application | check the network first; a timeout is not a defect of the application ([reachability](../.claude/rules/reachability.md)) |
 | a `401`, `404` or `500`, or an error on the page | an answer from the application | check the account, the route and the data before the network |

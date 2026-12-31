@@ -141,14 +141,11 @@ function setupNotes(root, configSource) {
   return notes;
 }
 
-/** `npm run <pack>:up` when package.json has that script, so a hint names the real command. */
+/** How to start the application a pack brings; empty for one its team starts. */
 function startCommand(root, pack) {
-  try {
-    const scripts = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts ?? {};
-    return scripts[`${pack}:up`] ? `npm run ${pack}:up` : 'docker compose up -d <service>';
-  } catch {
-    return 'docker compose up -d <service>';
-  }
+  return existsSync(join(root, 'apps', pack, 'service', 'compose.yml'))
+    ? ` (\`npm run app:up -- --pack ${pack}\`)`
+    : '';
 }
 
 const root = projectDir(readPayload());
@@ -181,7 +178,7 @@ env.packs.forEach((pack, i) => {
   if (statuses[i] !== 'DOWN') return;
   report.push(
     LOCAL_HOST.test(pack.baseUrl)
-      ? `Hint: the local application of ${pack.name} is not running. Start it (\`${startCommand(root, pack.name)}\`) before running its suite or mapping it.`
+      ? `Hint: the local application of ${pack.name} is not running. Start it${startCommand(root, pack.name)} before running its suite or mapping it.`
       : `Hint: the host of ${pack.name} does not accept connections. Check the network or VPN first; a timeout here is not a defect of the application.`,
   );
 });

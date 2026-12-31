@@ -23,9 +23,9 @@ same process and guardrails, applied to the browser:
 | Topic | Decision |
 |---|---|
 | Name | `web-qa-agentic-framework` (web, not native mobile) |
-| npm package | `create-web-qa`, used as `npm create web-qa@<version> <dir>` (FUT-02) |
+| A new project | `npm create web-qa@<version> <dir>`, without the framework's example packs ([ADR 0020](adr/0020-a-pack-owns-what-it-needs.md)) |
 | Shared code | The generic parts (adapters, hooks, linters, libraries) live in this repository; a core shared with the sibling API framework is FUT-09 |
-| App packs | OWASP Juice Shop (local Docker, the fully worked pack), SauceDemo (public, read-only) and the Spree Commerce admin (local Docker, roles and email); section 6 |
+| App packs | One folder per application under test, which holds everything the pack needs ([ADR 0020](adr/0020-a-pack-owns-what-it-needs.md)); the framework's own examples are removed with one command; section 6 |
 | v0.1 scope | Complete foundation: five phases, adapters, desktop and mobile projects, accessibility, visual regression in a container, network mocking, state injection |
 | UI pattern | Page Object Model with components, role fixtures and optional flows. Screenplay is documented as a rejected alternative in the architecture ADR |
 | Quality dimensions | Seven UI quality dimensions (section 6b). Each feature declares which apply and a linter checks it |
@@ -124,8 +124,7 @@ web-qa-agentic-framework/
     fixtures.ts
   helpers/  fixtures/        core
   scripts/  lib/ tm/ tracker/ lint-*.mjs app-map.mjs scaffold-app.mjs ...
-  docker/                    pinned Playwright image, compose files for the local packs
-  packages/create-web-qa/    the npm package that starts a project, with its tests
+  docker/                    the pinned images of the lanes; a pack brings its own
   docs/  adr/ guides/ templates/ tracker/ architecture.md backlog.md onboarding.md
          repository-settings.md test-management.md
   schemas/qa-config.schema.json
@@ -161,7 +160,7 @@ web-qa-agentic-framework/
   sweep follows that set there: each project sweeps the routes of the roles it is given
   (`pairwiseSkip` in `helpers/a11y-sweep.ts`), and the others are skipped with the reason.
 - **Locator policy**, in the generation rule and in the linter: `getByRole` and `getByLabel`, then
-  `getByTestId` (attribute set per pack in `app.json`; SauceDemo uses `data-test`), then `getByText`
+  `getByTestId` (attribute set per pack in `app.json`, such as `data-test`), then `getByText`
   with a deliberate `exact`, then CSS only with a comment that says why. XPath and `nth-child` are
   rejected.
 - **The responsive menu without duplicated specs:** a `NavigationMenu` component offers one API
@@ -190,16 +189,15 @@ web-qa-agentic-framework/
 - **Updating baselines is design, not execution:** only the automate phase regenerates them, with the
   diff images shown at its gate; the run phase never passes `--update-snapshots` (the lane rejects
   it).
-- **The check is tested both ways:** SauceDemo's `visual_user` renders real differences; one case
-  proves the lane fails with it and passes with `standard_user`.
+- **The check is tested both ways:** a case can claim that a view differs from a baseline another step
+  wrote (`visual.expectNotToMatch`), so an application with real differences proves the lane fails.
 
 **Accessibility in the core workflow**
 
 - An `a11y` fixture on `@axe-core/playwright`: `expectNoNewViolations(page, { include, exclude })`
   with the WCAG tags from qa-config (default `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`).
 - **Per-pack baseline** (`a11y-known.json`): rule, target, tracker key, expiry. A new violation fails;
-  a known one that disappeared is reported so it leaves the baseline. Juice Shop has real violations,
-  so the baseline is demonstrated on real data.
+  a known one that disappeared is reported so it leaves the baseline.
 - Two uses: a check inside `@a11y` cases, and an **a11y sweep** lane over the routes in
   `app-map.json`. The full axe result is attached as evidence; the quality gate counts new critical
   and serious violations (threshold in qa-config, default 0).
@@ -212,10 +210,10 @@ web-qa-agentic-framework/
   through the API (unique per worker), signs in through the API, writes the `storageState` to
   `.auth/<env>/<pack>/<role>-<worker>.json` (ignored by git, guarded by `secret-guard`) and opens a
   context that is already signed in. Cleanup in `finally`, or the environment's `recovery`.
-- Juice Shop: sign-up and login through its REST API put the token in storage; the pack's
-  `app.json` `cookies` dismiss the welcome and cookie banners, so no test clicks them away.
-- SauceDemo has no API: the session cookie and the cart in `localStorage` are injected.
-- Spree signs staff in through its admin API, whose refresh cookie works for one context: the
+- An application with an API signs in through it and the token goes to storage; one without an API gets
+  its session cookie and its `localStorage` injected. The pack's `app.json` `cookies` dismiss welcome
+  and cookie banners, so no test clicks them away.
+- Where a session works for one context only, such as a refresh cookie that is used once, the
   provider declares `singleUseSessions`, so the core keeps the account but signs in again for each
   context, and writes one unused session for the tools when the worker ends
   (`helpers/session-store.ts`).
@@ -272,8 +270,9 @@ web-qa-agentic-framework/
   lane ([ADR 0017](adr/0017-fault-lane.md)) runs by hand, in no CI job. `act`
   runs the GitHub jobs on a local machine before a workflow change is pushed
   ([the workflows on your machine](guides/running-tests.md#the-workflows-on-your-machine)).
-- Jobs: gates → local packs in compose (pinned by digest) → project matrix with `--shard=i/n` and the
-  `blob` reporter (`QA_BLOB_REPORT=1`) → `npm run ci:merge` → quality gate over the merged report and
+- Jobs: gates → the packs, shards and lanes of the environment (`npm run ci:plan`,
+  [ADR 0020](adr/0020-a-pack-owns-what-it-needs.md)), each application the pack brings started in
+  compose, pinned by digest → the specs with `--shard=i/n` and the `blob` reporter (`QA_BLOB_REPORT=1`) → `npm run ci:merge` → quality gate over the merged report and
   the lanes' reports, one `QA_RUN_ID` for all of them → report to test management.
 - Supply chain: every action of a workflow is pinned to a commit SHA; Dependabot proposes npm and
   action updates after a cooldown of 14 days ([`.github/dependabot.yml`](../.github/dependabot.yml));
@@ -285,12 +284,20 @@ web-qa-agentic-framework/
   [`install-scripts-known.json`](../install-scripts-known.json) does not name at that version;
   CodeQL scans the sources ([`.github/workflows/codeql.yml`](../.github/workflows/codeql.yml)).
   The gates scan the whole history for secrets, denylisted terms and the wording of every commit
-  message. `create-web-qa` is published from a release tag by
+  message.
+
+<!-- framework-only:begin -->
+
+- The package: `create-web-qa` is published from a release tag by
   [`.github/workflows/publish.yml`](../.github/workflows/publish.yml) with npm trusted publishing
   and provenance, after the owner approves it; the version is only staged, and reaches the registry
   when the owner approves it again on npm with two-factor authentication. The job installs no
   dependency. It waits for one that makes a project from the package and runs the project's gates
-  (`npm run create:check`), which the CI also runs on every change.
+  (`npm run create:check`), which the CI also runs on every change. Its source and tests are in
+  `packages/create-web-qa/`.
+
+<!-- framework-only:end -->
+
 - Advisory review: on each pull request with the `ANTHROPIC_API_KEY` secret, Claude reads the diff
   against [`.github/pr-review-rubric.md`](../.github/pr-review-rubric.md), which leaves out what the
   gates check, and posts one comment (`npm run review:pr`,
@@ -303,9 +310,11 @@ web-qa-agentic-framework/
 
 | Pack | Environment | Login / sign-up | State injection | Demonstrates |
 |---|---|---|---|---|
-| `juice-shop` | local Docker, image pinned by digest, `allow_writes: true`, `recovery` restarts it | yes / yes | REST API | all five phases, actors and roles, accessibility baseline on real data, mocking, destructive lane |
-| `saucedemo` | public, `allow_writes: false` | yes, with variant users / no | cookie and `localStorage` | read-only pack, visual (`visual_user`), anti-flake (`performance_glitch_user`), `locked_out_user`, the fault lane (`problem_user`, `error_user`; [ADR 0017](adr/0017-fault-lane.md)) |
-| `spree` | local Docker, images pinned by digest, `allow_writes: true`, with a mail catcher | yes / no, staff are invited through the admin API | admin API, single-use sessions | authorization in the UI by role, password reset by email ([ADR 0014](adr/0014-codes-and-mail-from-test-channels.md)), design tokens and reduced motion ([ADR 0015](adr/0015-design-tokens-and-reduced-motion.md)) |
+| [`juice-shop`](../apps/juice-shop/README.md) | local Docker, image pinned by digest, `allow_writes: true`, `recovery` restarts it | yes / yes | REST API | all five phases, actors and roles, accessibility baseline on real data, mocking, destructive lane |
+| [`saucedemo`](../apps/saucedemo/README.md) | public, `allow_writes: false` | yes, with variant users / no | cookie and `localStorage` | read-only pack, visual (`visual_user`), anti-flake (`performance_glitch_user`), `locked_out_user`, the fault lane (`problem_user`, `error_user`; [ADR 0017](adr/0017-fault-lane.md)) |
+| [`spree`](../apps/spree/README.md) | local Docker, images pinned by digest, `allow_writes: true`, with a mail catcher | yes / no, staff are invited through the admin API | admin API, single-use sessions | authorization in the UI by role, password reset by email ([ADR 0014](adr/0014-codes-and-mail-from-test-channels.md)), design tokens and reduced motion ([ADR 0015](adr/0015-design-tokens-and-reduced-motion.md)) |
+
+A project of its own starts with an empty table and adds a row for each pack.
 
 Demo credentials, public or not, come from `.env`: each actor in qa-config names its variables
 (`username_env`, `password_env`), a missing one fails by name before the run, and the values never
@@ -329,11 +338,11 @@ say how a case runs rather than which dimension it covers.
 | **Layout and design** | a **page health guard** on every test (opt-out with a reason): broken images, failed same-origin requests, static files of the application that answer 4xx (`isStaticFile` in `helpers/page-health.ts` tells them from API calls, and says what it cannot tell), console errors (with the fields of an error object they log), uncaught exceptions; a violation of a report-only Content Security Policy is only noted in the report; visual regression covers alignment | design-token checks on key components: colour, font, size and radius against the pack's `design-tokens.json`, compared as the browser renders them (`helpers/design-tokens.ts`, [ADR 0015](adr/0015-design-tokens-and-reduced-motion.md)) |
 | **Navigation and interaction** | states through `toBeDisabled` and `toBeFocused`; hover and focus states in visual; Back and Forward, deep links, reload keeps state, a session across tabs | — |
 | **Accessibility** | axe (colour contrast included) with a baseline; a keyboard helper (tab order by accessible name, visible focus, no focus traps); **ARIA snapshots** (`toMatchAriaSnapshot`) as a regression of what a screen reader announces | — |
-| **Content handling** | builders with boundary and very long texts (injected through the API or mocks) plus an overflow check and visual | i18n: locale projects, one per entry of an environment's `locales` in qa-config (`<pack>-<device>-<locale>`, the device with that `locale` and `timezoneId`, running only the `@i18n` cases; `scripts/lib/locales.mjs`); pseudo-localization (+40 % text between markers, served over the application's own messages, with what no message produced listed by `helpers/pseudo-locale.ts`); right-to-left read from the rendered page (`helpers/direction.ts`: the document's direction, mirrored rows, the inline-start edge); Juice Shop has a language switch |
+| **Content handling** | builders with boundary and very long texts (injected through the API or mocks) plus an overflow check and visual | i18n: locale projects, one per entry of an environment's `locales` in qa-config (`<pack>-<device>-<locale>`, the device with that `locale` and `timezoneId`, running only the `@i18n` cases; `scripts/lib/locales.mjs`); pseudo-localization (+40 % text between markers, served over the application's own messages, with what no message produced listed by `helpers/pseudo-locale.ts`); right-to-left read from the rendered page (`helpers/direction.ts`: the document's direction, mirrored rows, the inline-start edge) |
 
 **Also available:** controlled time with `page.clock` (session timeout, countdowns, dates) and file
 upload and download. **Rejected in an ADR:** self-healing locators, because they hide defects.
-**Added after v0.1:** TOTP two-factor login (Juice Shop has it; the test generates the code), a mail
+**Added after v0.1:** TOTP two-factor login (the test generates the code), a mail
 catcher pattern (Mailpit, [ADR 0014](adr/0014-codes-and-mail-from-test-channels.md)) for applications that verify by email, and the `qa-explore` skill
 (chartered exploratory sessions whose findings feed intake, in a mode of their own,
 [ADR 0013](adr/0013-exploration-mode.md)).

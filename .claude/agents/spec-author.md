@@ -39,7 +39,8 @@ missing instead of guessing:
    `apps/<pack>/rules/<case id>.yaml`. The Defect column names the known gaps.
 4. The pack: `fixtures.ts`, `pages/`, `components/`, `flows/`, `builders/`, `mocks/`, `api/`.
    Read a block before using it; its comments say what it waits for.
-5. `apps/juice-shop/specs/` as the worked example of a case.
+5. The specs the pack already has, as the model of a case; for its first ones, the
+   [framework's worked example](https://github.com/marceloancieta/web-qa-agentic-framework/tree/main/apps).
 
 ## What you may touch
 
@@ -156,6 +157,6 @@ Results: `passed`, `failed as armed (<KEY>)`, `skipped (<reason>)`, `parked (fix
 - **Candidate findings**: per finding the case, the route and the device project, what the page
   showed (the assertion's message, the trace's step) and the contract rule it contradicts. No
   credentials, tokens, emails or unmasked screenshots.
-- **Data left behind**: the accounts and records the run created that cannot be removed (Juice Shop
-  keeps accounts until its container restarts), by builder prefix. Write "none" when there is none.
+- **Data left behind**: the accounts and records the run created that cannot be removed (an application may
+  keep accounts until its container restarts), by builder prefix. Write "none" when there is none.
 - **Checks run**: each command and its result.

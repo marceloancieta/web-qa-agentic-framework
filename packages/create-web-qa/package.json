@@ -12,7 +12,9 @@
   },
   "files": [
     "index.mjs",
-    "template/"
+    "template/",
+    "examples/",
+    "examples.json"
   ],
   "engines": {
     "node": ">=22"

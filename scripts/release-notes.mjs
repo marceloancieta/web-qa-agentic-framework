@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Prints the CHANGELOG.md section of a release, without its heading, or creates the GitHub release
- * with that text, which is what `.github/workflows/publish.yml` does from a tag. A tag whose version
+ * with that text, which is what a release workflow does from a tag. A tag whose version
  * has no section is refused, since a release without notes says nothing about what it holds.
  *
  * Imports only Node and scripts/lib, so the release job needs no install.

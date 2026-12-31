@@ -1,11 +1,11 @@
 // Building blocks of the basket review fixtures: a page object for the basket, one for the
 // product cards of the search page, and a client for the basket API. They stand for what
-// qa-automate would build in apps/juice-shop/ and follow the same layers: locate and act, never
+// qa-automate would build in a pack and follow the same layers: locate and act, never
 // assert.
 
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
-import { AccountApi } from '../../../../apps/juice-shop/api/account-api';
 import type { Actor } from '../../../../fixtures';
+import { login } from './review-fixtures';
 
 export const APPLE_JUICE = { id: 1, name: 'Apple Juice (1000ml)', price: 1.99 };
 export const ORANGE_JUICE = { id: 2, name: 'Orange Juice (1000ml)', price: 2.99 };
@@ -128,7 +128,7 @@ export class BasketReviewApi {
  */
 export async function emptyBasketOf(actor: Actor): Promise<{ bid: number; basket: BasketReviewApi }> {
   if (!actor.account) throw new Error(`the ${actor.role} actor has no account, so no basket`);
-  const { bid } = await new AccountApi(actor.api).login(actor.account);
+  const { bid } = await login(actor.api, actor.account);
   const basket = new BasketReviewApi(actor.api);
   await basket.empty(bid);
   return { bid, basket };

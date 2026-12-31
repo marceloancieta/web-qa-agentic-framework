@@ -40,6 +40,8 @@ export interface AppManifest {
    * (scripts/lib/evidence-pattern-check.mjs).
    */
   evidence_patterns?: EvidencePattern[];
+  /** An example that comes with the framework: `npm run examples:remove` takes it out. */
+  example?: true;
   /** The most workers that may run the pack's specs at once. Unset: no limit. */
   workers?: number;
   /** Visual comparison settings: the share of pixels that may differ, and a stylesheet (relative to

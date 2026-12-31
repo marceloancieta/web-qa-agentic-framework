@@ -134,7 +134,7 @@ test('a pack: base URL without trailing slash, the override variable, the defaul
     provider: 'mailpit',
     base_url: 'http://localhost:8025',
   });
-  expect(packVariable('juice-shop', 'BASE_URL')).toBe('QA_JUICE_SHOP_BASE_URL');
+  expect(packVariable('corner-shop', 'BASE_URL')).toBe('QA_CORNER_SHOP_BASE_URL');
   expect(loadRuntime('shop', { QA_SHOP_BASE_URL: 'http://shop.test//' }, root).baseUrl).toBe(
     'http://shop.test',
   );

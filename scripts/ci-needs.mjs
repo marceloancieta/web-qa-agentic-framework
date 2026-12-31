@@ -10,7 +10,9 @@
  *     QA_NEEDS: ${{ toJSON(needs) }}
  *
  * Every job must have succeeded. A failure, a cancellation and a skip all fail the verdict: a job
- * that did not run proved nothing, and a green check must mean the code passed its tests.
+ * that did not run proved nothing, and a green check must mean the code passed its tests. The one
+ * exception is a job the plan (`npm run ci:plan`) had no work for: it is skipped, and its output of
+ * the `plan` job is an empty list.
  *
  * Exit codes: 0 every job succeeded; 1 one did not; 2 QA_NEEDS is missing, not JSON or empty.
  */
@@ -19,9 +21,13 @@ import { pathToFileURL } from 'node:url';
 
 export const TOOL = 'ci-needs';
 
+/** Whether the plan job succeeded and gave `job` an empty list, so its skip is what was asked. */
+const nothingPlanned = (needs, job) =>
+  needs.plan?.result === 'success' && needs.plan.outputs?.[job] === '[]';
+
 /**
  * The jobs of a `needs` context that did not succeed.
- * @param {Record<string, { result?: string }>} needs
+ * @param {Record<string, { result?: string, outputs?: Record<string, string> }>} needs
  * @returns {{ job: string, result: string }[]}
  */
 export function unsuccessfulJobs(needs) {
@@ -32,7 +38,10 @@ export function unsuccessfulJobs(needs) {
   if (jobs.length === 0) throw new Error('QA_NEEDS names no job; the verdict would prove nothing');
   return jobs
     .map(([job, { result } = {}]) => ({ job, result: result ?? 'unknown' }))
-    .filter(({ result }) => result !== 'success');
+    .filter(
+      ({ job, result }) =>
+        result !== 'success' && !(result === 'skipped' && nothingPlanned(needs, job)),
+    );
 }
 
 function main() {
@@ -53,7 +62,7 @@ function main() {
     process.exitCode = 1;
     return;
   }
-  console.log(`${TOOL}: every job succeeded.`);
+  console.log(`${TOOL}: every job with work to do succeeded.`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

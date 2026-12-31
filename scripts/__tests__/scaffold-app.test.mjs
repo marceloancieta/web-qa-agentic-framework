@@ -55,21 +55,16 @@ test('the skeleton keeps to the layers and its manifest carries the options', ()
   assert.match(files['apps/book-store/fixtures.ts'], /cannot sign "\$\{role\}" in yet/);
 });
 
-test('the skeleton sweeps its own app maps, as thin as the worked pack', () => {
+test('the skeleton sweeps its own app maps', () => {
   const files = Object.fromEntries(scaffoldFiles(plan));
   const sweep = files['apps/book-store/specs/a11y/sweep.spec.ts'];
   assert.match(sweep, /sweepPlan\('book-store'\)/);
   assert.match(sweep, /tag: \['@regression', '@a11y-sweep'\]/);
   assert.match(sweep, /await a11y\.expectNoNewViolations\(page, \{ exclude: plan\.exclude \}\)/);
   assert.deepEqual(lintHarness(sweep, 'apps/book-store/specs/a11y/sweep.spec.ts'), []);
-  const worked = readFileSync(
-    join(import.meta.dirname, '..', '..', 'apps', 'juice-shop', 'specs', 'a11y', 'sweep.spec.ts'),
-    'utf8',
-  );
-  assert.equal(sweep.replace("'book-store'", "'juice-shop'"), worked.replace(/\r\n/g, '\n'));
 });
 
-test('the skeleton checks its security headers from the first run, as the worked pack does', () => {
+test('the skeleton checks its security headers from the first run', () => {
   const files = Object.fromEntries(scaffoldFiles(plan));
   const path = 'apps/book-store/specs/security/headers.spec.ts';
   const headers = files[path];
@@ -78,20 +73,6 @@ test('the skeleton checks its security headers from the first run, as the worked
   assert.match(headers, /await securityHeaders\.expectNoNewGaps\(page\)/);
   assert.deepEqual(lintHarness(headers, path), []);
   assert.deepEqual(JSON.parse(files['apps/book-store/headers-known.json']), []);
-  const worked = readFileSync(
-    join(
-      import.meta.dirname,
-      '..',
-      '..',
-      'apps',
-      'juice-shop',
-      'specs',
-      'security',
-      'headers.spec.ts',
-    ),
-    'utf8',
-  );
-  assert.equal(headers.replace("'book-store'", "'juice-shop'"), worked.replace(/\r\n/g, '\n'));
 });
 
 test('the pack skill is the template example with the pack filled in', () => {

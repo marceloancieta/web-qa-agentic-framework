@@ -17,7 +17,7 @@
  * fault lane (`scripts/fault-lane.mjs`), which selects cases by id and expects some of them to fail.
  *
  * A lane lists its selection first: with no case in it, it says so and runs nothing. Playwright
- * options pass through (`--project=juice-shop-*`, a spec file, a `--grep` that narrows the lane's
+ * options pass through (`--project=corner-shop-*`, a spec file, a `--grep` that narrows the lane's
  * tag). Refused: `--reporter`, which replaces the configured reporters (add a report through
  * QA_JSON_REPORT); `--update-snapshots`, since baselines are design; an option the lane sets itself.
  * Each lane writes Playwright's JSON report to $QA_JSON_REPORT or reports/lanes/<lane>.json, never

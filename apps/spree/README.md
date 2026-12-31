@@ -1,7 +1,7 @@
 # Spree Commerce admin pack
 
 The admin dashboard of [Spree Commerce](https://spreecommerce.org) 6, run locally in Docker (the
-`spree` and `spree-db` services of [`docker/compose.yml`](../../docker/compose.yml), pinned by
+`spree` and `spree-db` services of [`service/compose.yml`](service/compose.yml), pinned by
 digest), with the mail catcher `mailpit` that receives every email Spree sends (ADR 0014). The
 storefront is not part of the pack.
 
@@ -42,12 +42,12 @@ storefront is not part of the pack.
 ## Running it
 
 ```sh
-npm run spree:up                    # start Spree and Mailpit, make the admin, load the sample data once
+npm run app:up -- --pack spree                    # start Spree and Mailpit, make the admin, load the sample data once
 npx playwright test --project='spree-*'
-npm run spree:down                  # remove the containers; the next start is empty
+npm run app:down -- --pack spree                  # remove the containers; the next start is empty
 ```
 
-`spree:up` ([`scripts/spree-up.mjs`](../../scripts/spree-up.mjs)) reads the admin's email and
+`app:up` ([`service/service.mjs`](service/service.mjs)) reads the admin's email and
 password from the variables the `admin` actor names in qa-config (`SPREE_ADMIN_EMAIL`,
 `SPREE_ADMIN_PASSWORD` in `.env`), creates that admin with the admin role of the store, sets the
 password again when it differs and clears a lockout. A Spree that is already running keeps its data.

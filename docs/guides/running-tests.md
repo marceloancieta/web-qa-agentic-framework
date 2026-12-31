@@ -9,13 +9,13 @@ in a session, with a data gate before the run and every result explained after i
 `QA_ENV` (or `app.default_environment` in qa-config) picks an environment. An environment names the
 packs it runs, their base URLs, whether they allow writes, how each one recovers, and the device
 projects ([ADR 0008](../adr/0008-per-pack-configuration.md)). The example configuration has
-`local`, with the three packs on two devices, and `ci`, with Juice Shop and Spree on six.
+`local`, with two devices, and `ci`, with six.
 
 To point one pack at another address for a single run, set `QA_<PACK>_BASE_URL`, the pack's name in
 capitals with hyphens as underscores:
 
 ```sh
-QA_JUICE_SHOP_BASE_URL=http://localhost:3001 npx playwright test --project='juice-shop-*'
+QA_MY_SHOP_BASE_URL=http://localhost:3001 npx playwright test --project='my-shop-*'
 ```
 
 A case that fails with `Write guard:` sent a write the environment does not allow, and nothing was
@@ -33,18 +33,18 @@ own. A `unit` project runs the core's own tests. `npm run pairwise -- --env ci` 
 each project needs so that every pair of browser, form factor and role is covered once.
 
 An environment's `locales` in qa-config add a locale project per pack and entry,
-`<pack>-<device>-<locale>` (`juice-shop-desktop-chromium-es-es`): the device with that language and
+`<pack>-<device>-<locale>` (`my-shop-desktop-chromium-es-es`): the device with that language and
 time zone. Only the `@i18n` cases run there, and the other projects leave them out
 ([tagging](../../.claude/rules/tagging.md)). A result there is reported under its device and locale,
 `desktop-chromium es-ES`.
 
 ```sh
-npx playwright test --project='juice-shop-*'                       # one pack, every device
-npx playwright test --project=juice-shop-mobile-chrome             # one pack, one device
-npx playwright test --project='juice-shop-*-es-es'                 # one pack, one locale
-npx playwright test --project='juice-shop-*' --grep @smoke         # by tag
-npx playwright test --project='juice-shop-*' --grep TC-LOGIN-03    # one case by its id
-npx playwright test apps/juice-shop/specs/basket/                  # one feature's specs
+npx playwright test --project='my-shop-*'                       # one pack, every device
+npx playwright test --project=my-shop-mobile-chrome             # one pack, one device
+npx playwright test --project='my-shop-*-es-es'                 # one pack, one locale
+npx playwright test --project='my-shop-*' --grep @smoke         # by tag
+npx playwright test --project='my-shop-*' --grep TC-LOGIN-03    # one case by its id
+npx playwright test apps/my-shop/specs/basket/                  # one feature's specs
 ```
 
 Every case carries a layer tag, the tags of the quality dimensions it covers and its handling tags
@@ -54,9 +54,9 @@ project leaves out, is in the [tagging rule](../../.claude/rules/tagging.md).
 ## Watching a run
 
 ```sh
-QA_SLOWMO=800 npx playwright test --project=juice-shop-desktop-chromium --headed --workers=1
-npx playwright test --project=juice-shop-desktop-chromium --debug    # step through with the inspector
-npx playwright test --project=juice-shop-desktop-chromium --ui       # replay action by action
+QA_SLOWMO=800 npx playwright test --project=my-shop-desktop-chromium --headed --workers=1
+npx playwright test --project=my-shop-desktop-chromium --debug    # step through with the inspector
+npx playwright test --project=my-shop-desktop-chromium --ui       # replay action by action
 ```
 
 `QA_SLOWMO` is the wait before each action, in milliseconds; the test timeout grows with it.
@@ -81,7 +81,7 @@ keeps every pack, and one without an entry fails in its preflight.
 | `npm run lanes:known-gap` | the `@known-gap` cases | then a summary of which gaps still fail as armed, which now pass and which the page health guard noted; a gap limited to some devices must fail there and pass on the others |
 | `npm run lanes:destructive` | the `@destructive` cases | one worker, then each selected pack's recovery; refused for a pack without one |
 | `npm run lanes:flake` | the `@quarantine` cases, ten times each, without retries | weekly in CI |
-| `npm run lanes:zap -- --pack <pack>` | OWASP ZAP's baseline scan (a spider that submits no form, then the passive scan) of a disposable copy of one pack's application, in the ZAP image pinned in `docker/compose.yml` | local packs only: it refuses a pack whose base URL is not a loopback address or an application of `docker/compose.yml`, and one without a `<pack>-scan` service. It starts that copy in a compose project of its own, scans it and removes it, also on failure. New alerts of risk Low or above fail, and so does any request but GET, HEAD or OPTIONS; known alerts are in the pack's `zap-known.json` with a tracker key, an expiry and a reason. Reports in `reports/zap/` ([ADR 0011](../adr/0011-security-headers-and-zap-lane.md)) |
+| `npm run lanes:zap -- --pack <pack>` | OWASP ZAP's baseline scan (a spider that submits no form, then the passive scan) of a disposable copy of one pack's application, in the ZAP image pinned in `docker/compose.yml` | local packs only: it refuses a pack whose base URL is not a loopback address or an application a pack brings (`apps/<pack>/service/compose.yml`), and one without a `<pack>-scan` service. It starts that copy in a compose project of its own, scans it and removes it, also on failure. New alerts of risk Low or above fail, and so does any request but GET, HEAD or OPTIONS; known alerts are in the pack's `zap-known.json` with a tracker key, an expiry and a reason. Reports in `reports/zap/` ([ADR 0011](../adr/0011-security-headers-and-zap-lane.md)) |
 | `npm run lanes:web-vitals` | the `@web-vitals` tests: LCP, CLS and INP of a pack's pages over several visits, on one worker | medians against the environment's budget for the pack; engines without the APIs skip with the reason; a lane of every CI run, read by the quality gate, which also [compares it with an earlier run](#web-vitals-against-an-earlier-run) ([ADR 0012](../adr/0012-performance-lanes.md)) |
 | `npm run lanes:lighthouse` | Lighthouse audits of the routes qa-config lists for each pack, per form factor (`--pack`, `--form-factor` narrow it) | median scores against the environment's minimums; HTML reports and `summary.json` in `reports/lighthouse/`, not a Playwright report; weekly in CI ([ADR 0012](../adr/0012-performance-lanes.md)) |
 | `npm run lanes:faults` | the cases each pack's `faults.json` declares, signed in as an account whose application is wrong on purpose (`--pack`, `--run`, `--project`, `--workers`, `--headed`; no other Playwright option) | passes only when exactly the declared cases fail, each by its own assertion, and the ones that must pass do; a run whose fault exists on some devices names them (`on`) and takes only those; by hand, never in CI. Reports in `reports/faults/<pack>-<run>/`, which the quality gate refuses, and nothing for test management ([ADR 0017](../adr/0017-fault-lane.md)) |
@@ -91,8 +91,7 @@ the ZAP lane at the top of [`scripts/zap-lane.mjs`](../../scripts/zap-lane.mjs),
 at the top of [`scripts/fault-lane.mjs`](../../scripts/fault-lane.mjs), with the format of its
 declaration in [`scripts/lib/faults.mjs`](../../scripts/lib/faults.mjs).
 
-The ZAP spider changes an application's state (in Juice Shop it solves challenges; the
-[Juice Shop skill](../../.claude/skills/juice-shop-ui/SKILL.md) says how, under Run), which is why it
+The ZAP spider changes an application's state by following its links, which is why it
 never scans the instance at the pack's base URL, and why the ZAP lane may run beside the others. In CI
 it is a job of its own.
 
@@ -107,8 +106,8 @@ Baselines are design, not execution: only the automate phase rewrites them, with
 
 ```sh
 npm run app:drift                          # every pack of the environment QA_ENV names
-npm run app:drift -- --pack juice-shop     # one pack
-npm run app:map:check -- --pack juice-shop --actor customer   # one signed-in map, same rules
+npm run app:drift -- --pack my-shop     # one pack
+npm run app:map:check -- --pack my-shop --actor customer   # one signed-in map, same rules
 ```
 
 `app:drift` walks each pack again, read-only, and compares the result with its tracked
@@ -215,10 +214,10 @@ ask for a REVIEW when one got much worse within its budget
 keep the earlier one first:
 
 ```sh
-npm run lanes:web-vitals -- --project='juice-shop-*'
+npm run lanes:web-vitals -- --project='my-shop-*'
 cp reports/lanes/web-vitals.json reports/web-vitals-before.json
 # ... the change to compare, then:
-npm run lanes:web-vitals -- --project='juice-shop-*'
+npm run lanes:web-vitals -- --project='my-shop-*'
 npm run quality:gate -- --report reports/lanes/web-vitals.json \
   --previous reports/web-vitals-before.json
 ```
@@ -252,7 +251,7 @@ that open a browser need the Playwright browsers installed, as for `npm run gate
 ## Sharding, as CI does
 
 ```sh
-QA_BLOB_REPORT=1 npx playwright test --project='juice-shop-*' --shard=1/4
+QA_BLOB_REPORT=1 npx playwright test --project='my-shop-*' --shard=1/4
 # ... the other shards, then:
 npm run ci:merge
 npm run quality:gate -- --report reports/playwright.json --report reports/lanes/a11y.json \
@@ -264,34 +263,34 @@ report of another run. In GitHub Actions it is the run id without the attempt, s
 jobs" stays one run with the reports of the jobs that passed before. The workflow in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)
 is the reference.
 
-The Spree pack runs in a job of its own, `npm run ci:spree` with `QA_BLOB_REPORT=1`: on an agent
-whose environment has no `SPREE_ADMIN_*` values, it starts an empty Spree whose admin is the
-placeholder `admin@example.test` with a password generated for the run and held in memory, then runs
-the pack's specs with the same values. Its blob joins the shards' in `ci:merge`. The `a11y` entry of
-the `lane` job sweeps it too, with `npm run ci:spree -- --lane a11y`, which runs that lane over the
-`spree-*` projects and writes `reports/lanes/a11y-spree.json` for the quality gate. The `visual`
-entry compares its visual cases with `npm run ci:spree -- --lane visual`: the visual lane in the
-pinned container, which reaches Spree on the compose network (`http://spree:3000`) and gets the
-admin's variables by name, writing `reports/lanes/visual-spree.json`.
+CI runs each pack with `npm run ci:pack -- --pack <pack>`, and each of its lanes with
+`--lane <lane>`. It starts the application the pack brings, empty, and makes up for the run the
+accounts the environment does not hold; the account's password stays in memory. The blob of every
+pack joins the others in `ci:merge`, and a lane writes `reports/lanes/<lane>-<pack>.json`. The visual
+lane reaches the application by its service name and gets the variables of its accounts by name.
+Which packs, shards and lanes a pipeline runs is in qa-config
+([what the pipelines run](adding-an-app-pack.md#what-the-pipelines-run)), and
+`QA_ENV=ci npm run ci:plan` prints it. With one `QA_RUN_ID`, `npm run quality:gate -- --planned .`
+reads every report of that plan and fails when one is missing.
 
 ## The workflows on your machine
 
 [`act`](https://github.com/nektos/act) runs the jobs of the GitHub workflows in Docker, so a change
 to a workflow is tried before it is pushed. [`.actrc`](../../.actrc) holds the settings every
 command needs: the runner image for each `runs-on` label, one job at a time, and the host network.
-A job's `npm run juice-shop:up` starts Juice Shop on the host's Docker, which publishes it on the
-host's loopback; only the host network reaches it there, at the same `http://localhost:3000` CI
-uses. A service name such as `http://juice-shop:3000` would change what the page offers: Juice Shop
-shows its Google login on `localhost` only.
+A job starts the application of its pack on the host's Docker, which publishes it on the host's
+loopback; only the host network reaches it there, at the same address CI uses. A service name such as
+`http://my-shop:3000` is another origin, and an application may offer less there, such as a social
+login that works on `localhost` only.
 
 ```sh
 act push -j gates                                  # the gates on Linux
-act push -j suite --matrix shard:1                 # the gates, then shard 1 of the suite
-act push -j lane --matrix lane:a11y                # the gates, then one lane
+act push -j suite --matrix pack:my-shop --matrix shard:1   # the gates, then one shard of a pack
+act push -j lane --matrix pack:my-shop --matrix lane:a11y  # the gates, then one lane
 act pull_request -j title -e <event.json>          # the title check, with a pull_request payload
 ```
 
-A job runs the jobs it `needs` first, so every job of `ci.yml` starts with the gates. An event
+A job runs the jobs it `needs` first, so every job of `ci.yml` starts with the plan and the gates. An event
 file for the title check holds `{"pull_request": {"number": 1, "title": "<title>"}}`. A run that is
 interrupted leaves its job containers running; `docker ps --filter name=act-` lists them.
 
@@ -304,9 +303,9 @@ What `act` does not reproduce:
 | the visual lane | its container mounts the repository from the host's Docker, which does not see the copy inside the job; run `npm run lanes:visual` on the host, which uses the same pinned image |
 | `codeql.yml` | needs GitHub code scanning to receive the results |
 | the cache of the `apt` packages | the step is skipped, so `npm run ci:browsers` fetches them all |
-| the job's environment | `act` passes the local env file to every job, and its values win over the workflow's `env`: a `QA_ENV` there picks another environment, and its admin variables keep `ci:spree` from generating its own. Try a job as CI runs it with `--env-file` naming an empty file |
+| the job's environment | `act` passes the local env file to every job, and its values win over the workflow's `env`: a `QA_ENV` there picks another environment, and its admin variables keep `ci:pack` from generating its own. Try a job as CI runs it with `--env-file` naming an empty file |
 | `schedule` triggers | the flake lane runs with `act workflow_dispatch -j flake`, the drift check with `act workflow_dispatch -W .github/workflows/app-map-drift.yml`, the cited keys with `act workflow_dispatch -W .github/workflows/cited-status.yml`; `triage-summary.yml` has no other trigger: run its commands on the host |
 
-The jobs share the one Juice Shop of the host, while on GitHub each job starts its own: the
+The jobs share the applications of the host, while on GitHub each job starts its own: the
 destructive lane restarts it, and the next job sees a fresh one. A failure seen only under `act`
 is repeated with `npm run lanes:flake` before it is treated as a defect.

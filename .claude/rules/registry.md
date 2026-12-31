@@ -83,7 +83,7 @@ issue closes, what cites it may no longer be true.
 
   | In each pack | A citation is |
   |---|---|
-  | `registry/*.md`, `docs/features/*.md`, `docs/app-notes.md` | a match of qa-config `tracker.key_pattern` on its own, outside code spans, code blocks and HTML comments |
+  | `registry/*.md`, `docs/features/*.md`, `apps/<pack>/docs/app-notes.md` | a match of qa-config `tracker.key_pattern` on its own, outside code spans, code blocks and HTML comments |
   | `specs/**/*.spec.ts` | the first argument of a `knownGap(...)` call, from the syntax tree; a key in a comment, in a string or in a `test.fail` reason of its own does not count |
   | `a11y-known.json`, `headers-known.json`, `zap-known.json` | the `key` field of an entry; a key mentioned in another field does not count |
 

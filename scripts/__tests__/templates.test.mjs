@@ -46,7 +46,7 @@ test('every skill is named after its folder and says when to use it', () => {
 test('every pack skill keeps the sections of the pack skill template, in order', () => {
   const sections = headings(/```markdown\n([\s\S]*)^```/m.exec(template('pack-skill.md'))[1]);
   const packs = readdirSync(SKILLS).filter((folder) => folder.endsWith('-ui'));
-  assert.ok(packs.length > 0);
+  assert.ok(sections.length > 0);
   for (const folder of packs) {
     const text = readFileSync(join(SKILLS, folder, 'SKILL.md'), 'utf8');
     assert.deepEqual(headings(text), sections, folder);

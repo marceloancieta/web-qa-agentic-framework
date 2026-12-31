@@ -27,8 +27,8 @@ export function runHook(script, payload, { projectDir, env = {} } = {}) {
       env: {
         ...gitFreeEnv(),
         QA_ENV: '',
-        QA_JUICE_SHOP_BASE_URL: '',
-        QA_SAUCEDEMO_BASE_URL: '',
+        QA_CORNER_SHOP_BASE_URL: '',
+        QA_DEMOSTORE_BASE_URL: '',
         ...(projectDir ? { CLAUDE_PROJECT_DIR: projectDir } : {}),
         ...env,
       },

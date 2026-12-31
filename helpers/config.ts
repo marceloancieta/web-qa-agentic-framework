@@ -140,7 +140,7 @@ function readConfigFile(root: string): { file: QaConfigFile; source: string } {
   throw new Error(`No qa-config.json or qa-config.example.json in ${root}. Copy the example.`);
 }
 
-/** The variable that overrides a pack's base URL for one run: `QA_JUICE_SHOP_BASE_URL`. */
+/** The variable that overrides a pack's base URL for one run: `QA_CORNER_SHOP_BASE_URL`. */
 export function packVariable(pack: string, setting: 'BASE_URL'): string {
   return `QA_${pack.toUpperCase().replace(/-/g, '_')}_${setting}`;
 }

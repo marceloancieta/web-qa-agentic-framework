@@ -6,13 +6,14 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { citations } from '../cited-status.mjs';
 import { REPO_ROOT } from '../lib/cli.mjs';
+import { packNames } from '../lib/compose.mjs';
 
 const read = (file) => readFileSync(join(REPO_ROOT, file), 'utf8');
 const folders = (path) =>
   readdirSync(join(REPO_ROOT, path), { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
-const packs = folders('apps').filter((pack) =>
+const packs = packNames(REPO_ROOT).filter((pack) =>
   existsSync(join(REPO_ROOT, 'apps', pack, 'app.json')),
 );
 

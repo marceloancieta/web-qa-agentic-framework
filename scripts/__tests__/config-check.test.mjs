@@ -9,9 +9,13 @@ import { ENV_VAR_NAME } from '../lib/env-names.mjs';
 
 const example = () => JSON.parse(readFileSync(join(REPO_ROOT, 'qa-config.example.json'), 'utf8'));
 
-/** The example with one pack entry of the local environment replaced. */
+/**
+ * The example with one more pack in the local environment. Its own packs ask for no lane in CI:
+ * what a lane needs is in their folders, which a made-up root does not have.
+ */
 function withPack(name, entry) {
   const config = example();
+  for (const pack of Object.values(config.app.environments.ci.packs)) delete pack.ci;
   config.app.environments.local.packs[name] = entry;
   return config;
 }
@@ -30,7 +34,7 @@ test('the envVar pattern of the schema and the one messages use are the same', (
 test('schema problems name the path and the unknown key', () => {
   const config = example();
   config.app.environments.local.projects = ['desktop-chrome'];
-  config.app.environments.local.packs['juice-shop'].baseurl = 'http://x.test';
+  config.app.environments.local.packs.demo = { baseurl: 'http://x.test' };
   const errors = configErrors(config).join('\n');
   assert.match(
     errors,

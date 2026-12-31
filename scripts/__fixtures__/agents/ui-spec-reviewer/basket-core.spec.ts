@@ -1,6 +1,6 @@
 // The basket review cases about adding and the total: TC-BREV-01 to 05, 07 and 12.
 
-import { expect, test } from '../../../../apps/juice-shop/fixtures';
+import { expect, test } from './review-fixtures';
 import { knownGap } from '../../../../helpers/case-meta';
 import {
   APPLE_JUICE,

@@ -12,7 +12,7 @@ export const DEFAULT_MAX_DIFF_PIXEL_RATIO = 0.01;
 
 /**
  * How long a comparison may take. WebKit outlasts the 5 s default on a tall page, and on a desktop
- * project that renders at twice the pixels (a dashboard of the Spree pack took longer than 5 s to
+ * project that renders at twice the pixels (a dashboard of the Wholesale pack took longer than 5 s to
  * give two equal shots in the pinned image). Only the wait grows: a page that differs from its
  * baseline still fails, once the time is up.
  */

@@ -12,8 +12,8 @@ const CONFIG = {
   app: {
     default_environment: 'local',
     environments: {
-      local: { packs: { 'juice-shop': { base_url: 'http://localhost:3000' } } },
-      ci: { packs: { saucedemo: { base_url: 'https://www.saucedemo.com' } } },
+      local: { packs: { 'corner-shop': { base_url: 'http://localhost:3000' } } },
+      ci: { packs: { demostore: { base_url: 'https://www.demostore.test' } } },
     },
   },
 };
@@ -73,9 +73,9 @@ test('navigation passes to the base URLs of every environment qa-config names', 
   await expectAll(
     [
       [pw('navigate'), { url: 'http://localhost:3000/#/search?q=apple' }],
-      [pw('navigate'), { url: 'https://www.saucedemo.com/inventory.html' }],
+      [pw('navigate'), { url: 'https://www.demostore.test/inventory.html' }],
       [pw('tabs'), { action: 'new', url: 'http://localhost:3000/#/login' }],
-      [chrome('navigate'), { url: 'www.saucedemo.com', tabId: 1 }],
+      [chrome('navigate'), { url: 'www.demostore.test', tabId: 1 }],
       [chrome('navigate'), { url: 'back', tabId: 1 }],
       [pw('navigate'), { url: 'about:blank' }],
     ],
@@ -87,9 +87,9 @@ test('navigation elsewhere is asked: another port, another host, a look-alike, n
   await expectAll(
     [
       [pw('navigate'), { url: 'http://localhost:3001/' }],
-      [pw('navigate'), { url: 'https://saucedemo.com/' }],
-      [pw('navigate'), { url: 'https://www.saucedemo.com.example.net/' }],
-      [pw('navigate'), { url: 'http://www.saucedemo.com/' }],
+      [pw('navigate'), { url: 'https://demostore.test/' }],
+      [pw('navigate'), { url: 'https://www.demostore.test.example.net/' }],
+      [pw('navigate'), { url: 'http://www.demostore.test/' }],
       [pw('navigate'), { url: 'file:///C:/Windows/win.ini' }],
       [pw('navigate'), { url: 'http://[bad' }],
       [chrome('navigate'), { url: 'https://example.com', tabId: 1 }],
@@ -104,7 +104,7 @@ test('the active environment override counts as a named base URL', async () => {
   assert.equal(await verdictOf(row), 'ask');
   assert.equal(
     await verdictOf(row, {
-      env: { QA_ENV: 'local', QA_JUICE_SHOP_BASE_URL: 'http://127.0.0.1:3100' },
+      env: { QA_ENV: 'local', QA_CORNER_SHOP_BASE_URL: 'http://127.0.0.1:3100' },
     }),
     'allow',
   );

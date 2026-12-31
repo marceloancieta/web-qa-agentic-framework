@@ -31,7 +31,7 @@ description: >-
      signed-in ones included, against its `a11y-known.json`;
    - `npm run lanes:zap -- --pack <pack>`: a ZAP baseline scan of a local pack, judged against its
      `zap-known.json`. It scans a disposable copy of the application that it starts and removes
-     (`<pack>-scan` in `docker/compose.yml`), never the one the other lanes use, so it may run
+     (`<pack>-scan` in `apps/<pack>/service/compose.yml`), never the one the other lanes use, so it may run
      beside them; it refuses a pack whose base URL is not on this machine.
    - `npm run lanes:web-vitals`: the `@web-vitals` tests on one worker, medians of LCP, CLS and INP
      against the environment's budget; `npm run lanes:lighthouse`: Lighthouse scores of the routes

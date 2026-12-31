@@ -6,13 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import {
-  frameworkUpdate,
-  isLater,
-  isUpdated,
-  readRecord,
-  releaseOf,
-} from '../framework-update.mjs';
+import { frameworkUpdate, isLater, isUpdated, releaseOf } from '../framework-update.mjs';
 import { REPO_ROOT } from '../lib/cli.mjs';
 import { gitEnv } from '../lib/git.mjs';
 import {
@@ -20,8 +14,21 @@ import {
   FRAMEWORK_REPOSITORY,
   isAdopterOwned,
   isUnder,
+  ownManifest,
+  readRecord,
+  withoutFrameworkParts,
 } from '../lib/product.mjs';
-import { configWithout, coreReaders, markdownWithout, removeApp } from '../remove-app.mjs';
+import {
+  configWithout,
+  envWithout,
+  examplePacks,
+  issuesWithout,
+  markdownWithout,
+  mentions,
+  namesOf,
+  withoutPacks,
+} from '../lib/pack-removal.mjs';
+import { coreReaders, removeApp, trackedRepository } from '../remove-app.mjs';
 
 function git(dir, ...args) {
   const run = spawnSync(
@@ -77,6 +84,8 @@ test('product, development records and adopter-owned paths are told apart', () =
   assert.ok(!isUpdated('apps/shop/specs/a.spec.ts'));
   // The source of the package stays with the framework; a package of the project's own does not.
   assert.ok(!isUpdated('packages/create-web-qa/index.mjs'));
+  assert.ok(!isUpdated('README.md') && isUpdated('docs/README.md'));
+  assert.ok(!isUpdated('.github/workflows/publish.yml') && isUpdated('.github/workflows/ci.yml'));
   assert.ok(isUpdated('packages/create-web-qa-tools/index.mjs'));
 });
 
@@ -281,6 +290,86 @@ test('an update is refused without a release to start from, on a dirty tree or f
   );
 });
 
+/** The framework at v0.5.0 and v0.6.0 with example packs, each change of the release naming one. */
+function upstreamWithExamples() {
+  const config = (packs, extra) =>
+    `${JSON.stringify({ project: { name: 'framework' }, app: { environments: { ci: { packs } } }, ...extra }, null, 2)}\n`;
+  const manifest = (version, scripts) =>
+    `${JSON.stringify({ name: 'framework', version, author: 'Someone', description: 'It', scripts }, null, 2)}\n`;
+  const pack = (name) => ({
+    [`apps/${name}/app.json`]: `${JSON.stringify({ name, title: `The ${name}`, example: true })}\n`,
+  });
+  const ci = (step) =>
+    `jobs:\n  gates: ${step}\n  # framework-only:begin\n  new-project: ${step}\n  # framework-only:end\n`;
+  const upstream = repoWith(
+    {
+      ...pack('blog'),
+      'package.json': manifest('0.5.0', { gates: 'x', 'create:pack': 'y' }),
+      'qa-config.example.json': config({ blog: {} }),
+      '.env.example': 'QA_ENV=local\n\nBLOG_USER=\n',
+      'CLAUDE.md': '| Skill |\n|---|\n| [blog](.claude/skills/blog-ui/SKILL.md) |\n',
+      'ci.yml': ci('one'),
+      'README.md': '# Framework\n',
+    },
+    'framework-',
+  );
+  git(upstream, 'tag', 'v0.5.0');
+  write(upstream, {
+    ...pack('blog'),
+    ...pack('wiki'),
+    'package.json': manifest('0.6.0', { gates: 'x2', 'create:pack': 'y2' }),
+    'qa-config.example.json': config({ blog: { ci: {} }, wiki: {} }, { reporting: {} }),
+    '.env.example': 'QA_ENV=local\n\nBLOG_USER=\nBLOG_PASSWORD=\n\nQA_NEW=\n',
+    'CLAUDE.md':
+      '| Skill |\n|---|\n| [blog](.claude/skills/blog-ui/SKILL.md) |\n| [wiki](.claude/skills/wiki-ui/SKILL.md) |\n\nNew.\n',
+    'ci.yml': ci('two'),
+    'README.md': '# Framework, better\n',
+  });
+  commitAll(upstream, 'v0.6.0');
+  git(upstream, 'tag', 'v0.6.0');
+  return upstream;
+}
+
+test('an update brings back neither the examples nor what serves the framework alone', () => {
+  const upstream = upstreamWithExamples();
+  const removed = [{ name: 'blog', title: 'The blog' }];
+  const project = repoWith(
+    {
+      'package.json': `${JSON.stringify({ name: 'mine', version: '1.2.3', scripts: { gates: 'x' } }, null, 2)}\n`,
+      'qa-config.example.json': `{\n  "project": {\n    "name": "mine"\n  },\n  "app": {\n    "environments": {\n      "ci": {\n        "packs": {}\n      }\n    }\n  }\n}\n`,
+      '.env.example': 'QA_ENV=local\n',
+      'CLAUDE.md': '| Skill |\n|---|\n',
+      'ci.yml': 'jobs:\n  gates: one\n',
+      'README.md': '# Mine\n',
+      'docs/a.md': `[adr](${FRAMEWORK_REPOSITORY}/blob/v0.5.0/docs/adr/README.md)\n`,
+      '.web-qa.json': `${JSON.stringify({ repository: upstream, release: 'v0.5.0', removed })}\n`,
+    },
+    'without-',
+  );
+  const { code, lines } = frameworkUpdate(project, { to: 'v0.6.0', write: true });
+  assert.equal(code, 0, lines.join('\n'));
+  const read = (path) => readFileSync(join(project, path), 'utf8');
+  assert.deepEqual(JSON.parse(read('package.json')), {
+    name: 'mine',
+    version: '1.2.3',
+    scripts: { gates: 'x2' },
+  });
+  const config = JSON.parse(read('qa-config.example.json'));
+  assert.equal(config.project.name, 'mine');
+  assert.deepEqual(config.app.environments.ci.packs, {});
+  assert.deepEqual(config.reporting, {}, 'the rest of the release is taken');
+  assert.equal(read('.env.example'), 'QA_ENV=local\n\nQA_NEW=\n');
+  assert.equal(read('CLAUDE.md'), '| Skill |\n|---|\n\nNew.\n');
+  assert.equal(read('ci.yml'), 'jobs:\n  gates: two\n');
+  assert.equal(read('README.md'), '# Mine\n');
+  assert.ok(!existsSync(join(project, 'apps')));
+  // An example the release adds is left out too, and checked for from now on.
+  assert.deepEqual(
+    readRecord(project).removed.map(({ name }) => name),
+    ['blog', 'wiki'],
+  );
+});
+
 test('a pack is read by the core when code or a test names its folder or quotes its name', () => {
   const root = repoWith(
     {
@@ -293,48 +382,157 @@ test('a pack is read by the core when code or a test names its folder or quotes 
     },
     'readers-',
   );
-  assert.deepEqual(coreReaders(root, 'shop'), ['scripts/__tests__/x.test.mjs']);
+  const repository = trackedRepository(root);
+  assert.deepEqual(coreReaders(repository, 'shop'), ['scripts/__tests__/x.test.mjs']);
   // A comment, a fixture and the docs do not make the core depend on a pack.
-  assert.deepEqual(coreReaders(root, 'blog'), []);
+  assert.deepEqual(coreReaders(repository, 'blog'), []);
 });
 
-test('every pack the adoption guide removes can be removed: the core does not read it', () => {
-  const guide = readFileSync(join(REPO_ROOT, 'docs/guides/adopting.md'), 'utf8');
-  const names = new Set([...guide.matchAll(/remove:app -- --name (\S+)/g)].map(([, name]) => name));
-  assert.ok(names.size > 0, 'the guide shows remove:app');
-  for (const name of names) assert.deepEqual(coreReaders(REPO_ROOT, name), [], name);
+// FUT-23: the examples can go because nothing outside them names one, in what a project receives.
+test('without the examples, no file of the product names one, and the core reads none', () => {
+  const { paths, read } = trackedRepository(REPO_ROOT);
+  const product = { paths: paths.filter((path) => isUpdated(path) || isAdopterOwned(path)), read };
+  const examples = examplePacks(product);
+  for (const { name } of examples) assert.deepEqual(coreReaders(product, name), [], name);
+  const { removed, edited } = withoutPacks(product, examples);
+  const left = {
+    paths: product.paths.filter((path) => !removed.includes(path)),
+    read: (path) => edited.get(path) ?? read(path),
+  };
+  assert.deepEqual(mentions(left, examples), []);
 });
 
-test('the pack leaves qa-config formatted as the repository formats it, and its table rows', async () => {
-  const config = {
-    app: {
-      default_environment: 'local',
-      environments: {
-        local: { projects: ['desktop-chromium'], packs: { shop: {}, blog: {} } },
-        ci: { packs: { blog: {} } },
-      },
+test('a pack is found by its name in any form and by its title, never inside another word', () => {
+  const names = namesOf([{ name: 'my-blog', title: 'The Daily Blog' }, { name: 'tree' }]);
+  for (const text of [
+    'my-blog',
+    'MY_BLOG_USER',
+    'QA_MY_BLOG_BASE_URL',
+    'My Blog',
+    'the daily  blog',
+    'tree-scan',
+    'TREE_X',
+  ])
+    assert.match(text, names);
+  for (const text of ['street', 'trees', 'my-blogs', 'a daily blog'])
+    assert.doesNotMatch(text, names);
+  const repository = {
+    paths: ['LICENSE', 'a.md', 'docs/tree/b.md', '.web-qa.json', 'c.bin'],
+    read: (path) => ({ 'a.md': 'one\nthe tree\n', 'c.bin': 'tree\0' })[path] ?? 'tree\n',
+  };
+  assert.deepEqual(
+    mentions(repository, [{ name: 'tree' }]).map(({ path, line }) => `${path}:${line}`),
+    ['a.md:2', 'docs/tree/b.md:0'],
+  );
+  assert.deepEqual(mentions(repository, []), []);
+});
+
+test('the variables of a pack go with their comment, and a paragraph that holds others stays', () => {
+  const text = [
+    '# The environment.\nQA_ENV=local',
+    '# The blog.\nMY_BLOG_USER=\n# MY_BLOG_PASSWORD=',
+    '# QA_MY_BLOG_BASE_URL=',
+    '# Shared.\nMY_BLOG_KEY=\nOTHER_KEY=',
+    '# Ours.\nMY_BLOGGER_USER=\n',
+  ].join('\n\n');
+  assert.equal(
+    envWithout(text, ['my-blog']),
+    [
+      '# The environment.\nQA_ENV=local',
+      '# Shared.\nMY_BLOG_KEY=\nOTHER_KEY=',
+      '# Ours.\nMY_BLOGGER_USER=\n',
+    ].join('\n\n'),
+  );
+  assert.equal(envWithout(text, ['none']), text);
+});
+
+test("a removed pack's issues go, by name or because only it cites them; the project's stay", () => {
+  const tracker = {
+    next: 9,
+    issues: {
+      'L-1': { title: 'The blog is slow' },
+      'L-2': { title: 'A field has no label' },
+      'L-3': { title: 'Cited by both' },
+      'L-4': { title: 'Ours, cited by nobody yet' },
     },
   };
-  const file = join(mkdtempSync(join(tmpdir(), 'config-')), 'qa-config.example.json');
-  const result = await configWithout(JSON.stringify(config), 'blog', file);
-  assert.deepEqual(JSON.parse(result.text).app.environments, {
-    local: { projects: ['desktop-chromium'], packs: { shop: {} } },
-    ci: { packs: {} },
-  });
-  // Prettier's layout: a short array stays on one line.
-  assert.match(result.text, /"projects": \["desktop-chromium"\]/);
-  assert.deepEqual(result.emptied, ['ci']);
-  assert.equal(await configWithout(JSON.stringify(config), 'none', file), null);
+  const names = namesOf([{ name: 'blog' }]);
+  const cited = { citedByRemoved: new Set(['L-2', 'L-3']), citedByKept: new Set(['L-3']) };
+  const left = issuesWithout(tracker, { names, ...cited });
+  assert.deepEqual(Object.keys(left.issues), ['L-3', 'L-4']);
+  assert.equal(left.next, 9, 'a key is never used twice');
+  const none = issuesWithout(
+    { next: 3, issues: { 'L-1': { title: 'blog' } } },
+    { names, citedByRemoved: new Set(), citedByKept: new Set() },
+  );
+  assert.deepEqual(none, { next: 1, issues: {} });
+});
+
+test('a new project has neither the marked parts nor who wrote the framework', () => {
+  const text =
+    'a\n  # framework-only:begin\n  b\n  # framework-only:end\nc\n<!-- framework-only:begin -->\n\nd\n\n<!-- framework-only:end -->\ne\n';
+  assert.equal(withoutFrameworkParts(text), 'a\nc\ne\n');
+  const between = 'a\n\n# framework-only:begin\nb\n# framework-only:end\n\nc\n';
+  assert.equal(withoutFrameworkParts(between), 'a\n\nc\n');
+  assert.deepEqual(
+    ownManifest(
+      {
+        name: 'f',
+        version: '1.0.0',
+        author: 'A',
+        description: 'D',
+        license: 'L',
+        scripts: { gates: 'g', 'create:pack': 'p' },
+      },
+      { name: 'mine', version: '0.0.0' },
+    ),
+    { name: 'mine', version: '0.0.0', license: 'L', scripts: { gates: 'g' } },
+  );
+});
+
+test('the pack leaves qa-config and its table rows', () => {
+  // Written by hand: what stays keeps its layout, lists on one line included.
+  const config = `{
+  "app": {
+    "environments": {
+      "local": {
+        "projects": ["desktop", "phone"],
+        "packs": {
+          "shop": { "ci": { "lanes": ["a11y"] } },
+          "blog": { "title": "a \\"}\\" b", "shop": [1, 2] }
+        }
+      },
+      "ci": {
+        "packs": {
+          "blog": {}
+        }
+      }
+    }
+  },
+  "blog": { "packs": {} }
+}
+`;
+  assert.equal(
+    configWithout(config, ['blog']),
+    config.replace(/,\n {10}"blog": .*/, '').replace(/\{\n {10}"blog": \{\}\n {8}\}/, '{}'),
+  );
+  assert.equal(
+    configWithout(config, ['shop']),
+    config.replace(/ {10}"shop": .*\n/, ''),
+    'a member called like the pack elsewhere stays',
+  );
+  assert.equal(configWithout(config, ['none']), config);
+  assert.throws(() => configWithout('{ "app": ', ['blog']), SyntaxError);
   const markdown =
     '| Pack | Is |\n|---|---|\n| [shop](apps/shop/README.md) | a |\n| [blog](apps/blog/README.md) | b |\nThe blog in apps/blog/ prose stays.\n';
   assert.equal(
     markdownWithout(markdown, ['apps/blog/', '.claude/skills/blog-ui/']),
     '| Pack | Is |\n|---|---|\n| [shop](apps/shop/README.md) | a |\nThe blog in apps/blog/ prose stays.\n',
   );
-  assert.equal(markdownWithout(markdown, ['apps/none/']), null);
+  assert.equal(markdownWithout(markdown, ['apps/none/']), markdown);
 });
 
-test('removing a pack plans first, then removes it, edits its entries and lists the rest', async () => {
+test('removing a pack plans first, then removes it, edits its entries and lists the rest', () => {
   const root = repoWith(
     {
       'apps/shop/app.json': '{}\n',
@@ -343,23 +541,28 @@ test('removing a pack plans first, then removes it, edits its entries and lists 
       'qa-config.example.json': `${JSON.stringify({ app: { environments: { local: { packs: { shop: {}, blog: {} } } } } }, null, 2)}\n`,
       'README.md':
         '| Pack |\n|---|\n| [shop](apps/shop/README.md) |\n| [blog](apps/blog/README.md) |\n',
-      '.env.example': 'BLOG_PASSWORD=\n',
+      '.env.example': 'QA_ENV=local\n\nBLOG_PASSWORD=\n',
+      'docs/guide.md': 'The blog.\n',
+      'docs/adr/0001-a.md': 'About the blog.\n',
     },
     'remove-',
   );
-  const plan = await removeApp(root, { name: 'blog' });
+  const plan = removeApp(root, { name: 'blog' });
   assert.equal(plan.code, 0);
   assert.deepEqual(plan.lines, [
     'remove apps/blog/',
     'remove .claude/skills/blog-ui/',
     'edit   qa-config.example.json',
+    'edit   .env.example',
     'edit   README.md',
     'Still naming blog, to edit by hand:',
-    '  .env.example',
+    '  docs/guide.md',
+    'Records of the framework that name blog; keep your own instead (docs/guides/adopting.md):',
+    '  docs/adr/0001-a.md',
     'Nothing changed; run again with --write to apply.',
   ]);
   assert.ok(existsSync(join(root, 'apps/blog')));
-  const done = await removeApp(root, { name: 'blog', write: true });
+  const done = removeApp(root, { name: 'blog', write: true });
   assert.equal(done.code, 0);
   assert.ok(!existsSync(join(root, 'apps/blog')));
   assert.ok(!existsSync(join(root, '.claude/skills/blog-ui')));
@@ -370,6 +573,36 @@ test('removing a pack plans first, then removes it, edits its entries and lists 
       .packs,
     { shop: {} },
   );
-  assert.equal((await removeApp(root, { name: 'blog' })).code, 1);
-  assert.equal((await removeApp(root, { name: 'Blog!' })).code, 2);
+  assert.equal(removeApp(root, { name: 'blog' }).code, 1);
+  assert.equal(removeApp(root, { name: 'Blog!' }).code, 2);
+});
+
+test('the examples go together, and their names stay on record', () => {
+  const pack = (name, example) => `${JSON.stringify({ name, title: `The ${name}`, ...example })}\n`;
+  const root = repoWith(
+    {
+      'apps/shop/app.json': pack('shop'),
+      'apps/blog/app.json': pack('blog', { example: true }),
+      'apps/wiki/app.json': pack('wiki', { example: true }),
+      '.web-qa.json': '{"release":"v0.5.0"}\n',
+    },
+    'examples-',
+  );
+  assert.equal(removeApp(root, { examples: true, name: 'blog' }).code, 2);
+  const { code } = removeApp(root, { examples: true, write: true });
+  assert.equal(code, 0);
+  assert.ok(existsSync(join(root, 'apps/shop')));
+  assert.ok(!existsSync(join(root, 'apps/blog')) && !existsSync(join(root, 'apps/wiki')));
+  assert.deepEqual(readRecord(root), {
+    release: 'v0.5.0',
+    removed: [
+      { name: 'blog', title: 'The blog' },
+      { name: 'wiki', title: 'The wiki' },
+    ],
+  });
+  const again = removeApp(root, { examples: true, write: true });
+  assert.deepEqual(again, { code: 0, lines: ['there is no example pack.'] });
+  // A pack of the project's own leaves no record: its name is the project's to use.
+  removeApp(root, { name: 'shop', write: true });
+  assert.equal(readRecord(root).removed.length, 2);
 });

@@ -24,12 +24,12 @@ test('every lane selects a tag of the taxonomy', () => {
 });
 
 test('a lane forwards Playwright options and refuses what it must not take', () => {
-  const mocked = planLane('mocked', ['--', '--project=juice-shop-*', 'specs/login']);
+  const mocked = planLane('mocked', ['--', '--project=corner-shop-*', 'specs/login']);
   assert.deepEqual(mocked.runArgs, [
     'test',
     '--grep',
     laneGrep('@mocked'),
-    '--project=juice-shop-*',
+    '--project=corner-shop-*',
     'specs/login',
   ]);
   assert.deepEqual(mocked.listArgs.slice(0, 2), ['test', '--list']);
@@ -49,7 +49,7 @@ test('a lane forwards Playwright options and refuses what it must not take', () 
 });
 
 test('the destructive lane runs on one worker with its lane variable', () => {
-  const plan = planLane('destructive', ['--project=juice-shop-*']);
+  const plan = planLane('destructive', ['--project=corner-shop-*']);
   assert.equal(plan.recovery, true);
   assert.ok(plan.runArgs.includes('--workers=1'));
   assert.deepEqual(plan.env, { QA_DESTRUCTIVE: '1' });

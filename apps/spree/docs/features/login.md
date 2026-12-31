@@ -49,7 +49,7 @@ that I can work on the store, and I sign out when I am done.
 
 - `anonymous`: a fresh context, no cookie.
 - `admin`: the existing account qa-config names (`SPREE_ADMIN_EMAIL`, `SPREE_ADMIN_PASSWORD`), made
-  by `npm run spree:up`. Cases start signed in through the admin API (`fixtures.ts`): the sign-in sets
+  by `npm run app:up -- --pack spree`. Cases start signed in through the admin API (`fixtures.ts`): the sign-in sets
   the refresh cookie the dashboard opens with. That cookie works for one context, so the core signs
   in again for each one (`singleUseSessions`, `docs/app-notes.md`).
 - A staff account of the case's own for every case that types a password, fails a sign-in or signs
@@ -163,10 +163,10 @@ Pixel 7 and filed on 2026-11-14.
   FUT-07 added the mail catcher it needs.
 - Signing in through other providers: `auth/providers` lists only email and password.
 - The first-run setup of a new store (`auth/setup` answers `setup_required: false` once
-  `spree:up` has made the admin).
+  `app:up` has made the admin).
 - The theme, the language and "Edit Profile" in the user menu: the dashboard's languages have no
   contract yet.
-- The rate limits of sign-ins: the local Spree raises them (`docker/compose.yml`) so parallel runs
+- The rate limits of sign-ins: the local Spree raises them (`apps/spree/service/compose.yml`) so parallel runs
   pass, and testing a limit would stop every other worker's sign-ins.
 
 ## Assumptions to confirm

@@ -6,12 +6,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   composeArgs,
-  composeServices,
   exploreServiceOf,
   planSession,
   repoChanges,
   repoSnapshot,
 } from '../lib/explore-session.mjs';
+import { REPO_ROOT } from '../lib/cli.mjs';
+import { composeBase } from '../lib/compose.mjs';
 import { gitEnv } from '../lib/git.mjs';
 
 const CHARTER = {
@@ -112,7 +113,7 @@ test('a writing session needs writes allowed, a disposable copy and no account',
   }
   assert.match(
     plan(writing, { services: { shop: {} } }).refusal,
-    /docker\/compose.yml has no service shop-explore in the explore profile/,
+    /apps\/shop\/service\/compose.yml has no service shop-explore in the explore profile/,
   );
   assert.match(plan({ writes: 'allowed' }).refusal, /its role is anonymous/);
   const { plan: got } = plan(writing);
@@ -143,8 +144,8 @@ test('only a service of the explore profile with a port on 127.0.0.1 is a copy',
 
 test('the copy starts fresh and is removed in a compose project of its own', () => {
   const copy = { service: 'shop-explore', port: 4010, project: 'web-qa-explore-shop' };
-  const head = ['compose', '-p', 'web-qa-explore-shop', '-f', join('docker', 'compose.yml')];
-  assert.deepEqual(composeArgs(copy, 'up'), [
+  const head = composeBase(REPO_ROOT, 'web-qa-explore-shop');
+  assert.deepEqual(composeArgs(REPO_ROOT, copy, 'up'), [
     ...head,
     '--profile',
     'explore',
@@ -155,7 +156,7 @@ test('the copy starts fresh and is removed in a compose project of its own', () 
     '--renew-anon-volumes',
     'shop-explore',
   ]);
-  assert.deepEqual(composeArgs(copy, 'down'), [
+  assert.deepEqual(composeArgs(REPO_ROOT, copy, 'down'), [
     ...head,
     '--profile',
     'explore',
@@ -163,15 +164,6 @@ test('the copy starts fresh and is removed in a compose project of its own', () 
     '--volumes',
     '--remove-orphans',
   ]);
-});
-
-test('the repository compose file gives Juice Shop a copy on a port of its own', () => {
-  const services = composeServices(join(import.meta.dirname, '..', '..'));
-  const copy = exploreServiceOf(services, 'juice-shop');
-  assert.ok(copy, 'docker/compose.yml has juice-shop-explore');
-  assert.equal(services['juice-shop-explore'].image, services['juice-shop'].image);
-  assert.notEqual(copy.port, 3000);
-  assert.equal(exploreServiceOf(services, 'spree'), null);
 });
 
 test('the role, the device and the time box are checked', () => {

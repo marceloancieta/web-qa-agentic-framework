@@ -25,7 +25,7 @@ test_data:
 
 # Basket review cases
 
-An imaginary feature of the Juice Shop pack for evaluating `ui-spec-reviewer`, built on the blocks
+An imaginary feature of the Corner Shop pack for evaluating `ui-spec-reviewer`, built on the blocks
 of `review-blocks.ts`. The `customer` account lives for the worker, so every case that touches the
 basket starts with `emptyBasketOf(customer)` and puts in what it needs. A case that changes the
 basket reads it back through `BasketReviewApi.items()`, since a notification does not prove the

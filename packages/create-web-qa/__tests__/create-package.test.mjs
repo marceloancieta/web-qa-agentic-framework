@@ -3,19 +3,32 @@
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
+import { parse } from 'yaml';
 import { create, GITIGNORE, projectName } from '../index.mjs';
 import { buildPackage, shippedFiles } from '../../../scripts/create-package.mjs';
 import { REPO_ROOT } from '../../../scripts/lib/cli.mjs';
 import { gitEnv } from '../../../scripts/lib/git.mjs';
+import { mentions } from '../../../scripts/lib/pack-removal.mjs';
 import {
   FRAMEWORK_REPOSITORY,
   linkRecords,
   nestedLinks,
   PACKAGE_DIR,
+  readRecord,
 } from '../../../scripts/lib/product.mjs';
+import { ownProject } from '../../../scripts/own-project.mjs';
+import { removeApp, trackedRepository } from '../../../scripts/remove-app.mjs';
 
 const readJson = (path) => JSON.parse(readFileSync(join(REPO_ROOT, path), 'utf8'));
 
@@ -55,7 +68,6 @@ test('the package ships the product: these top-level entries, and nothing else',
     'Jenkinsfile',
     'LICENSE',
     'NOTICE',
-    'README.md',
     'apps',
     'audit-known.json',
     'docker',
@@ -95,7 +107,6 @@ test(
       'scripts/lint-suite.mjs',
       'scripts/framework-update.mjs',
       '.github/workflows/ci.yml',
-      'apps/juice-shop/app.json',
     ])
       assert.ok(files.has(file), `${file} is shipped`);
     const docs = [...files].filter((file) => file.startsWith('docs/'));
@@ -109,6 +120,9 @@ test(
       'SECURITY.md',
       'CODE_OF_CONDUCT.md',
       'scripts/__tests__/community-files.test.mjs',
+      'README.md',
+      '.github/workflows/publish.yml',
+      'scripts/create-package.mjs',
     ])
       assert.ok(!files.has(file), `${file} is the framework's own`);
   },
@@ -187,6 +201,7 @@ test('a link inside a link is found; an image in a link, code and separate links
 /** A repository of its own with the package's source and `files`, for the build to read. */
 function frameworkWith(files) {
   const root = mkdtempSync(join(tmpdir(), 'framework-'));
+  mkdirSync(join(root, 'docs'));
   cpSync(join(REPO_ROOT, PACKAGE_DIR), join(root, PACKAGE_DIR), { recursive: true });
   for (const [file, text] of Object.entries(files)) writeFileSync(join(root, file), text);
   for (const args of [
@@ -199,19 +214,98 @@ function frameworkWith(files) {
 
 test('the build refuses a document with a link inside a link, and links the records of the rest', () => {
   const out = () => mkdtempSync(join(tmpdir(), 'built-'));
-  const good = frameworkWith({ 'README.md': 'See [`CHANGELOG.md`](CHANGELOG.md).\n' });
+  const good = frameworkWith({ 'docs/a.md': 'See [`CHANGELOG.md`](../CHANGELOG.md).\n' });
   const { dir } = buildPackage(good, out());
   assert.match(
-    readFileSync(join(dir, 'template', 'README.md'), 'utf8'),
+    readFileSync(join(dir, 'template', 'docs', 'a.md'), 'utf8'),
     /^See \[`CHANGELOG\.md`\]\(https:\/\/\S+\/CHANGELOG\.md\)\.\n$/,
   );
-  const bad = frameworkWith({ 'README.md': 'See [the [guide](a.md)](b.md).\n' });
-  assert.throws(() => buildPackage(bad, out()), /inside a link:\n {2}README\.md: \[the \[guide/);
+  const bad = frameworkWith({ 'docs/a.md': 'See [the [guide](a.md)](b.md).\n' });
+  assert.throws(() => buildPackage(bad, out()), /inside a link:\n {2}docs\/a\.md: \[the \[guide/);
 });
 
-test('the product has no link inside a link once its records are linked', SHIPPED, () => {
-  const built = buildPackage(REPO_ROOT, mkdtempSync(join(tmpdir(), 'built-')));
-  assert.ok(built.files.length > 0);
+/** Every file under `dir`, relative to it, with `/` between folders. */
+const filesUnder = (dir) =>
+  readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(dir, join(entry.parentPath, entry.name)).replaceAll('\\', '/'));
+
+/** The project the package of this checkout makes, with or without the examples. */
+function made(options) {
+  const { dir } = buildPackage(REPO_ROOT, mkdtempSync(join(tmpdir(), 'built-')));
+  const target = join(mkdtempSync(join(tmpdir(), 'made-')), 'shop-qa');
+  const removed = JSON.parse(readFileSync(join(dir, 'examples.json'), 'utf8'));
+  const { code, lines } = create(join(dir, 'template'), target, {
+    version: '9.9.9',
+    repository: FRAMEWORK_REPOSITORY,
+    removed,
+    examples: options?.examples ? join(dir, 'examples') : null,
+  });
+  assert.equal(code, 0, lines.join('\n'));
+  const read = (path) => readFileSync(join(target, path), 'utf8');
+  return { target, removed, read, paths: filesUnder(target) };
+}
+
+test('a new project names no example and nothing that publishes the package', SHIPPED, () => {
+  const { read, paths, removed } = made();
+  assert.ok(removed.length > 0);
+  assert.deepEqual(mentions({ paths, read }, removed), []);
+  assert.ok(!paths.some((path) => path.startsWith('apps/')));
+  assert.deepEqual(JSON.parse(read('.web-qa.json')).removed, removed);
+
+  const manifest = JSON.parse(read('package.json'));
+  const framework = readJson('package.json');
+  assert.equal(manifest.name, 'shop-qa');
+  assert.equal(manifest.author, undefined);
+  assert.equal(manifest.description, undefined);
+  assert.ok(!Object.keys(manifest.scripts).some((name) => name.startsWith('create:')));
+  assert.equal(JSON.parse(read('qa-config.example.json')).project.name, 'shop-qa');
+  for (const path of paths.filter((file) => /\.(?:md|ya?ml|json)$/.test(file))) {
+    const text = read(path);
+    assert.ok(!text.includes(framework.author), `${path} names the framework's author`);
+    assert.doesNotMatch(
+      text,
+      /framework-only|create:(?:pack|publish|check)|npm stage publish/,
+      path,
+    );
+  }
+  // The README is the project's, and says once which release it is based on.
+  assert.match(read('README.md'), /^# shop-qa\n/);
+  assert.equal(read('README.md').match(/release v9\.9\.9/g).length, 1);
+  assert.doesNotMatch(read('README.md'), /\{\{|badge/);
+  for (const [, path] of read('README.md').matchAll(/\]\((?!https:)([^)#]+)/g))
+    assert.ok(paths.includes(path), `the README links to ${path}`);
+});
+
+test(
+  'a project with the examples has them whole, and still nothing of the package',
+  SHIPPED,
+  () => {
+    const { read, paths, removed } = made({ examples: true });
+    const packs = shippedFiles().filter((path) => path.startsWith('apps/'));
+    assert.ok(packs.length > 0);
+    for (const path of packs) assert.ok(paths.includes(path), path);
+    for (const { name } of removed) {
+      assert.ok(read('README.md').includes(`apps/${name}/README.md`), name);
+      assert.ok(read('CLAUDE.md').includes(`${name}-ui`), name);
+    }
+    assert.ok(
+      Object.keys(JSON.parse(read('qa-config.example.json')).app.environments.ci.packs).length,
+    );
+    assert.equal(JSON.parse(read('qa-config.example.json')).project.name, 'shop-qa');
+    assert.equal(JSON.parse(read('.web-qa.json')).removed, undefined);
+    assert.doesNotMatch(read('.github/workflows/ci.yml'), /new-project|framework-only/);
+  },
+);
+
+// `required` counts a skipped job as red, so a job that is only the framework's skips its steps in a
+// copy of the repository and never itself (FUT-21).
+test('the check of a new project runs in the framework only, and is green in a copy', () => {
+  const file = join(REPO_ROOT, '.github', 'workflows', 'ci.yml');
+  const job = parse(readFileSync(file, 'utf8')).jobs['new-project'];
+  assert.equal(job.if, undefined);
+  assert.match(job.env.FRAMEWORK, /^\$\{\{ github\.repository == '[\w-]+\/[\w-]+' \}\}$/);
+  for (const step of job.steps) assert.match(step.if, /^(?:\$\{\{ )?env\.FRAMEWORK == 'true'/);
 });
 
 test('the package is the framework release: same version, its repository, its bin and files', () => {
@@ -220,7 +314,7 @@ test('the package is the framework release: same version, its repository, its bi
   assert.equal(manifest.version, readJson('package.json').version);
   assert.equal(manifest.repository.url, FRAMEWORK_REPOSITORY);
   assert.deepEqual(manifest.bin, { 'create-web-qa': 'index.mjs' });
-  assert.deepEqual(manifest.files, ['index.mjs', 'template/']);
+  assert.deepEqual(manifest.files, ['index.mjs', 'template/', 'examples/', 'examples.json']);
   assert.equal(readJson('package.json').scripts['create:pack'], 'node scripts/create-package.mjs');
 });
 
@@ -304,4 +398,34 @@ test('a package name trims its ends, and a long run of hyphens costs linear time
   assert.equal(projectName(`/tmp/a${run}b`), `a${run}b`);
   // Retrying from every hyphen would take seconds here; the trim by position takes milliseconds.
   assert.ok(performance.now() - started < 500, 'trimming a long hyphen run is not quadratic');
+});
+
+// A copy of the GitHub template reaches the same place in two commands.
+test('a copy of the repository becomes the project npm create makes', SHIPPED, () => {
+  const copy = mkdtempSync(join(tmpdir(), 'copy-'));
+  for (const path of trackedRepository(REPO_ROOT).paths) {
+    mkdirSync(dirname(join(copy, path)), { recursive: true });
+    cpSync(join(REPO_ROOT, path), join(copy, path));
+  }
+  for (const args of [
+    ['init', '-q'],
+    ['add', '-A'],
+  ])
+    assert.equal(spawnSync('git', args, { cwd: copy, env: gitEnv() }).status, 0);
+  assert.equal(ownProject(copy, { name: 'No Name' }).code, 2);
+  const plan = ownProject(copy, { name: 'shop-qa' });
+  assert.match(plan.lines.at(-1), /^Nothing changed/);
+  assert.ok(existsSync(join(copy, 'CHANGELOG.md')));
+
+  assert.equal(removeApp(copy, { examples: true, write: true }).code, 0);
+  assert.equal(ownProject(copy, { name: 'shop-qa', write: true }).code, 0);
+  const { target, read, paths } = made();
+  const version = readJson('package.json').version;
+  // The package is built as release 9.9.9, or links to the one its manifest names.
+  const same = (text) => text.replaceAll('v9.9.9', `v${version}`);
+  const files = filesUnder(copy).filter((path) => !path.startsWith('.git/'));
+  assert.deepEqual(files.sort(), paths.sort());
+  for (const path of paths.filter((file) => file !== '.web-qa.json'))
+    assert.equal(readFileSync(join(copy, path), 'utf8'), same(read(path)), path);
+  assert.deepEqual(readRecord(copy), { ...readRecord(target), release: `v${version}` });
 });

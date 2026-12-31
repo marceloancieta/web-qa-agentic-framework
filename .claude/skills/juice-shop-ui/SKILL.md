@@ -6,7 +6,7 @@ description: Facts about OWASP Juice Shop that the app map does not show - sessi
 # OWASP Juice Shop
 
 A web shop that is insecure on purpose, built for security training, run locally from its official
-image pinned by digest in `docker/compose.yml`. The `local` environment allows writes and restarts
+image pinned by digest in `apps/juice-shop/service/compose.yml`. The `local` environment allows writes and restarts
 the container as the recovery of destructive cases. It is the fully worked pack: every phase,
 actors, mocks, accessibility and visual checks. Its vulnerabilities belong to the Juice Shop
 project; finding them is what it is for, and they are reported to this framework only when a case
@@ -14,7 +14,7 @@ depends on one.
 
 ## Before you start
 
-- Reachability: `npm run juice-shop:up` starts the container and waits until it is healthy. If
+- Reachability: `npm run app:up -- --pack juice-shop` starts the container and waits until it is healthy. If
   Docker is not running, say so and wait.
 - Configuration: the pack's entry under `app.environments.<env>.packs.juice-shop` in qa-config.
 - The pack's map: `apps/juice-shop/README.md`; the app map: `apps/juice-shop/docs/app-map.json`,
@@ -57,7 +57,7 @@ API, so a spec never branches on the device.
   arrives (LOCAL-13): wait for a product row before reading an amount. The login message does not say which field was
   wrong, so a case checks the generic text. A login through the form lands on `/#/search`; wait for
   that route before the next step.
-- Run: a restart (the pack's `recovery`, or `npm run juice-shop:down` then `juice-shop:up`) empties
+- Run: a restart (the pack's `recovery`, or `npm run app:down -- --pack juice-shop` then `app:up`) empties
   the database, so data a run needs is created by the run. The ZAP lane's spider opens what
   `robots.txt` lists (`/ftp` and its files; the scan of 2026-11-03 fetched them), which can solve
   the shop's challenges, and the shop announces a solved challenge on the pages open at that moment.

@@ -13,6 +13,7 @@ Claude Code skills, rules, hooks and agents that carry the process. It is the si
 ## Contents
 
 - [What you get](#what-you-get)
+- [When plain Playwright is enough](#when-plain-playwright-is-enough)
 - [Built with](#built-with)
 - [Quick start](#quick-start)
 - [How it works](#how-it-works)
@@ -46,6 +47,14 @@ Claude Code skills, rules, hooks and agents that carry the process. It is the si
 | Gates | Lint, format, types, configuration, the QA linters and their self-tests, and scans of the whole history before every push | [the gates](AGENTS.md#rules-that-apply-to-every-change) |
 | CI without lock-in | GitHub Actions and Jenkins call the same npm scripts; sharded runs, merged reports and a quality gate | [CI](docs/architecture.md#5-ci-that-does-not-depend-on-a-vendor-and-the-browser-matrix) |
 
+## When plain Playwright is enough
+
+For a small application, a few flows on one browser, or a team that reviews its tests as it reviews
+its code, `npm init playwright@latest` is the better start: less to learn, and nothing here to keep up
+to date. This framework pays for itself when someone has to answer what is covered and why, when
+several applications or devices share one suite, when an agent writes part of the tests and a person
+has to approve them step by step, or when evidence may not hold sessions or personal data.
+
 ## Built with
 
 - [Node.js](https://nodejs.org/) and [TypeScript](https://www.typescriptlang.org/)
@@ -56,8 +65,9 @@ Claude Code skills, rules, hooks and agents that carry the process. It is the si
 
 ## Quick start
 
-These steps run the framework itself. For a project of your own, use the GitHub template or
-`npm create web-qa@latest <dir>`, and follow [Adopting the framework](docs/guides/adopting.md).
+These steps run the framework itself. For a project of your own, use
+`npm create web-qa@latest <dir>`, which has none of the examples, and follow
+[Adopting the framework](docs/guides/adopting.md).
 
 ```sh
 npm ci --ignore-scripts
@@ -69,7 +79,7 @@ npm run gates
 Then start Juice Shop and run its smoke cases:
 
 ```sh
-npm run juice-shop:up
+npm run app:up -- --pack juice-shop
 npx playwright test --project='juice-shop-*' --grep @smoke
 ```
 
@@ -93,6 +103,7 @@ skills are in [`AGENTS.md`](AGENTS.md); the design and the reasons behind it are
 | [`saucedemo`](apps/saucedemo/README.md) | The public Swag Labs demo shop, tested read-only | locally |
 | [`spree`](apps/spree/README.md) | The admin dashboard of Spree Commerce, in a local container: staff roles, password reset by email, design tokens | locally and in CI |
 
+They are examples: `npm run examples:remove` takes them out of a copy.
 [Adding an app pack](docs/guides/adding-an-app-pack.md) shows how to bring in another application.
 
 ## Documentation
@@ -102,7 +113,7 @@ skills are in [`AGENTS.md`](AGENTS.md); the design and the reasons behind it are
 | a first run and a first phase | [Onboarding](docs/onboarding.md) |
 | running suites, tags, lanes and reports | [Running tests](docs/guides/running-tests.md) |
 | bringing in another application | [Adding an app pack](docs/guides/adding-an-app-pack.md) |
-| starting a project of your own from the template, and taking later releases | [Adopting the framework](docs/guides/adopting.md) |
+| starting a project of your own, and taking later releases | [Adopting the framework](docs/guides/adopting.md) |
 | the pipeline on a Jenkins agent, Windows or Linux | [Jenkins](docs/guides/jenkins.md) |
 | the phases, skills, agents and hooks in practice | [Working with Claude Code](docs/guides/working-with-claude-code.md) |
 | the rules any change follows, and where everything lives | [`AGENTS.md`](AGENTS.md) |

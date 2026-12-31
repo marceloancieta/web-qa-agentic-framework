@@ -2,6 +2,7 @@
   "name": "saucedemo",
   "version": "live",
   "title": "Swag Labs",
+  "example": true,
   "testIdAttribute": "data-test",
   "login_path": "/",
   "breakpoints": {},

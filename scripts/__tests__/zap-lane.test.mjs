@@ -7,37 +7,34 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { REPO_ROOT } from '../lib/cli.mjs';
+import { composeBase, composeServices } from '../lib/compose.mjs';
 import {
   alertsOf,
-  applicationsOf,
   compareAlerts,
   composeArgs,
-  composeServices,
   loadKnownAlerts,
   methodsOf,
   parseArgs,
   planScan,
   runScan,
-  scanServiceOf,
   summaryLines,
   targetProblem,
-  ZAP_SERVICE,
   zapPlan,
 } from '../zap-lane.mjs';
 
-const APPLICATIONS = ['juice-shop'];
+const APPLICATIONS = ['corner-shop'];
 const SERVICES = {
-  'juice-shop': { image: 'shop@sha256:1', ports: ['127.0.0.1:3000:3000'] },
-  'juice-shop-scan': { profiles: ['zap'], image: 'shop@sha256:1', expose: ['3000'] },
+  'corner-shop': { image: 'shop@sha256:1', ports: ['127.0.0.1:3000:3000'] },
+  'corner-shop-scan': { profiles: ['zap'], image: 'shop@sha256:1', expose: ['3000'] },
   zap: { profiles: ['zap'], image: 'zap@sha256:2' },
 };
 const environment = (packs) => ({ source: 'qa-config.example.json', name: 'local', packs });
 const compose = () => composeServices(REPO_ROOT);
 
 test('the arguments: a pack is required, the spider minutes are bounded, nothing else passes', () => {
-  assert.deepEqual(parseArgs(['--pack', 'juice-shop']), { pack: 'juice-shop', minutes: 1 });
-  assert.deepEqual(parseArgs(['--', '--pack=juice-shop', '--minutes', '3']), {
-    pack: 'juice-shop',
+  assert.deepEqual(parseArgs(['--pack', 'corner-shop']), { pack: 'corner-shop', minutes: 1 });
+  assert.deepEqual(parseArgs(['--', '--pack=corner-shop', '--minutes', '3']), {
+    pack: 'corner-shop',
     minutes: 3,
   });
   assert.match(parseArgs([]).refusal, /--pack <pack>/);
@@ -52,16 +49,16 @@ test('a pack served from loopback or a compose application is local; any other h
     'http://localhost:3000',
     'http://127.0.0.1:3000/app',
     'http://[::1]:3000',
-    'http://juice-shop:3000',
+    'http://corner-shop:3000',
   ])
     assert.equal(targetProblem(url, APPLICATIONS), null, url);
   for (const url of [
-    'https://www.saucedemo.com',
+    'https://www.demostore.test',
     'http://example.com',
     'http://10.0.0.5:3000',
     'http://192.168.1.20:3000',
     'http://localhost.example.com',
-    'http://juice-shop.example.com',
+    'http://corner-shop.example.com',
     'http://127.0.0.2.nip.io',
   ])
     assert.match(targetProblem(url, APPLICATIONS), /is not on this machine/, url);
@@ -79,31 +76,31 @@ test('a pack with a public base URL is never scanned', () => {
 });
 
 test('the target is always the disposable copy, in a project of its own, never the base URL', () => {
-  const packs = { 'juice-shop': { base_url: 'http://localhost:3000/' } };
-  const plan = planScan(['--pack', 'juice-shop'], {
+  const packs = { 'corner-shop': { base_url: 'http://localhost:3000/' } };
+  const plan = planScan(['--pack', 'corner-shop'], {
     environment: environment(packs),
     services: SERVICES,
     env: {},
   });
   assert.deepEqual(plan, {
-    pack: 'juice-shop',
+    pack: 'corner-shop',
     minutes: 1,
     url: 'http://localhost:3000',
-    project: 'web-qa-zap-juice-shop',
-    service: 'juice-shop-scan',
-    target: 'http://juice-shop-scan:3000',
+    project: 'web-qa-zap-corner-shop',
+    service: 'corner-shop-scan',
+    target: 'http://corner-shop-scan:3000',
   });
   // The variable still decides whether the pack is local, never where the scan goes.
-  const shared = planScan(['--pack', 'juice-shop'], {
+  const shared = planScan(['--pack', 'corner-shop'], {
     environment: environment(packs),
     services: SERVICES,
-    env: { QA_JUICE_SHOP_BASE_URL: 'http://juice-shop:3000' },
+    env: { QA_CORNER_SHOP_BASE_URL: 'http://corner-shop:3000' },
   });
-  assert.equal(shared.target, 'http://juice-shop-scan:3000');
-  const moved = planScan(['--pack', 'juice-shop'], {
+  assert.equal(shared.target, 'http://corner-shop-scan:3000');
+  const moved = planScan(['--pack', 'corner-shop'], {
     environment: environment(packs),
     services: SERVICES,
-    env: { QA_JUICE_SHOP_BASE_URL: 'https://shop.example.com' },
+    env: { QA_CORNER_SHOP_BASE_URL: 'https://shop.example.com' },
   });
   assert.match(moved.refusal, /shop\.example\.com is not on this machine/);
   const missing = planScan(['--pack', 'toolshop'], {
@@ -115,62 +112,37 @@ test('the target is always the disposable copy, in a project of its own, never t
 });
 
 test('a pack without a disposable copy, or with one that publishes a port, is refused', () => {
-  const packs = { 'juice-shop': { base_url: 'http://localhost:3000' } };
+  const packs = { 'corner-shop': { base_url: 'http://localhost:3000' } };
   const refusal = (services) =>
-    planScan(['--pack', 'juice-shop'], { environment: environment(packs), services, env: {} })
+    planScan(['--pack', 'corner-shop'], { environment: environment(packs), services, env: {} })
       .refusal;
-  const { 'juice-shop-scan': scan, ...without } = SERVICES;
-  assert.match(refusal(without), /no service juice-shop-scan in the zap profile/);
+  const { 'corner-shop-scan': scan, ...without } = SERVICES;
+  assert.match(refusal(without), /no service corner-shop-scan in the zap profile/);
   assert.match(
-    refusal({ ...SERVICES, 'juice-shop-scan': { ...scan, ports: ['127.0.0.1:3000:3000'] } }),
+    refusal({ ...SERVICES, 'corner-shop-scan': { ...scan, ports: ['127.0.0.1:3000:3000'] } }),
     /never the instance other work uses/,
   );
   assert.match(
-    refusal({ ...SERVICES, 'juice-shop-scan': { ...scan, profiles: [] } }),
+    refusal({ ...SERVICES, 'corner-shop-scan': { ...scan, profiles: [] } }),
     /zap profile/,
   );
-  assert.match(refusal({ ...SERVICES, 'juice-shop-scan': { ...scan, expose: [] } }), /exposed/);
-});
-
-test('compose: each copy runs the image and health check of its application, on no host port', () => {
-  const services = compose();
-  assert.deepEqual(applicationsOf(services), ['juice-shop', 'spree', 'spree-db', 'mailpit']);
-  assert.deepEqual(scanServiceOf(services, 'juice-shop'), { name: 'juice-shop-scan', port: 3000 });
-  const scan = services['juice-shop-scan'];
-  assert.equal(scan.image, services['juice-shop'].image);
-  assert.deepEqual(scan.healthcheck, services['juice-shop'].healthcheck);
-  assert.equal(scan.ports, undefined);
-  // Spree's copy brings a database of its own, so the scan never touches the data of spree-db.
-  assert.deepEqual(scanServiceOf(services, 'spree'), { name: 'spree-scan', port: 3000 });
-  const spree = services['spree-scan'];
-  assert.equal(spree.image, services.spree.image);
-  assert.deepEqual(spree.healthcheck, services.spree.healthcheck);
-  assert.equal(spree.ports, undefined);
-  assert.deepEqual(Object.keys(spree.depends_on), ['spree-scan-db']);
-  assert.match(spree.environment.DATABASE_URL, /@spree-scan-db:/);
-  assert.equal(spree.environment.SECRET_KEY_BASE, undefined);
-  const database = services['spree-scan-db'];
-  assert.equal(database.image, services['spree-db'].image);
-  assert.deepEqual(database.profiles, ['zap']);
-  assert.equal(database.ports, undefined);
-  const zap = services[ZAP_SERVICE];
-  assert.match(zap.image, /^zaproxy\/zap-stable:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/);
-  assert.deepEqual(zap.profiles, ['zap']);
-  assert.ok(zap.volumes.includes('../reports/zap:/zap/wrk:rw'));
+  assert.match(refusal({ ...SERVICES, 'corner-shop-scan': { ...scan, expose: [] } }), /exposed/);
 });
 
 const plan = {
-  pack: 'juice-shop',
+  pack: 'corner-shop',
   minutes: 2,
   url: 'http://localhost:3000',
-  project: 'web-qa-zap-juice-shop',
-  service: 'juice-shop-scan',
-  target: 'http://juice-shop-scan:3000',
+  project: 'web-qa-zap-corner-shop',
+  service: 'corner-shop-scan',
+  target: 'http://corner-shop-scan:3000',
 };
 
 test('the plan: the baseline jobs, a spider that submits no form, and a record of every message', () => {
   const { env, jobs } = zapPlan(plan);
-  assert.deepEqual(env.contexts, [{ name: 'juice-shop', urls: ['http://juice-shop-scan:3000/'] }]);
+  assert.deepEqual(env.contexts, [
+    { name: 'corner-shop', urls: ['http://corner-shop-scan:3000/'] },
+  ]);
   assert.deepEqual(
     jobs.map((job) => job.type),
     ['passiveScan-config', 'spider', 'passiveScan-wait', 'report', 'report', 'export'],
@@ -183,36 +155,39 @@ test('the plan: the baseline jobs, a spider that submits no form, and a record o
   assert.deepEqual(jobs.at(-1).parameters, {
     type: 'har',
     source: 'all',
-    fileName: '/zap/wrk/juice-shop-messages.har',
+    fileName: '/zap/wrk/corner-shop-messages.har',
   });
 });
+
+const HEAD = [...composeBase(REPO_ROOT, 'web-qa-zap-corner-shop'), '--profile', 'zap'];
 
 test('every docker step names the scan project, so none of them touches another project', () => {
   for (const step of ['up', 'scan', 'down']) {
     const args = composeArgs(plan, step);
-    assert.deepEqual(args.slice(0, 7), [
-      'compose',
-      '-p',
-      'web-qa-zap-juice-shop',
-      '-f',
-      join('docker', 'compose.yml'),
-      '--profile',
-      'zap',
-    ]);
+    assert.deepEqual(args.slice(0, HEAD.length), HEAD);
   }
-  assert.deepEqual(composeArgs(plan, 'up').slice(7), ['up', '-d', '--wait', 'juice-shop-scan']);
-  assert.deepEqual(composeArgs(plan, 'down').slice(7), ['down', '--volumes', '--remove-orphans']);
+  assert.deepEqual(composeArgs(plan, 'up').slice(HEAD.length), [
+    'up',
+    '-d',
+    '--wait',
+    'corner-shop-scan',
+  ]);
+  assert.deepEqual(composeArgs(plan, 'down').slice(HEAD.length), [
+    'down',
+    '--volumes',
+    '--remove-orphans',
+  ]);
   // -silent: no update check and no add-on download, only the pinned image's rules.
   assert.deepEqual(composeArgs(plan, 'scan').slice(-5), [
     'zap.sh',
     '-cmd',
     '-silent',
     '-autorun',
-    '/zap/wrk/juice-shop-plan.yaml',
+    '/zap/wrk/corner-shop-plan.yaml',
   ]);
 });
 
-const report = (alerts) => ({ site: [{ '@name': 'http://juice-shop-scan:3000', alerts }] });
+const report = (alerts) => ({ site: [{ '@name': 'http://corner-shop-scan:3000', alerts }] });
 const alert = (pluginid, riskcode, uris, name = `alert ${pluginid}`) => ({
   pluginid,
   name,
@@ -274,7 +249,7 @@ test('alerts are merged per plugin, and judged: new, known, informational, expir
     comparison.gone.map((e) => e.plugin),
     ['10020'],
   );
-  const lines = summaryLines(comparison, 'apps/juice-shop/zap-known.json');
+  const lines = summaryLines(comparison, 'apps/corner-shop/zap-known.json');
   assert.ok(lines.includes('  10098 alert 10098 [Medium] x1, first at http://j/'));
   assert.ok(
     lines.includes(
@@ -312,12 +287,12 @@ test('a known-alerts file is refused entry by entry: every entry gives its reaso
  * writes `writes` (ZAP's report and message record) when given.
  */
 function fakeIo(root, { status = {}, writes = null, knownAlerts = [] } = {}) {
-  mkdirSync(join(root, 'apps', 'juice-shop'), { recursive: true });
-  writeFileSync(join(root, 'apps', 'juice-shop', 'zap-known.json'), JSON.stringify(knownAlerts));
+  mkdirSync(join(root, 'apps', 'corner-shop'), { recursive: true });
+  writeFileSync(join(root, 'apps', 'corner-shop', 'zap-known.json'), JSON.stringify(knownAlerts));
   const dir = join(root, 'reports', 'zap');
   const files = new Map([
-    [join(dir, 'juice-shop.json'), { stale: true }],
-    [join(dir, 'juice-shop-messages.har'), har('GET')],
+    [join(dir, 'corner-shop.json'), { stale: true }],
+    [join(dir, 'corner-shop-messages.har'), har('GET')],
   ]);
   const io = {
     root,
@@ -330,8 +305,8 @@ function fakeIo(root, { status = {}, writes = null, knownAlerts = [] } = {}) {
       const step = args.includes('up') ? 'up' : args.includes('down') ? 'down' : 'scan';
       io.steps.push(step);
       if (step === 'scan' && writes) {
-        files.set(join(dir, 'juice-shop.json'), writes.report);
-        files.set(join(dir, 'juice-shop-messages.har'), writes.har);
+        files.set(join(dir, 'corner-shop.json'), writes.report);
+        files.set(join(dir, 'corner-shop-messages.har'), writes.har);
       }
       return { status: status[step] ?? 0 };
     },
@@ -353,14 +328,14 @@ test('a scan that only read, with only known alerts, passes; the copy is started
   const io = fakeIo(root, { writes: scanned, knownAlerts: [known('10038')] });
   assert.equal(runScan(plan, io), 0);
   assert.deepEqual(io.steps, ['up', 'scan', 'down']);
-  const comparison = io.files.get(join(root, 'reports', 'zap', 'juice-shop-comparison.json'));
+  const comparison = io.files.get(join(root, 'reports', 'zap', 'corner-shop-comparison.json'));
   assert.deepEqual(comparison.methods, { GET: 2, HEAD: 1 });
   assert.equal(comparison.known[0].key, 'LOCAL-31');
   assert.match(
-    io.files.get(join(root, 'reports', 'zap', 'juice-shop-plan.yaml')),
+    io.files.get(join(root, 'reports', 'zap', 'corner-shop-plan.yaml')),
     /postForm: false/,
   );
-  assert.ok(io.lines.includes('\nzap-lane: juice-shop: requests sent: GET 2, HEAD 1'));
+  assert.ok(io.lines.includes('\nzap-lane: corner-shop: requests sent: GET 2, HEAD 1'));
 });
 
 test('a new alert fails, and so does a scan that sent anything but a read', () => {
@@ -395,7 +370,7 @@ test('whatever fails, the copy is removed; files of an earlier scan never stand 
   // The scan exits 0 but writes nothing: the stale report and record were removed before it.
   const silent = fakeIo(root);
   assert.equal(runScan(plan, silent), 1);
-  assert.match(silent.lines.at(-2), /wrote no juice-shop\.json, juice-shop-messages\.har/);
+  assert.match(silent.lines.at(-2), /wrote no corner-shop\.json, corner-shop-messages\.har/);
   const thrown = fakeIo(root, { writes: scanned, knownAlerts: [known('10038')] });
   thrown.writeJson = () => {
     throw new Error('disk full');
@@ -412,7 +387,7 @@ test('a removal that fails fails the lane, even after a clean scan', () => {
     status: { down: 1 },
   });
   assert.equal(runScan(plan, io), 1);
-  assert.match(io.lines.at(-1), /removing web-qa-zap-juice-shop failed/);
+  assert.match(io.lines.at(-1), /removing web-qa-zap-corner-shop failed/);
 });
 
 test('a broken known-alerts file is refused before Docker starts', () => {
@@ -420,10 +395,4 @@ test('a broken known-alerts file is refused before Docker starts', () => {
   const io = fakeIo(root, { knownAlerts: [{ plugin: '10038' }] });
   assert.equal(runScan(plan, io), 2);
   assert.deepEqual(io.steps, []);
-});
-
-test('the known alerts of Juice Shop load, each with a tracker key and a reason', () => {
-  const entries = loadKnownAlerts(join(REPO_ROOT, 'apps', 'juice-shop', 'zap-known.json'));
-  assert.ok(entries.length > 0);
-  for (const entry of entries) assert.match(entry.key, /^LOCAL-\d+$/, entry.plugin);
 });

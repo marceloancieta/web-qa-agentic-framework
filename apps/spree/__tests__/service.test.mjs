@@ -1,4 +1,4 @@
-// `npm run spree:up` (FUT-01): starts Spree only when it is not running, makes the admin of the
+// `npm run app:up -- --pack spree` (FUT-01): starts Spree only when it is not running, makes the admin of the
 // configured variables, and loads the sample data once. Docker is replaced by a fake here; the
 // script itself ran against the real containers when it was written.
 import { test } from 'node:test';
@@ -6,16 +6,19 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
-import { REPO_ROOT } from '../lib/cli.mjs';
+import { REPO_ROOT } from '../../../scripts/lib/cli.mjs';
 import {
   ACTOR,
   adminVariables,
   MAIL_SERVICE,
   PACK,
+  PLACEHOLDER_ADMIN,
+  runEnv,
+  runPassword,
   RUNNER,
   SERVICE,
   spreeUp,
-} from '../spree-up.mjs';
+} from '../service/service.mjs';
 
 const ENTRY = {
   actors: {
@@ -126,8 +129,10 @@ test('the runner makes the admin, unlocks it, and loads the sample data only int
   assert.match(RUNNER, /puts 'spree-up ' \+/);
 });
 
-test('the compose service, the qa-config actor and the scripts agree', () => {
-  const compose = parse(readFileSync(join(REPO_ROOT, 'docker', 'compose.yml'), 'utf8'));
+test('the compose service and the qa-config actor agree', () => {
+  const compose = parse(
+    readFileSync(join(REPO_ROOT, 'apps', PACK, 'service', 'compose.yml'), 'utf8'),
+  );
   const spree = compose.services[SERVICE];
   assert.match(spree.image, /^ghcr\.io\/spree\/spree:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/);
   assert.match(compose.services['spree-db'].image, /^postgres:[\w.-]+@sha256:[0-9a-f]{64}$/);
@@ -157,11 +162,43 @@ test('the compose service, the qa-config actor and the scripts agree', () => {
   const envExample = readFileSync(join(REPO_ROOT, '.env.example'), 'utf8');
   for (const name of ['SPREE_ADMIN_EMAIL', 'SPREE_ADMIN_PASSWORD'])
     assert.match(envExample, new RegExp(`^${name}=$`, 'm'));
+});
 
-  const scripts = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8')).scripts;
-  assert.equal(scripts['spree:up'], 'node scripts/spree-up.mjs');
-  assert.equal(
-    scripts['spree:down'],
-    'docker compose -f docker/compose.yml rm --stop --force --volumes spree spree-db mailpit',
+// On a CI agent the admin can be anyone the run decides (`runEnv`).
+const GIVEN = ['kept', 'as', 'it', 'is'].join('-');
+const MADE = ['made', 'for', 'the', 'run'].join('-');
+
+test('an agent without the variables gets the placeholder address and a generated password', () => {
+  const env = { PATH: '/bin' };
+  const result = runEnv(env, ENTRY, () => MADE);
+  assert.equal(result.env['SHOP_ADMIN_USER'], PLACEHOLDER_ADMIN);
+  assert.equal(result.env['SHOP_ADMIN_PASS'], MADE);
+  assert.deepEqual(result.filled, ['SHOP_ADMIN_USER', 'SHOP_ADMIN_PASS']);
+  assert.equal(result.env['PATH'], '/bin');
+  assert.deepEqual(env, { PATH: '/bin' }, 'the caller environment is left as it is');
+});
+
+test('values the environment has are kept, and blank ones are filled', () => {
+  const result = runEnv(
+    { SHOP_ADMIN_USER: 'someone@example.test', SHOP_ADMIN_PASS: GIVEN },
+    ENTRY,
+    () => MADE,
   );
+  assert.equal(result.env['SHOP_ADMIN_USER'], 'someone@example.test');
+  assert.equal(result.env['SHOP_ADMIN_PASS'], GIVEN);
+  assert.deepEqual(result.filled, []);
+
+  const blank = runEnv({ SHOP_ADMIN_USER: '  ', SHOP_ADMIN_PASS: '' }, ENTRY, () => MADE);
+  assert.deepEqual(blank.filled, ['SHOP_ADMIN_USER', 'SHOP_ADMIN_PASS']);
+});
+
+test('a pack without an existing admin actor is refused', () => {
+  assert.throws(() => runEnv({}, { actors: {} }), /needs an "admin" actor/);
+});
+
+test('each run gets its own long password with every character class', () => {
+  const [first, second] = [runPassword(), runPassword()];
+  assert.notEqual(first, second);
+  assert.ok(first.length >= 24);
+  for (const kind of [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/]) assert.match(first, kind);
 });

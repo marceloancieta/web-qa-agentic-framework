@@ -47,12 +47,14 @@ Each fact has one owner. Other files link to it or name it; they never restate i
 | The security header and cookie rules | `helpers/security-headers.ts`; the decision in ADR 0011 |
 | On which devices a known gap or a fault exists: the names a list takes and how they match | `scripts/lib/gap-devices.mjs`; for a case in its Defect cell and its arm, compared by `lint-suite` |
 | Which packs a lane or a publication takes in an environment | `scripts/lib/pack-selection.mjs` |
+| How the application of a pack is started, and what its folder may hold | `scripts/lib/app-service.mjs` and `scripts/lib/compose.mjs`; the decision in ADR 0020 |
 | Which packs the ZAP lane may scan, and that it scans only their disposable copy | `targetProblem` and `scanServiceOf` in `scripts/zap-lane.mjs` |
 | Where an exploratory session may run, and which packs take writing sessions on a copy | `planSession` and `exploreServiceOf` in `scripts/lib/explore-session.mjs`; the decision in ADR 0013 |
 | The session sheet format: the charter and the findings | `scripts/lib/session-sheet.mjs`; described in `docs/templates/session-sheet.md` |
 | Counts of cases by status and dimension | `npm run coverage:status` |
 | Which requirements and rules are covered | `npm run traceability` |
 | Whether the tracker keys the packs cite are still open, and which files count as citing | `npm run cited-status`; meaning in `.claude/rules/registry.md` |
+| What a pipeline runs: the packs, their shards and their lanes | qa-config `app.environments.<env>.packs.<pack>.ci`, read by `scripts/lib/ci-plan.mjs` (`npm run ci:plan`); the decision in ADR 0020 |
 | Quality gate thresholds | qa-config `quality_gate` |
 | The failure triage: its categories, their order and the rule each one applies | `scripts/triage.mjs` (`npm run triage`) |
 | How well the triage classifies, and the answers it is measured against | `npm run triage:corpus`, over `scripts/__fixtures__/triage/` |
@@ -65,6 +67,8 @@ Each fact has one owner. Other files link to it or name it; they never restate i
 | The device projects and the default set | `helpers/device-projects.json` (typed by `helpers/devices.ts`, read by `scripts/lib/devices.mjs`); each environment's `projects` in qa-config |
 | The locale projects: what an entry needs and how a project is named | `scripts/lib/locales.mjs`; each environment's `locales` in qa-config |
 | Which dependencies may run code when they are installed | `install-scripts-known.json`, applied by `scripts/lint-install-scripts.mjs` |
+| What a project gets from the framework, and what an update leaves alone | `scripts/lib/product.mjs`; how a release is read for a project in `scripts/lib/project-files.mjs` |
+| What removing a pack takes with it | `scripts/lib/pack-removal.mjs` (`npm run examples:remove`, `npm run remove:app`) |
 | What is built and what is next | `docs/backlog.md` |
 
 A disagreement between two files about a fact this table does not list means the table needs a row.
@@ -103,7 +107,7 @@ A disagreement between two files about a fact this table does not list means the
 | `scripts/lib/faults.mjs`, or a case an `apps/<pack>/faults.json` names | `lint-suite`, `scripts/fault-lane.mjs`, `.claude/rules/app-packs.md`, every `apps/<pack>/faults.json` |
 | `scripts/lib/gap-devices.mjs` or the arguments of `knownGap` | `helpers/case-meta.ts`, `scripts/lib/corpus.mjs` (`knownGapCalls`), `scripts/lanes.mjs`, `scripts/tm/manifest.mjs`, `lint-suite`, `cited-status`, `scripts/fault-lane.mjs`, `.claude/rules/registry.md`, `.claude/rules/generation.md` |
 | `.claude/rules/tagging.md` or `scripts/lib/tags.mjs` | each other, `qa-automate`, `qa-run`, `playwright.config.ts`, `spec-author`, `ui-spec-reviewer` |
-| `.claude/rules/generation.md` | `qa-automate`, `spec-author`, `ui-spec-reviewer`, `scripts/scaffold-app.mjs`, `apps/juice-shop/` as the worked example |
+| `.claude/rules/generation.md` | `qa-automate`, `spec-author`, `ui-spec-reviewer`, `scripts/scaffold-app.mjs`, the worked example |
 | `.claude/rules/reporting.md` | `helpers/case-meta.ts`, the adapters, `docs/test-management.md`, `qa-publish`, `qa-run` |
 | a phase skill | `CLAUDE.md`, `AGENTS.md` (the process table), the skills before and after it |
 | an agent in `.claude/agents/` | `CLAUDE.md` (the agents table), the skills that launch it, its evaluation fixtures if it has them |

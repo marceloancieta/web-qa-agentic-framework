@@ -44,38 +44,41 @@ test('reports UP when the application port accepts connections', async () => {
   const server = await listening();
   try {
     const dir = tempProject({
-      config: configFor({ saucedemo: `http://127.0.0.1:${server.address().port}/` }),
+      config: configFor({ demostore: `http://127.0.0.1:${server.address().port}/` }),
     });
     const text = context(await runHook('session-probe.mjs', {}, { projectDir: dir }));
-    assert.match(text, /App \[local\] saucedemo \S+: UP/);
+    assert.match(text, /App \[local\] demostore \S+: UP/);
     assert.doesNotMatch(text, /qa-config\.json is missing/);
   } finally {
     server.close();
   }
 });
 
-test('reports DOWN with the docker hint naming the pack when a local application is not running', async () => {
+test('reports DOWN with a hint naming the pack when a local application is not running', async () => {
   const port = await closedPort();
-  const dir = tempProject({ config: configFor({ saucedemo: `http://localhost:${port}/` }) });
+  const dir = tempProject({ config: configFor({ demostore: `http://localhost:${port}/` }) });
   const text = context(await runHook('session-probe.mjs', {}, { projectDir: dir }));
-  assert.match(text, /App \[local\] saucedemo \S+: DOWN/);
-  assert.match(text, /local application of saucedemo is not running/);
-  assert.match(text, /docker compose up -d <service>/);
+  assert.match(text, /App \[local\] demostore \S+: DOWN/);
+  assert.match(text, /local application of demostore is not running/);
+  assert.match(text, /is not running\. Start it before running its suite/);
 });
 
-test('the hint names the npm script that starts the pack when package.json has one', async () => {
+test('the hint names the command when the pack brings its application', async () => {
   const port = await closedPort();
   const dir = tempProject({
     config: configFor({ shop: `http://localhost:${port}/api` }),
-    files: { 'package.json': JSON.stringify({ scripts: { 'shop:up': 'docker compose up -d' } }) },
+    files: { 'apps/shop/service/compose.yml': 'services: {}' },
   });
   const text = context(await runHook('session-probe.mjs', {}, { projectDir: dir }));
-  assert.match(text, /local application of shop is not running\. Start it \(`npm run shop:up`\)/);
+  assert.match(
+    text,
+    /local application of shop is not running\. Start it \(`npm run app:up -- --pack shop`\)/,
+  );
 });
 
 /** A project whose scripts/coverage-status.mjs runs `body` (the real script is not copied). */
 function withCoverageScript(body) {
-  const dir = tempProject({ config: configFor({ saucedemo: 'http://127.0.0.1:1/api' }) });
+  const dir = tempProject({ config: configFor({ demostore: 'http://127.0.0.1:1/api' }) });
   mkdirSync(join(dir, 'scripts'));
   writeFileSync(join(dir, 'scripts', 'coverage-status.mjs'), body);
   return dir;
@@ -115,15 +118,15 @@ test('reports one line per pack of the environment', async () => {
     const port = await closedPort();
     const dir = tempProject({
       config: configFor({
-        saucedemo: `http://127.0.0.1:${server.address().port}/`,
-        'juice-shop': `http://localhost:${port}/`,
+        demostore: `http://127.0.0.1:${server.address().port}/`,
+        'corner-shop': `http://localhost:${port}/`,
       }),
     });
     const text = context(await runHook('session-probe.mjs', {}, { projectDir: dir }));
-    assert.match(text, /App \[local\] saucedemo \S+: UP/);
-    assert.match(text, /App \[local\] juice-shop \S+: DOWN/);
-    assert.match(text, /local application of juice-shop is not running/);
-    assert.doesNotMatch(text, /local application of saucedemo/);
+    assert.match(text, /App \[local\] demostore \S+: UP/);
+    assert.match(text, /App \[local\] corner-shop \S+: DOWN/);
+    assert.match(text, /local application of corner-shop is not running/);
+    assert.doesNotMatch(text, /local application of demostore/);
   } finally {
     server.close();
   }
@@ -131,38 +134,38 @@ test('reports one line per pack of the environment', async () => {
 
 test('QA_<PACK>_BASE_URL overrides the base URL of that pack only', async () => {
   const dir = tempProject({
-    config: configFor({ saucedemo: 'http://127.0.0.1:1/api', 'juice-shop': 'also not a url' }),
+    config: configFor({ demostore: 'http://127.0.0.1:1/api', 'corner-shop': 'also not a url' }),
   });
   const text = context(
     await runHook(
       'session-probe.mjs',
       {},
-      { projectDir: dir, env: { QA_SAUCEDEMO_BASE_URL: 'not a url' } },
+      { projectDir: dir, env: { QA_DEMOSTORE_BASE_URL: 'not a url' } },
     ),
   );
-  assert.match(text, /App \[local\] saucedemo not a url: UNKNOWN \(base_url is not a valid URL\)/);
-  assert.match(text, /App \[local\] juice-shop also not a url: UNKNOWN/);
+  assert.match(text, /App \[local\] demostore not a url: UNKNOWN \(base_url is not a valid URL\)/);
+  assert.match(text, /App \[local\] corner-shop also not a url: UNKNOWN/);
 });
 
 test('hyphens in a pack name become underscores in its override variable', async () => {
-  const dir = tempProject({ config: configFor({ 'juice-shop': 'http://127.0.0.1:1/' }) });
+  const dir = tempProject({ config: configFor({ 'corner-shop': 'http://127.0.0.1:1/' }) });
   const text = context(
     await runHook(
       'session-probe.mjs',
       {},
-      { projectDir: dir, env: { QA_JUICE_SHOP_BASE_URL: 'not a url' } },
+      { projectDir: dir, env: { QA_CORNER_SHOP_BASE_URL: 'not a url' } },
     ),
   );
-  assert.match(text, /App \[local\] juice-shop not a url: UNKNOWN/);
+  assert.match(text, /App \[local\] corner-shop not a url: UNKNOWN/);
 });
 
 test('QA_ENV selects the environment; one without packs is reported', async () => {
-  const dir = tempProject({ config: configFor({ saucedemo: 'http://127.0.0.1:1/api' }) });
+  const dir = tempProject({ config: configFor({ demostore: 'http://127.0.0.1:1/api' }) });
   const text = context(
     await runHook('session-probe.mjs', {}, { projectDir: dir, env: { QA_ENV: 'other' } }),
   );
   assert.match(text, /App \[other\]: UNKNOWN \(no packs configured for this environment\)/);
-  assert.doesNotMatch(text, /saucedemo/);
+  assert.doesNotMatch(text, /demostore/);
 });
 
 test('missing config and dependencies are reported, never fatal', async () => {
@@ -220,7 +223,7 @@ test('a login page that fails is reported with a hint, and a pack without one is
 });
 
 test('an open exploratory session is reported as explore status words it, and only then', async () => {
-  const dir = tempProject({ config: configFor({ saucedemo: 'http://127.0.0.1:1/api' }) });
+  const dir = tempProject({ config: configFor({ demostore: 'http://127.0.0.1:1/api' }) });
   mkdirSync(join(dir, 'scripts'));
   writeFileSync(
     join(dir, 'scripts', 'explore.mjs'),

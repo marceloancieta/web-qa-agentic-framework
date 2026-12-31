@@ -1,7 +1,7 @@
 // The basket review cases about sessions, removing, reloading and the layout: TC-BREV-06, and 08
 // to 11.
 
-import { expect, test } from '../../../../apps/juice-shop/fixtures';
+import { expect, test } from './review-fixtures';
 import { knownGap } from '../../../../helpers/case-meta';
 import { clippedText } from '../../../../helpers/layout';
 import { APPLE_JUICE, BasketReviewPage, emptyBasketOf, ORANGE_JUICE } from './review-blocks';

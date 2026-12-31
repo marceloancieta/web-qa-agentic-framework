@@ -29,10 +29,11 @@
  * to explain a run, `qa-report-bug` to start a triage. `npm run triage:corpus` measures the rules on
  * a report with known answers (scripts/__fixtures__/triage/).
  *
- *   node scripts/triage.mjs [--report <playwright.json>]... [--out <dir>] [--root <dir>]
+ *   node scripts/triage.mjs [--report <playwright.json>]... [--planned <dir>] [--out <dir>]
+ *                           [--root <dir>]
  *
- * The report defaults to $QA_JSON_REPORT, then reports/playwright.json; several `--report`s are
- * read as one run, as the quality gate reads them. Writes <out>/triage.json and <out>/triage.md
+ * The report defaults to $QA_JSON_REPORT, then reports/playwright.json; several `--report`s, or the
+ * planned ones under a folder, are read as one run, as the quality gate reads them. Writes <out>/triage.json and <out>/triage.md
  * (default reports/). Exit codes: 0 triaged, whatever the categories; 1 no report; 2 usage error
  * or a report that cannot be read.
  */
@@ -41,6 +42,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs, stripVTControlCharacters } from 'node:util';
+import { plannedReports } from './lib/ci-plan.mjs';
 import { REPO_ROOT } from './lib/cli.mjs';
 import { checkOf, reported } from './lib/check-reports.mjs';
 import { classifyCall, ts } from './lib/corpus.mjs';
@@ -343,6 +345,7 @@ function main() {
     ({ values } = parseArgs({
       options: {
         report: { type: 'string', multiple: true },
+        planned: { type: 'string' },
         out: { type: 'string' },
         root: { type: 'string' },
       },
@@ -353,7 +356,10 @@ function main() {
   }
   const root = resolve(values.root ?? REPO_ROOT);
   const files = (
-    values.report ?? [process.env.QA_JSON_REPORT || join(root, 'reports', 'playwright.json')]
+    values.report ??
+    plannedReports(values.planned, root) ?? [
+      process.env.QA_JSON_REPORT || join(root, 'reports', 'playwright.json'),
+    ]
   ).map((file) => resolve(file));
   const missing = files.filter((file) => !existsSync(file));
   if (missing.length) {

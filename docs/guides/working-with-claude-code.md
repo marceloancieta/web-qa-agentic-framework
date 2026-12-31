@@ -9,8 +9,8 @@ of skills, agents, rules and hooks, and when to use a skill or an agent, are in
 
 - **The session probe.** A session starts by reporting the configuration in effect, whether
   dependencies are installed, and whether each pack's application answers. If an application is
-  down, start it (`npm run juice-shop:up`, `npm run spree:up`) or check the network before asking for a phase: a phase
-  never designs from a story or an old screenshot instead of the application
+  down, start it (`npm run app:up -- --pack <pack>` when the pack brings it) or check the network
+  before asking for a phase: a phase never designs from a story or an old screenshot instead of the application
   ([reachability](../../.claude/rules/reachability.md)).
 - **Credentials stay out of the conversation.** `secret-guard` refuses a prompt or a tool call that
   carries a credential and masks credentials in output. Put them in `.env`; the agent reads the
@@ -19,13 +19,13 @@ of skills, agents, rules and hooks, and when to use a skill or an agent, are in
 
 ## One feature through the five phases
 
-Take the contact form of Juice Shop. Each request below starts one phase, and each phase ends with
+Take the contact form of a shop, the pack `my-shop`. Each request below starts one phase, and each phase ends with
 the skill showing what it produced and waiting for you. Nothing moves to the next phase until you
 approve it; to skip a gate, say so for that step.
 
 | You ask | Skill | You review |
 |---|---|---|
-| "Intake the contact form of juice-shop." | [`qa-intake`](../../.claude/skills/qa-intake/SKILL.md) | the feature contract: business rules with their source, states, responsive differences and the quality dimensions that apply |
+| "Intake the contact form of my-shop." | [`qa-intake`](../../.claude/skills/qa-intake/SKILL.md) | the feature contract: business rules with their source, states, responsive differences and the quality dimensions that apply |
 | "Design the cases for the contact form." | [`qa-design`](../../.claude/skills/qa-design/SKILL.md) | the registry: each case with its id, the rule it cites, its technique, priority, tags and devices |
 | "Automate the approved contact cases." | [`qa-automate`](../../.claude/skills/qa-automate/SKILL.md) | the specs and page objects, their runs on every device of the environment, the review by `ui-spec-reviewer` and any visual baselines |
 | "Publish the contact cases." | [`qa-publish`](../../.claude/skills/qa-publish/SKILL.md) | the definitions in the test-management tool, read back |

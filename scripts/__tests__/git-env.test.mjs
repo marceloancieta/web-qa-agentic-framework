@@ -27,10 +27,10 @@ test('gitEnv drops every variable of git, in any case, and keeps the others', ()
   assert.deepEqual(gitEnv({}), {});
 });
 
-test('the default suites are those of the scripts and of each package, this one included', () => {
+test('the default suites are those of the scripts, each package and each pack, this one included', () => {
   const suites = defaultSuites().map((file) => file.replaceAll('\\', '/'));
   assert.ok(suites.includes('scripts/__tests__/git-env.test.mjs'));
-  const suitePath = /^(?:scripts|packages\/[\w-]+)\/__tests__\/[^/]+\.test\.mjs$/;
+  const suitePath = /^(?:scripts|(?:packages|apps)\/[\w-]+)\/__tests__\/[^/]+\.test\.mjs$/;
   assert.ok(suites.every((file) => suitePath.test(file)));
 });
 
@@ -46,9 +46,11 @@ test('a project with no packages, or a package with no suites, has the suites of
   add('packages/bare');
   add('packages/made/__tests__', 'b.test.mjs');
   add('packages/made/__tests__', 'helper.mjs');
+  add('apps/shop/__tests__', 'c.test.mjs');
   assert.deepEqual(suites(), [
     'scripts/__tests__/a.test.mjs',
     'packages/made/__tests__/b.test.mjs',
+    'apps/shop/__tests__/c.test.mjs',
   ]);
 });
 

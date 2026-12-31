@@ -2,7 +2,7 @@
 
 [OWASP Juice Shop](https://owasp.org/www-project-juice-shop/) is a web shop that is insecure on
 purpose, built for security training. It runs locally from its official image, pinned by digest in
-[`docker/compose.yml`](../../docker/compose.yml), and is the pack where every part of the framework
+[`service/compose.yml`](service/compose.yml), and is the pack where every part of the framework
 is shown: the five phases, actors, mocks, accessibility and visual checks.
 
 Its vulnerabilities belong to the Juice Shop project; finding them is what it is for. A defect of
@@ -11,9 +11,9 @@ this framework is reported here.
 ## Running it
 
 ```sh
-npm run juice-shop:up                       # start the container and wait until it is healthy
+npm run app:up -- --pack juice-shop                       # start the container and wait until it is healthy
 npx playwright test --project='juice-shop-*'
-npm run juice-shop:down                     # stop it; the next start has an empty database
+npm run app:down -- --pack juice-shop                     # stop it; the next start has an empty database
 ```
 
 To watch a run, open the browser and slow every action down (`QA_SLOWMO`, in milliseconds), or step

@@ -6,15 +6,15 @@ description: Facts about Spree Commerce admin that the app map does not show - s
 # Spree Commerce admin
 
 The admin dashboard of Spree Commerce 6, its API behind it, run locally in Docker by
-`npm run spree:up` (the storefront is not part of the pack). The local environment allows writes:
+`npm run app:up -- --pack spree` (the storefront is not part of the pack). The local environment allows writes:
 cases create the roles, staff and data they need through the admin API and remove them. The pack
 shows authorization in the UI by role, and a session that cannot be shared between contexts.
 
 ## Before you start
 
-- Reachability: `npm run spree:up` starts Spree, its database and the mail catcher (Mailpit), makes
+- Reachability: `npm run app:up -- --pack spree` starts Spree, its database and the mail catcher (Mailpit), makes
   the admin of `SPREE_ADMIN_EMAIL` and `SPREE_ADMIN_PASSWORD` and loads the sample data once;
-  `npm run spree:down` removes the three containers. The application answers on
+  `npm run app:down -- --pack spree` removes the three containers. The application answers on
   `http://localhost:3100`, the mail catcher on `http://localhost:8025` (qa-config `mail_catcher`).
 - Configuration: the pack's entry under `app.environments.<env>.packs.spree` in qa-config.
 - The pack's map: `apps/spree/README.md`; the app maps: `apps/spree/docs/app-map.json` and
@@ -25,7 +25,7 @@ shows authorization in the UI by role, and a session that cannot be shared betwe
 | Role | Account | How it signs in | What the session leaves behind |
 |---|---|---|---|
 | `anonymous` | none | a fresh context | nothing |
-| `admin` | existing, from `SPREE_ADMIN_EMAIL` and `SPREE_ADMIN_PASSWORD`, made by `spree:up` | `POST /api/v3/admin/auth/login`, once per context (single-use sessions) | the `spree_admin_refresh_token` cookie; the access token as the API client's `Authorization` header |
+| `admin` | existing, from `SPREE_ADMIN_EMAIL` and `SPREE_ADMIN_PASSWORD`, made by `app:up` | `POST /api/v3/admin/auth/login`, once per context (single-use sessions) | the `spree_admin_refresh_token` cookie; the access token as the API client's `Authorization` header |
 | `staff`, `orders-reader`, `catalog-editor` | provisioned: a role with its permissions, an invitation and its acceptance through the admin API, removed when the worker ends | like `admin` | the same as `admin`; the invitation email in the mail catcher |
 
 ## Application notes
@@ -54,7 +54,7 @@ Sidebar", `settings_navigation` is where the settings change their navigation, a
   pass `except` when the case asks for a second email of the same kind. The reset email's link lacks
   `/dashboard` (LOCAL-67): `ResetPasswordPage.openLink` opens its token on the dashboard's page until
   that is fixed.
-- Run: `spree:up` before a run; it clears the admin's lockout. The pack's recovery restarts the
+- Run: `app:up` before a run; it clears the admin's lockout. The pack's recovery restarts the
   container, which keeps the database. `npm run lanes:zap -- --pack spree` never scans that Spree:
   it starts `spree-scan` on a database of its own (`spree-scan-db`), empty and on no host port, and
   removes both afterwards. The dashboard is a single-page application, so the spider, which runs no

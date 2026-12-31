@@ -167,7 +167,7 @@ export class MailCatcher {
     } catch (error) {
       throw new Error(
         `mail-catcher: the mail catcher at ${this.baseUrl} did not answer ` +
-          `(${(error as Error).message}). Is it running? For the local Spree: npm run spree:up.`,
+          `(${(error as Error).message}). Is it running? The pack's application starts it: npm run app:up -- --pack <pack>.`,
         { cause: error },
       );
     }

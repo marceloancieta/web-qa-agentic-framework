@@ -122,7 +122,7 @@ same order and the same Tab order, and neither scrolls sideways.
 | `POST /api/v3/admin/auth/refresh` | every page load | real; `401` without a session |
 
 Local Spree raises the per-IP limit of reset requests (`SPREE_RATE_LIMIT_PASSWORD_RESET`, 3 a minute
-by default) in `docker/compose.yml`, so parallel runs pass.
+by default) in `apps/spree/service/compose.yml`, so parallel runs pass.
 
 ## Quality dimensions
 

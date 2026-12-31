@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { mergePlan } from '../ci-merge.mjs';
@@ -41,10 +41,17 @@ test('the page evidence setting reaches the image, and an unset one leaves the .
 test('host addresses become host.docker.internal; other hosts stay', () => {
   assert.equal(containerUrl('http://localhost:3000'), 'http://host.docker.internal:3000');
   assert.equal(containerUrl('http://127.0.0.1:3000/app'), 'http://host.docker.internal:3000/app');
-  assert.equal(containerUrl('https://www.saucedemo.com'), 'https://www.saucedemo.com');
-  const env = laneEnvironment(REPO_ROOT, ['one', 'two'], { QA_ENV: 'local' });
+  assert.equal(containerUrl('https://www.demostore.test'), 'https://www.demostore.test');
+  const root = mkdtempSync(join(tmpdir(), 'lane-env-'));
+  const packs = { 'corner-shop': { base_url: 'http://localhost:3000' } };
+  writeFileSync(
+    join(root, 'qa-config.json'),
+    JSON.stringify({ app: { environments: { local: { packs } } } }),
+  );
+  const env = laneEnvironment(root, ['one', 'two'], { QA_ENV: 'local' });
+  rmSync(root, { recursive: true, force: true });
   assert.equal(env.QA_VISUAL, '1');
-  assert.equal(env.QA_JUICE_SHOP_BASE_URL, 'http://host.docker.internal:3000');
+  assert.equal(env.QA_CORNER_SHOP_BASE_URL, 'http://host.docker.internal:3000');
   assert.equal(env.QA_JSON_REPORT, 'reports/lanes/visual.json');
 });
 
@@ -88,10 +95,10 @@ test("what the lane wrote as root goes back to the repository's owner, and only 
 });
 
 test('the lane: updates only in the automate phase, Playwright options passed through', () => {
-  assert.deepEqual(planLane(['--project=juice-shop-*']), {
+  assert.deepEqual(planLane(['--project=corner-shop-*']), {
     phase: 'run',
     update: false,
-    forwarded: ['--project=juice-shop-*'],
+    forwarded: ['--project=corner-shop-*'],
   });
   assert.deepEqual(planLane(['--phase', 'automate', '--update']), {
     phase: 'automate',
@@ -125,7 +132,7 @@ test("the lane takes the environment's packs and refuses one it does not configu
 });
 
 test('an update narrowed to one spec file keeps the file as a filter, not as the update mode', () => {
-  const spec = 'apps/juice-shop/specs/visual/basket.spec.ts';
+  const spec = 'apps/corner-shop/specs/visual/basket.spec.ts';
   const args = playwrightArgs(planLane(['--phase', 'automate', '--update', spec]));
   assert.deepEqual(args, ['test', '--grep', '@visual', '--update-snapshots=changed', spec]);
   assert.ok(!args.includes('--update-snapshots'), 'a bare flag would read the next argument');
@@ -231,8 +238,8 @@ test("the newest result start counts only the packs' specs", () => {
   const dir = mkdtempSync(join(tmpdir(), 'gate-results-'));
   const write = (name, fullName, start) =>
     writeFileSync(join(dir, `${name}-result.json`), JSON.stringify({ fullName, start }));
-  write('a', 'apps/juice-shop/specs/login/login.spec.ts#TC-LOGIN-01', 100);
-  write('b', 'apps\\juice-shop\\specs\\search\\search.spec.ts#TC-SEARCH-02', 200);
+  write('a', 'apps/corner-shop/specs/login/login.spec.ts#TC-LOGIN-01', 100);
+  write('b', 'apps\\corner-shop\\specs\\search\\search.spec.ts#TC-SEARCH-02', 200);
   write('c', 'helpers/__tests__/visual.spec.ts#fits the viewport', 900);
   assert.equal(newestPackResultStart(dir), 200);
   assert.equal(newestPackResultStart(join(dir, 'missing')), null);

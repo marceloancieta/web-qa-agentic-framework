@@ -10,7 +10,7 @@ sections below into an issue, a story or a message.
 
 ## Application and routes _(required)_
 
-The pack (`juice-shop`) and the routes the feature lives on, as the address bar shows them after the
+The pack (`my-shop`) and the routes the feature lives on, as the address bar shows them after the
 host: `/#/login`, `/#/register`. Name the user goal the routes serve. Do not choose a case code;
 intake agrees one with you.
 
