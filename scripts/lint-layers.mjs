@@ -45,6 +45,11 @@
 //     write from one of these would leave in any environment. Contexts come from the fixtures and
 //     `actor`; another API client comes from `openApi`, which a provider's methods receive, or from
 //     `newApiContext`. `context.newPage()` stays in its guarded context and is not reported.
+//   unscoped-request
+//     An active security check that sends by other means than the scoped client (ADR 0022): a file
+//     that imports `scoped-client`, or any file of `scripts/security/` (outside `__tests__/`), with
+//     an HTTP package, a call to `fetch` it does not declare, or `<x>.newContext()`. Such a request
+//     would leave the hosts and the rate of the scope unseen.
 //
 // Usage:
 //   node scripts/lint-layers.mjs [--root <dir>]   the repository, or another tree
@@ -71,6 +76,7 @@ export const RULES = [
   'builder-drives-page',
   'mock-asserts',
   'unguarded-context',
+  'unscoped-request',
 ];
 
 const CORE_DIRS = ['helpers', 'fixtures', 'scripts'];
@@ -378,6 +384,27 @@ function unguardedContext(sourceFile, add) {
   });
 }
 
+const SCOPED_CLIENT = /(?:^|\/)scoped-client(?:\.mjs)?$/;
+const SECURITY_FILE = /^scripts\/security\//;
+
+function unscopedRequest(sourceFile, file, add) {
+  const specifiers = moduleSpecifiers(sourceFile);
+  if (!SECURITY_FILE.test(file) && !specifiers.some((s) => SCOPED_CLIENT.test(s.specifier))) return;
+  const reason = 'an active check sends only through the client openScope returns';
+  for (const { node, specifier } of specifiers)
+    if (HTTP_PACKAGES.has(specifier))
+      add('unscoped-request', node, `imports "${specifier}"; ${reason}`);
+  const declared = declaredNames(sourceFile);
+  visit(sourceFile, (node) => {
+    if (!ts.isCallExpression(node)) return;
+    const callee = node.expression;
+    if (ts.isIdentifier(callee) && callee.text === 'fetch' && !declared.has('fetch'))
+      add('unscoped-request', node, `calls fetch(); ${reason}`);
+    if (calledMethod(node) === 'newContext')
+      add('unscoped-request', node, `calls newContext(); ${reason}`);
+  });
+}
+
 /** Findings for one file, by its path relative to the tree root; at most one per line and rule. */
 export function lintFile(text, file) {
   const core = CORE_DIRS.includes(file.split('/')[0]);
@@ -403,6 +430,7 @@ export function lintFile(text, file) {
   if (builder) builderDrivesPage(sourceFile, add);
   if (mock) mockAsserts(sourceFile, add);
   if (pack) unguardedContext(sourceFile, add);
+  if (!TESTS_DIR.test(file)) unscopedRequest(sourceFile, file, add);
   return [...seen.values()];
 }
 

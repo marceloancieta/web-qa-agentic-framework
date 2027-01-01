@@ -138,6 +138,7 @@ web-qa-agentic-framework/
 - `app.environments.<env>.production`: marks a production environment whose name does not start with
   `prod`
 - `app.environments.<env>.packs.<pack>`: `base_url`, `allow_writes`, `production_exception`,
+  `security_scope` ([ADR 0022](adr/0022-declared-security-scope.md)),
   `recovery{command, ready_timeout_s}`, `actors{<role>: {account, ...}}`, `default_actor`, and
   `performance{web_vitals, lighthouse}`, the budgets of the performance lanes
   ([ADR 0012](adr/0012-performance-lanes.md))

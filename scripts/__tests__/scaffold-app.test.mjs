@@ -4,6 +4,9 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import prettier from 'prettier';
+import { configErrors } from '../config-check.mjs';
+import { REPO_ROOT } from '../lib/cli.mjs';
 import { lintDocs } from '../lint-docs.mjs';
 import { lintFile as lintHarness } from '../lint-harness.mjs';
 import { lintFile } from '../lint-layers.mjs';
@@ -12,6 +15,7 @@ import {
   packSkill,
   planOptions,
   scaffoldFiles,
+  withPackEntry,
   writeScaffold,
 } from '../scaffold-app.mjs';
 
@@ -109,6 +113,42 @@ test('the qa-config entry names variables, never values, and starts read-only', 
     username_env: 'BOOK_STORE_USER',
     password_env: 'BOOK_STORE_PASSWORD',
   });
+});
+
+test('the entry joins the default environment of the tracked configuration, the rest untouched', () => {
+  const config = (packs) =>
+    `{\n  "app": {\n    "default_environment": "local",\n    "environments": {\n      "ci": { "packs": {} },\n      "local": {\n        "packs": ${packs}\n      }\n    }\n  }\n}\n`;
+  const shop = '"shop": { "base_url": "http://s.test", "actors": {} }';
+  for (const [packs, names] of [
+    ['{}', ['book-store']],
+    [`{\n          ${shop}\n        }`, ['shop', 'book-store']],
+  ]) {
+    const before = config(packs);
+    const after = withPackEntry(before, plan);
+    const { environments } = JSON.parse(after).app;
+    assert.deepEqual(Object.keys(environments.local.packs), names);
+    assert.deepEqual(environments.local.packs['book-store'], configEntry(plan)['book-store']);
+    assert.deepEqual(environments.ci.packs, {});
+    const kept = before
+      .split('\n')
+      .filter((line) => !line.includes('"packs": {}') || line.includes('ci'));
+    for (const line of kept) assert.ok(after.includes(line), line);
+  }
+  const taken = config('{ "book-store": { "base_url": "http://mine.test", "actors": {} } }');
+  assert.equal(withPackEntry(taken, plan), null, 'an entry is never overwritten');
+  assert.equal(withPackEntry('{ broken', plan), null);
+  assert.equal(withPackEntry('{}', plan), null);
+});
+
+test('writing adds the entry, formatted as the gates ask, and says so', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'scaffold-'));
+  const file = join(root, 'qa-config.example.json');
+  writeFileSync(file, readFileSync(join(REPO_ROOT, 'qa-config.example.json')));
+  assert.equal(writeScaffold(plan, root).at(-1), 'qa-config.example.json');
+  const text = readFileSync(file, 'utf8');
+  assert.deepEqual(configErrors(JSON.parse(text), REPO_ROOT), []);
+  const options = await prettier.resolveConfig(join(REPO_ROOT, 'qa-config.example.json'));
+  assert.ok(await prettier.check(text, { ...options, parser: 'json' }));
 });
 
 test('writing creates every file once and never overwrites a pack', () => {

@@ -28,6 +28,7 @@ import { gateChecks } from './lib/qa-config.mjs';
 import { projectGaps } from './lib/run-matrix.mjs';
 import { packWriteErrors, packWrites } from './lib/pack-writes.mjs';
 import { isProduction, productionWriteProblem } from './lib/production.mjs';
+import { scopeShapeProblems } from './lib/security-scope.mjs';
 import { writeMode } from './lib/write-policy.mjs';
 
 export const SCHEMA_PATH = join(REPO_ROOT, 'schemas', 'qa-config.schema.json');
@@ -108,6 +109,16 @@ function productionErrors(at, production, pack, today) {
   return problem ? [`${at}: ${problem}`] : [];
 }
 
+/** A scope the active security checks would refuse whatever the day (ADR 0022). */
+function scopeErrors(at, production, pack) {
+  if (!pack.security_scope) return [];
+  if (production)
+    return [
+      `${at}.security_scope is set but the environment is production, where active security checks never run: remove it`,
+    ];
+  return scopeShapeProblems(pack.security_scope).map((problem) => `${at}: ${problem}`);
+}
+
 /** The rules that span fields, as messages; `root` holds the packs in `apps/`. */
 export function semanticErrors(config, root = REPO_ROOT) {
   const errors = [];
@@ -126,6 +137,7 @@ export function semanticErrors(config, root = REPO_ROOT) {
       errors.push(...ciProblems(at, pack, entry ?? {}, { services }));
       errors.push(...packWriteErrors(at, pack, entry ?? {}, packWrites(root, pack)));
       errors.push(...productionErrors(at, isProduction(name, environment), entry ?? {}));
+      errors.push(...scopeErrors(at, isProduction(name, environment), entry ?? {}));
     }
     // A pairwise environment stands for the whole catalog: its projects realize every browser ×
     // form factor pair, and `npm run pairwise` spreads the roles over them.
@@ -168,8 +180,16 @@ export function configErrors(config, root = REPO_ROOT) {
 }
 
 /** What a valid configuration leaves out that a command will miss later, as messages. */
-export function configWarnings(config) {
+export function configWarnings(config, today = new Date().toISOString().slice(0, 10)) {
   const warnings = [];
+  for (const [name, environment] of Object.entries(config.app?.environments ?? {}))
+    for (const [pack, entry] of Object.entries(environment?.packs ?? {})) {
+      const expires = entry?.security_scope?.expires;
+      if (expires && expires < today)
+        warnings.push(
+          `app.environments.${name}.packs.${pack}.security_scope expired on ${expires}, so its active security checks are refused`,
+        );
+    }
   if (gateChecks(config).length === 0)
     warnings.push('quality_gate has no thresholds, so npm run quality:gate refuses to judge a run');
   return warnings;

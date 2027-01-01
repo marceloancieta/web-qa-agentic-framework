@@ -26,6 +26,9 @@ that does. ADR 0005 gives the layers, ADR 0008 the configuration.
   other write is aborted and fails its case. In production, writing also needs the entry's
   `production_exception`. Never widen a list or `allow_writes`, or write an exception, without the
   user asking for it.
+- **Active security checks** run only inside the entry's `security_scope` (ADR 0022), never in
+  production. It records a permission somebody gave in writing: never write one, widen it or renew
+  its expiry without the user giving you the reference.
 - **Accounts** are named by the pack's `actors`: `provisioned` accounts are created during the run
   through the pack's API, one per worker, or one per test with `actor(role, { fresh: true })` for a
   case that changes what its account holds; `existing` accounts name the variables that hold their
@@ -70,7 +73,7 @@ about the application that the app map does not show.
 ## A new pack
 
 `npm run scaffold:app -- --name <pack> --base-url <url>` prints the files it would write and the
-qa-config entry to add; `--write` writes them and refuses when the pack or its skill already exists.
+qa-config entry to add; `--write` writes them, with the entry in `qa-config.example.json`, and refuses when the pack or its skill already exists.
 The skeleton runs at once: anonymous only, a home page object and a smoke spec under the page health
 guard. The pack's skill starts as the template's example with the pack's name and title, and intake
 fills its placeholders.

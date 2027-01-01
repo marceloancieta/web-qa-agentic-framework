@@ -93,6 +93,21 @@ test('a run names only actors and cases that exist and can be judged', () => {
   assert.deepEqual(faultRunProblems(sound, { tests: TESTS, actors: ['customer', 'broken'] }), []);
 });
 
+test('an actor only the configuration of this machine has is a problem that names both files', () => {
+  const [run] = parse(RUN).runs;
+  const found = (localActors) =>
+    faultRunProblems(run, {
+      tests: TESTS,
+      actors: [],
+      source: 'qa-config.example.json',
+      local: { source: 'qa-config.json', actors: localActors },
+    }).map((problem) => problem.message);
+  const [customer, broken] = found(['broken']);
+  assert.match(broken, /in qa-config\.example\.json: \(none\)\. qa-config\.json has it, but/);
+  assert.match(broken, /the one every checkout has: add the actor there$/);
+  assert.match(customer, /\(none\)$/, 'one that no file has is only missing');
+});
+
 test('the stand-in replaces only the actor it names, and only in a fault run', () => {
   const value = standInValue({ customer: 'broken', admin: 'other' });
   assert.equal(standInFor('customer', value), 'broken');

@@ -16,6 +16,13 @@
           "juice-shop": {
             "base_url": "http://localhost:3000",
             "allow_writes": true,
+            "security_scope": {
+              "hosts": ["http://localhost:3000"],
+              "checks": ["authorization", "untrusted-headers", "session", "exposure"],
+              "max_requests_per_minute": 600,
+              "authorization": "the container npm run app:up starts on this machine, used by nobody else",
+              "expires": "2027-12-31"
+            },
             "recovery": { "command": "node scripts/app-service.mjs restart --pack juice-shop" },
             "actors": {
               "customer": { "account": "provisioned" }
@@ -41,6 +48,13 @@
           "spree": {
             "base_url": "http://localhost:3100",
             "allow_writes": true,
+            "security_scope": {
+              "hosts": ["http://localhost:3100"],
+              "checks": ["authorization", "untrusted-headers", "session", "exposure"],
+              "max_requests_per_minute": 600,
+              "authorization": "the container npm run app:up starts on this machine, used by nobody else",
+              "expires": "2027-12-31"
+            },
             "recovery": { "command": "node scripts/app-service.mjs restart --pack spree" },
             "actors": {
               "admin": {
@@ -127,6 +141,13 @@
           "juice-shop": {
             "base_url": "http://localhost:3000",
             "allow_writes": true,
+            "security_scope": {
+              "hosts": ["http://localhost:3000"],
+              "checks": ["authorization", "untrusted-headers", "session", "exposure"],
+              "max_requests_per_minute": 600,
+              "authorization": "the container npm run app:up starts on this machine, used by nobody else",
+              "expires": "2027-12-31"
+            },
             "recovery": { "command": "node scripts/app-service.mjs restart --pack juice-shop" },
             "ci": {
               "shards": 4,
@@ -157,6 +178,13 @@
           "spree": {
             "base_url": "http://localhost:3100",
             "allow_writes": true,
+            "security_scope": {
+              "hosts": ["http://localhost:3100"],
+              "checks": ["authorization", "untrusted-headers", "session", "exposure"],
+              "max_requests_per_minute": 600,
+              "authorization": "the container npm run app:up starts on this machine, used by nobody else",
+              "expires": "2027-12-31"
+            },
             "recovery": { "command": "node scripts/app-service.mjs restart --pack spree" },
             "ci": { "lanes": ["a11y", "visual", "zap"] },
             "actors": {

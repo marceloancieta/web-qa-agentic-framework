@@ -7,7 +7,9 @@
  *       [--test-id-attribute <attr>] [--login-path <path>]
  *       prints the files it would write and the qa-config entry to add. Writes nothing.
  *   ... --write
- *       writes the pack. Refuses when apps/<pack>/ already exists: a pack is never overwritten.
+ *       writes the pack, and its entry in the default environment of qa-config.example.json, the
+ *       configuration the linters read. Refuses when apps/<pack>/ already exists: a pack is never
+ *       overwritten, and neither is an entry of its name.
  *
  * The skeleton runs at once: a provider that knows no accounts yet (anonymous only), a home page
  * object, a smoke spec that opens the home page under the page health guard, the accessibility
@@ -26,6 +28,7 @@ import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { REPO_ROOT } from './lib/cli.mjs';
+import { ts } from './lib/corpus.mjs';
 import { gateChecks, readConfig, STARTER_GATE } from './lib/qa-config.mjs';
 
 const NAME = /^[a-z][a-z0-9-]*$/;
@@ -244,7 +247,7 @@ Created by \`npm run scaffold:app\`. Fill in what the skeleton does not know yet
 - [ ] \`app.json\`: the application version, layout \`breakpoints\`, \`third_party_hosts\` to block,
       extra \`secret_keys\` and \`identity_fields\`
 - [ ] \`fixtures.ts\`: how accounts are created (\`provision\`) and signed in (\`signIn\`)
-- [ ] the qa-config entry below, in \`qa-config.json\` (and the example, when the pack is shared)
+- [ ] the qa-config entry below, in \`qa-config.json\` (the example already has it)
 - [ ] \`docs/app-notes.md\`: facts about the application that tests rely on
 - [ ] \`docs/app-map.json\`: \`npm run app:map -- --pack ${plan.name} --write\`
 - [ ] \`.claude/skills/${plan.name}-ui/SKILL.md\`: the placeholders the skill still has
@@ -310,6 +313,44 @@ export function configAdvice(plan, root = REPO_ROOT) {
   return lines.join('\n\n');
 }
 
+/** The file every checkout has: the linters read it, and a qa-config.json belongs to one machine. */
+export const TRACKED_CONFIG = 'qa-config.example.json';
+
+/** The object under `name` in an object of a JSON syntax tree, or undefined. */
+const objectAt = (object, name) =>
+  object?.properties.find(
+    (property) =>
+      property.name?.text === name && ts.isObjectLiteralExpression(property.initializer),
+  )?.initializer;
+
+/**
+ * The text of a configuration with the pack's entry added to its default environment, the rest as
+ * it was; null when it has an entry of that name somewhere, or no such environment.
+ */
+export function withPackEntry(text, plan) {
+  let config;
+  try {
+    config = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const environments = config.app?.environments ?? {};
+  const name = config.app?.default_environment;
+  if (!environments[name]?.packs) return null;
+  if (Object.values(environments).some((environment) => environment.packs?.[plan.name]))
+    return null;
+  const root = ts.parseJsonText(TRACKED_CONFIG, text).statements[0].expression;
+  const packs = ['app', 'environments', name, 'packs'].reduce(objectAt, root);
+  const line = text.lastIndexOf('\n', packs.properties.pos - 1) + 1;
+  const margin = /^ */.exec(text.slice(line))[0];
+  const entry = JSON.stringify(configEntry(plan), null, 2).split('\n').slice(1, -1);
+  const added = entry.map((row) => `\n${margin}${row}`).join('');
+  const last = packs.properties.at(-1);
+  return last
+    ? `${text.slice(0, last.end)},${added}${text.slice(last.end)}`
+    : `${text.slice(0, packs.end - 1).trimEnd()}${added}\n${margin}${text.slice(packs.end - 1)}`;
+}
+
 /** Every file of the skeleton: path relative to the repository root, and its content. */
 export function scaffoldFiles(plan) {
   const dir = `apps/${plan.name}`;
@@ -328,7 +369,10 @@ export function scaffoldFiles(plan) {
   ];
 }
 
-/** Write the skeleton under `root`; refuses an existing pack. Returns the paths written. */
+/**
+ * Write the skeleton under `root`, and its entry in the tracked configuration; refuses an existing
+ * pack. Returns the paths written.
+ */
 export function writeScaffold(plan, root = REPO_ROOT) {
   const dir = join(root, 'apps', plan.name);
   if (existsSync(dir))
@@ -340,7 +384,18 @@ export function writeScaffold(plan, root = REPO_ROOT) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), content);
   }
-  return files.map(([path]) => path);
+  const written = files.map(([path]) => path);
+  const tracked = join(root, TRACKED_CONFIG);
+  let config;
+  try {
+    config = withPackEntry(readFileSync(tracked, 'utf8'), plan);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    return written;
+  }
+  if (config === null) return written;
+  writeFileSync(tracked, config);
+  return [...written, TRACKED_CONFIG];
 }
 
 function main() {
@@ -366,12 +421,14 @@ function main() {
   if (!values.write) {
     console.log(`scaffold-app: plan for apps/${plan.name}/ (nothing written; add --write):`);
     for (const [path] of scaffoldFiles(plan)) console.log(`  ${path}`);
+    console.log(`  ${TRACKED_CONFIG} (the pack's entry in the default environment)`);
     console.log(`\n${configAdvice(plan)}`);
     return;
   }
   try {
     const written = writeScaffold(plan);
-    console.log(`scaffold-app: wrote ${written.length} files under apps/${plan.name}/.`);
+    console.log(`scaffold-app: wrote ${written.length} files for apps/${plan.name}/:`);
+    for (const path of written) console.log(`  ${path}`);
     console.log(`\n${configAdvice(plan)}`);
   } catch (error) {
     console.error(`scaffold-app: ${error.message}`);
