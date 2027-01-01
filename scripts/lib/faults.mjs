@@ -147,9 +147,10 @@ export function parseFaults(text, file = FAULTS_FILE) {
 /**
  * What a well-formed run names that does not exist or cannot be judged, `[{ line, message }]`.
  * `tests` are the pack's (`specCases`), `actors` the actor names of its qa-config entry and
- * `catalog` the device projects.
+ * `catalog` the device projects. `local` is the machine's own configuration, `{ source, actors }`: an
+ * actor only it has is still a problem, and the message says why.
  */
-export function faultRunProblems(run, { tests, actors, catalog, source = 'qa-config' }) {
+export function faultRunProblems(run, { tests, actors, catalog, source = 'qa-config', local }) {
   const problems = [];
   const say = (key, message) =>
     problems.push({ line: run.lineOf(key), message: `run "${run.name}": ${message}` });
@@ -159,7 +160,10 @@ export function faultRunProblems(run, { tests, actors, catalog, source = 'qa-con
     for (const actor of pair.filter((name) => !actors.includes(name)))
       say(
         actor,
-        `actor "${actor}" is not one of the pack's actors in ${source}: ${actors.join(', ') || '(none)'}`,
+        `actor "${actor}" is not one of the pack's actors in ${source}: ${actors.join(', ') || '(none)'}` +
+          (local?.actors.includes(actor)
+            ? `. ${local.source} has it, but that file stays on this machine and ${source} is the one every checkout has: add the actor there`
+            : ''),
       );
   }
   for (const id of [...Object.keys(run.fails), ...run.passes]) {

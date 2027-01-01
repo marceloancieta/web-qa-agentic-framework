@@ -17,7 +17,7 @@ production. A public demo is tested read-only unless its owner says otherwise.
 npm run scaffold:app -- --name <pack> --base-url <url> --title "<Title>"
 ```
 
-It writes nothing yet. It prints the files it would create and the qa-config entry to add, with the
+It writes nothing yet. It prints the files it would create and the pack's qa-config entry, with the
 quality gate thresholds to start from when the configuration has none. Further options set the
 version, the test id attribute of the application and the login path; the full usage is at the top
 of [`scripts/scaffold-app.mjs`](../../scripts/scaffold-app.mjs).
@@ -34,10 +34,15 @@ wrong. The skeleton runs at once: anonymous only, a home page object and a smoke
 health guard, and the skill `.claude/skills/<pack>-ui/SKILL.md` from
 [the pack skill template](../templates/pack-skill.md).
 
+It also adds the pack's entry, with the address you gave, to the default environment of
+`qa-config.example.json`. That file is tracked and the linters read it, so a pack configured in
+`qa-config.json` alone runs here and fails them everywhere. Change the address when it should not be
+in the repository.
+
 ## 4. Configure it
 
-1. Add the printed entry under `app.environments.<env>.packs` in `qa-config.json` (and in
-   `qa-config.example.json` when the pack ships with the repository). `allow_writes` says what the
+1. Add the printed entry under `app.environments.<env>.packs` in `qa-config.json`, when this machine
+   has one, and complete the one in `qa-config.example.json`; both name the same actors. `allow_writes` says what the
    runs may change there ([what a run may write](#what-a-run-may-write)); give a local application
    a `recovery` if destructive cases will run against it.
 2. Fill in `apps/<pack>/app.json`: the breakpoints the layout changes at, the third-party hosts to

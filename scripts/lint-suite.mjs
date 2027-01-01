@@ -141,10 +141,11 @@ function loadContracts(root) {
 }
 
 const TRACKED_CONFIG = 'qa-config.example.json';
+const LOCAL_CONFIG = 'qa-config.json';
 
-/** The actors a pack has in any environment of the tracked configuration. */
-function trackedActors(root, pack) {
-  const file = join(root, TRACKED_CONFIG);
+/** The actors a pack has in any environment of a configuration file. */
+function actorsIn(root, pack, config) {
+  const file = join(root, config);
   if (!existsSync(file)) return [];
   const environments = JSON.parse(readFileSync(file, 'utf8')).app?.environments ?? {};
   return [
@@ -167,7 +168,9 @@ function faultFindings(root, tests, catalog, add) {
     );
     const known = {
       tests: tests.filter((test) => test.pack === pack),
-      actors: trackedActors(root, pack),
+      actors: actorsIn(root, pack, TRACKED_CONFIG),
+      // Only to explain a finding: the verdict is the same on every machine.
+      local: { source: LOCAL_CONFIG, actors: actorsIn(root, pack, LOCAL_CONFIG) },
       catalog,
       source: TRACKED_CONFIG,
     };
