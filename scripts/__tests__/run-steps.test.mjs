@@ -7,7 +7,7 @@ import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { REPO_ROOT } from '../lib/cli.mjs';
-import { gitEnv } from '../lib/git.mjs';
+import { gitEnv, plainHooks } from '../lib/git.mjs';
 import { expandSteps, NEEDS, runSteps, scriptOf, stepsOf, summary } from '../run-steps.mjs';
 
 const quiet = { log: () => {} };
@@ -147,4 +147,27 @@ test('the pre-push hook refuses the push when a step failed, and lets a green on
   const sent = push({ a: 0, b: 0, c: 0 });
   assert.equal(sent.status, 0);
   assert.match(sent.refs, /refs\/heads\/main/);
+});
+
+test('the git hooks are committed as executable, or git passes over them on Linux and macOS', () => {
+  assert.deepEqual(
+    plainHooks(REPO_ROOT),
+    [],
+    'run `git add --chmod=+x .githooks` and commit it, or a clone on Linux or macOS runs no hook',
+  );
+});
+
+test('a hook recorded without the executable bit is named; an executable one and another file are not', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'plain-hooks-'));
+  const git = (...args) => spawnSync('git', args, { cwd: dir, env: gitEnv(), encoding: 'utf8' });
+  mkdirSync(join(dir, '.githooks'));
+  for (const file of ['.githooks/pre-commit', '.githooks/pre-push', 'notes.txt'])
+    writeFileSync(join(dir, file), '#!/bin/sh\n');
+  git('init', '-q');
+  git('add', '-A');
+  git('add', '--chmod=-x', '.githooks', 'notes.txt');
+  git('add', '--chmod=+x', '.githooks/pre-commit');
+  assert.deepEqual(plainHooks(dir), ['.githooks/pre-push']);
+  git('add', '--chmod=+x', '.githooks');
+  assert.deepEqual(plainHooks(dir), []);
 });

@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { REPO_ROOT } from '../lib/cli.mjs';
-import { manifestPatternErrors, patternProblems } from '../lib/evidence-pattern-check.mjs';
+import { isSlow, manifestPatternErrors, patternProblems } from '../lib/evidence-pattern-check.mjs';
 import { patternShapeProblems } from '../lib/evidence-patterns.mjs';
 
 const problemsOf = (pattern, extra = {}) =>
@@ -58,6 +58,16 @@ test('a pattern whose time explodes is refused; long but safe ones are not', () 
     assert.match(problemsOf(pattern).join(), /takes too long/, pattern);
   for (const pattern of ['\\b\\d{4}(?: ?\\d{4}){3}\\b', '[\\w.+-]+@[\\w-]+\\.[a-z]{2,}'])
     assert.deepEqual(problemsOf(pattern), [], pattern);
+});
+
+test('a reading a busy machine holds past the limit is tried again; one that never ends is slow', () => {
+  let readings = 0;
+  const heldTwice = () => (readings += 1) > 2;
+  assert.equal(isSlow({ pattern: '\\d{9}' }, heldTwice), false);
+  assert.equal(
+    isSlow({ pattern: '\\d{9}' }, () => false),
+    true,
+  );
 });
 
 test('how a pattern is written is checked, every problem at once', () => {
