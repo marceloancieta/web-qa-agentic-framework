@@ -100,6 +100,15 @@ The security headers of each pack's documents are checked in every run, not in a
 `apps/<pack>/specs/security/headers.spec.ts` opens one route per document of the app maps and fails
 on a gap its `headers-known.json` does not list (`helpers/security-headers.ts` names the rules).
 
+What the server hands out by mistake is checked by hand, one pack at a time, with
+`npm run exposure -- --pack <pack>`: environment files, repository folders, backups, debug and status
+pages, source maps, and error pages that show a stack trace or a version. It is an active check, so
+it runs only inside the pack's `security_scope`
+([ADR 0022](../adr/0022-declared-security-scope.md)), and a finding that
+`exposure-known.json` does not list fails it. Its report, in `reports/security/`, keeps the address
+and the kind of content, never the content. [`scripts/lib/exposure-paths.mjs`](../../scripts/lib/exposure-paths.mjs)
+is the list.
+
 The structure of each route is checked without a browser: `npm run lint:structure`, a step of the
 gates, reads the app maps and fails on a route without a title, a title of its own, a level 1
 heading or a `main` landmark that `structure-known.json` does not list. The axe tags of the

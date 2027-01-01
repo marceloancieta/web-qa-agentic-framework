@@ -120,6 +120,7 @@ web-qa-agentic-framework/
     visual.css               optional: volatile parts hidden in every visual comparison
     design-tokens.json       optional: the design system's tokens the design cases compare with
     a11y-known.json          known violations with a tracker key and an expiry
+    exposure-known.json      optional: what the server is known to hand out by mistake, the same way
     headers-known.json       known security header gaps, the same way
     structure-known.json     known gaps in the title, heading or main landmark of a route, the same way
     access.json              who may reach each route and API call of the app maps

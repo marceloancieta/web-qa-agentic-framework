@@ -83,6 +83,7 @@
     "triage:summary": "node scripts/triage-summary.mjs",
     "triage:corpus": "node scripts/triage-corpus.mjs",
     "report:html": "node scripts/run-results.mjs report",
+    "exposure": "node scripts/exposure.mjs",
     "results": "node scripts/run-results.mjs list",
     "results:clean": "node scripts/run-results.mjs clean",
     "tracker": "node scripts/tracker/cli.mjs",
