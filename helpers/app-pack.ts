@@ -8,6 +8,10 @@ import { writeListProblems, type PackWrites } from '../scripts/lib/write-policy.
 import { patternShapeProblems } from '../scripts/lib/evidence-patterns.mjs';
 import { readOriginProblems } from '../scripts/lib/read-scope.mjs';
 import { savedSessionProblems, type SavedSessionSettings } from '../scripts/lib/saved-session.mjs';
+import {
+  untrustedHeaderProblems,
+  type UntrustedHeaderSettings,
+} from '../scripts/lib/untrusted-headers.mjs';
 import { ADAPTER_NAME } from './captcha';
 import type { EvidencePattern } from './redact';
 
@@ -56,6 +60,10 @@ export interface AppManifest {
    * report goes in a11y-known.json instead.
    */
   a11y_sweep?: { ready?: SweepReadyFrom; exclude?: string[] };
+  /** The routes, besides `login_path`, where the application sends whoever it refuses. */
+  access_refused_at?: string[];
+  /** The headers of the authorization sweep: groups turned off, and the pack's own. */
+  untrusted_headers?: UntrustedHeaderSettings;
   /**
    * Cookies every browser context of the pack starts with, name to value: a dismissed welcome or
    * consent banner, a fixed language. The test contexts and the app map's walk both get them. Never
@@ -200,6 +208,14 @@ export function manifestProblems(manifest: Partial<AppManifest>, dirName: string
     problems.push('a11y_sweep.exclude must be a list of CSS selectors');
   }
   problems.push(...writeListProblems(manifest.writes));
+  problems.push(...untrustedHeaderProblems(manifest.untrusted_headers));
+  const refusedAt: unknown = manifest.access_refused_at;
+  if (
+    refusedAt !== undefined &&
+    !(Array.isArray(refusedAt) && refusedAt.every((r) => typeof r === 'string' && r[0] === '/'))
+  ) {
+    problems.push('access_refused_at must be a list of routes that start with /');
+  }
   problems.push(...savedSessionProblems(manifest.saved_session));
   if (manifest.captcha !== undefined && !ADAPTER_NAME.test(manifest.captcha?.adapter ?? ''))
     problems.push('captcha.adapter must be the name of an adapter, such as recaptcha-v2');

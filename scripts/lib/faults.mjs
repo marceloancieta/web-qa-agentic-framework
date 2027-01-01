@@ -29,6 +29,7 @@
 import { deviceListProblems } from './gap-devices.mjs';
 import {
   A11Y_SWEEP_TAG,
+  ACCESS_SWEEP_TAG,
   DESTRUCTIVE_TAG,
   I18N_TAG,
   KNOWN_GAP_TAG,
@@ -52,6 +53,7 @@ const UNSUITABLE = {
   [VISUAL_TAG]: 'only the visual lane runs it, in the pinned container',
   [A11Y_SWEEP_TAG]: 'only the a11y lane runs it',
   [WEB_VITALS_TAG]: 'only the web vitals lane runs it',
+  [ACCESS_SWEEP_TAG]: 'only the access lane runs it',
   [I18N_TAG]: 'only the locale projects run it',
 };
 

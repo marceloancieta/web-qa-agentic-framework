@@ -39,6 +39,8 @@ test('a table in order has no problem, and each mistake is named with its place'
   assert.match(call({ others: 'maybe' }), /others must be/);
   assert.match(call({ call: 'GET /a', others: 'refused' }), /needs a \*/);
   assert.match(call({ note: 'x' }), /has "note"/);
+  assert.match(call({ refused_with: 500 }), /refused_with must be a list/);
+  assert.match(call({ refused_with: [500], allowed_with: [500] }), /500 both lets in and refuses/);
   assert.match(call({ known: { ...known, key: '' } }), /no tracker key/);
   assert.match(call({ known: { ...known, expires: '2027-02-31' } }), /not a date/);
   assert.match(call({ known: { ...known, roles: ['admin'] } }), /which the row does not refuse/);
@@ -88,6 +90,8 @@ test('an answer that proves nothing is unclear, never a pass', () => {
   assert.equal(of(302, login, '/login/?next=%2Fa'), 'refused');
   assert.equal(of(302, login, 'https://shop.test/login'), 'refused');
   assert.equal(of(302, login, '/welcome'), 'unclear');
+  assert.equal(of(500, { row: { refused_with: [500] } }), 'refused');
+  assert.equal(of(400, { row: { allowed_with: [400] } }), 'allowed');
 });
 
 test('a gap is open until a key excuses it, for its roles and until its day', () => {
@@ -99,6 +103,7 @@ test('a gap is open until a key excuses it, for its roles and until its day', ()
     key: 'SHOP-12',
   });
   assert.equal(judge(users, 'customer', 'allowed', '2027-07-01').verdict, 'expired');
+  assert.deepEqual(judge(users, 'customer', 'refused'), { verdict: 'fixed', key: 'SHOP-12' });
   assert.deepEqual(judge(users, 'anonymous', 'allowed', '2027-06-30'), { verdict: 'open' });
   assert.deepEqual(judge(orders, 'others', 'allowed'), { verdict: 'open' });
   assert.deepEqual(judge(orders, 'others', 'refused'), { verdict: 'ok' });

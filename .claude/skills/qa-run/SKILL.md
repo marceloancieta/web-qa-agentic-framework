@@ -33,6 +33,9 @@ description: >-
      `zap-known.json`. It scans a disposable copy of the application that it starts and removes
      (`<pack>-scan` in `apps/<pack>/service/compose.yml`), never the one the other lanes use, so it may run
      beside them; it refuses a pack whose base URL is not on this machine.
+   - `npm run lanes:access`: the `@access-sweep` tests, every route and API call of the app maps as
+     each role and without a session, against the pack's `access.json`, inside its `security_scope`
+     (ADR 0022);
    - `npm run lanes:web-vitals`: the `@web-vitals` tests on one worker, medians of LCP, CLS and INP
      against the environment's budget; `npm run lanes:lighthouse`: Lighthouse scores of the routes
      qa-config lists, reported in `reports/lighthouse/` only (ADR 0012).
@@ -46,10 +49,10 @@ description: >-
 
    Every lane takes the packs the environment configures and names the ones it leaves out; one
    asked for by name has to be configured there.
-   The mocked, known-gap, destructive, flake, a11y and web vitals lanes are `scripts/lanes.mjs`; a
+   The mocked, known-gap, destructive, flake, a11y, access and web vitals lanes are `scripts/lanes.mjs`; a
    lane with no case says so and runs nothing. If `--list` shows no test, say so and stop; never
-   widen the selection on your own. `@visual`, `@destructive`, `@quarantine`, `@a11y-sweep` and
-   `@web-vitals` tests are excluded from the device projects, and `@desktop-only`, `@mobile-only`
+   widen the selection on your own. `@visual`, `@destructive`, `@quarantine`, `@a11y-sweep`,
+   `@access-sweep` and `@web-vitals` tests are excluded from the device projects, and `@desktop-only`, `@mobile-only`
    and `@not-webkit` cases from the projects they do not apply to, and `@i18n` cases run only in the
    locale projects (`projectTagFilter`
    in `scripts/lib/tags.mjs`); report them as left out, never as missing.

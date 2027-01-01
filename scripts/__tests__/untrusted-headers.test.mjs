@@ -30,5 +30,8 @@ test('a mistake in the pack is named with its place', () => {
   assert.match(problems({ off: 'framework' }), /must be lists/);
   assert.match(problems({ off: ['proxy'] }), /"proxy", which is not one of forwarded-address/);
   assert.match(problems({ add: [{ name: 'a b', value: '1', source: 's' }] }), /not a header/);
-  assert.match(problems({ add: [{ name: 'X-A', value: '', source: '' }] }), /no value\n.*no source/);
+  assert.match(
+    problems({ add: [{ name: 'X-A', value: '', source: '' }] }),
+    /no value\n.*no source/,
+  );
 });

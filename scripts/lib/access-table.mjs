@@ -17,7 +17,10 @@
 // (`anonymous`), is refused. `public` is everybody. A `*` stands for one whole segment of the path.
 // `others` says what an account gets from an object of another account of its role. `known` excuses,
 // until its day, the roles that get in and should not. `example` is the address to ask for when the
-// maps hold none, and `why` keeps a row that no map mentions.
+// maps hold none, and `why` keeps a row that no map mentions. `allowed_with` and `refused_with` list
+// statuses that mean so for this call alone, when somebody checked that its 400 or 500 does. `lands`
+// is where a route leads those who get in, when that is another route. A call that writes is asked
+// for only with a `body`, and only by those the row refuses.
 
 import { isDate } from './production.mjs';
 import { pathPattern } from './write-policy.mjs';
@@ -26,7 +29,12 @@ export const ACCESS_FILE = 'access.json';
 export const ANONYMOUS = 'anonymous';
 const LISTS = { calls: 'call', routes: 'route' };
 const CALL = /^[A-Z]+ \/[^\s?#]*$/;
-const ROW_KEYS = ['access', 'others', 'known', 'example', 'why'];
+const ROW_KEYS = {
+  calls: ['access', 'others', 'known', 'example', 'why', 'allowed_with', 'refused_with', 'body'],
+  routes: ['access', 'known', 'why', 'lands'],
+};
+const isStatuses = (value) =>
+  Array.isArray(value) && value.every((n) => Number.isInteger(n) && n >= 200 && n <= 599);
 const isList = (value) => Array.isArray(value) && value.every((item) => typeof item === 'string');
 
 function knownProblems(at, row) {
@@ -73,8 +81,14 @@ export function tableProblems(table, actors) {
       }
       if (seen.has(name)) problems.push(`${at} repeats ${name}`);
       seen.add(name);
-      for (const extra of Object.keys(row).filter((k) => k !== key && !ROW_KEYS.includes(k)))
-        problems.push(`${at} has "${extra}", which is not one of ${ROW_KEYS.join(', ')}`);
+      for (const extra of Object.keys(row).filter((k) => k !== key && !ROW_KEYS[list].includes(k)))
+        problems.push(`${at} has "${extra}", which is not one of ${ROW_KEYS[list].join(', ')}`);
+      for (const field of ['allowed_with', 'refused_with'])
+        if (row[field] !== undefined && !isStatuses(row[field]))
+          problems.push(`${at}.${field} must be a list of HTTP statuses`);
+      for (const status of row.allowed_with ?? [])
+        if (row.refused_with?.includes?.(status))
+          problems.push(`${at} says that ${status} both lets in and refuses`);
       if (row.access !== 'public' && !isList(row.access)) {
         problems.push(`${at}.access must be "public" or the list of roles that get in`);
         return;
@@ -167,7 +181,9 @@ export function addressOf(table, row, maps) {
  * as a 500 or a 400. A redirect to the login refuses; a 404 is unclear unless the role that gets in
  * is answered something else (`hides`), since an application may hide what it refuses.
  */
-export function outcomeOf({ status, location }, { loginPath, hides = false } = {}) {
+export function outcomeOf({ status, location }, { loginPath, hides = false, row = {} } = {}) {
+  if (row.allowed_with?.includes(status)) return 'allowed';
+  if (row.refused_with?.includes(status)) return 'refused';
   if (status === 401 || status === 403) return 'refused';
   if (status >= 200 && status < 300) return 'allowed';
   if (status === 304) return 'allowed';
@@ -180,15 +196,17 @@ export function outcomeOf({ status, location }, { loginPath, hides = false } = {
 
 /**
  * The verdict on one answer: `{ verdict, key }`. `ok` as expected; `open` somebody gets in who should
- * not; `known` the same, excused by the row; `expired` its excuse ended; `closed` somebody who should
- * get in does not; `unclear` the answer proves nothing. `role` is `others` for another account's object.
+ * not; `known` the same, excused by the row; `expired` its excuse ended; `fixed` the excuse names a
+ * role that is refused now; `closed` somebody who should get in does not; `unclear` the answer proves
+ * nothing. `role` is `others` for another account's object.
  */
 export function judge(row, role, outcome, today = new Date().toISOString().slice(0, 10)) {
   const wanted = role === 'others' ? row.others : expected(row, role);
   if (outcome === 'unclear') return { verdict: 'unclear' };
-  if (outcome === wanted) return { verdict: 'ok' };
-  if (wanted === 'allowed') return { verdict: 'closed' };
   const { known } = row;
+  if (outcome === wanted)
+    return known?.roles.includes(role) ? { verdict: 'fixed', key: known.key } : { verdict: 'ok' };
+  if (wanted === 'allowed') return { verdict: 'closed' };
   if (!known?.roles.includes(role)) return { verdict: 'open' };
   return { verdict: known.expires < today ? 'expired' : 'known', key: known.key };
 }

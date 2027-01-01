@@ -61,7 +61,8 @@ export function untrustedHeaderProblems(settings) {
     const at = `untrusted_headers.add[${index}]`;
     if (!text(header?.name) || !NAME.test(header.name)) problems.push(`${at}.name is not a header`);
     if (!text(header?.value)) problems.push(`${at} has no value`);
-    if (!text(header?.source)) problems.push(`${at} has no source, which says where it is known from`);
+    if (!text(header?.source))
+      problems.push(`${at} has no source, which says where it is known from`);
   });
   return problems;
 }

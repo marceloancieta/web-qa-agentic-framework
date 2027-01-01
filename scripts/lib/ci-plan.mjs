@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { activeEnvironment } from './qa-config.mjs';
 
 /** The lanes a change may run, in the order one agent runs them: the one that restarts goes last. */
-export const CHANGE_LANES = ['a11y', 'visual', 'web-vitals', 'destructive'];
+export const CHANGE_LANES = ['a11y', 'visual', 'access', 'web-vitals', 'destructive'];
 /** The scan is a job of its own: it starts its copy and is judged by its exit code (ADR 0011). */
 export const SCAN_LANE = 'zap';
 /** The lanes of the weekly run. */

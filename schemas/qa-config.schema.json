@@ -547,10 +547,10 @@
               "default": 1
             },
             "lanes": {
-              "description": "The lanes every change runs. destructive needs the pack's recovery, and zap the disposable service `<pack>-scan`.",
+              "description": "The lanes every change runs. access needs the security_scope of the pack and its access.json, destructive needs the pack's recovery, and zap the disposable service `<pack>-scan`.",
               "type": "array",
               "uniqueItems": true,
-              "items": { "enum": ["a11y", "visual", "web-vitals", "destructive", "zap"] }
+              "items": { "enum": ["a11y", "visual", "access", "web-vitals", "destructive", "zap"] }
             },
             "weekly": {
               "description": "The lanes of the weekly run. lighthouse needs performance.lighthouse.",

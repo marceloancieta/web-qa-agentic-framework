@@ -113,12 +113,15 @@ web-qa-agentic-framework/
     registry/<feature>.md
     rules/*.yaml             decision tables
     pages/  components/  flows/  api/  builders/  mocks/
+    service/                 optional: the application the pack brings, in containers
+    captcha/                 optional: the pack's own CAPTCHA adapters
     specs/
     visual/                  baselines per project, generated only in the container
     visual.css               optional: volatile parts hidden in every visual comparison
     design-tokens.json       optional: the design system's tokens the design cases compare with
     a11y-known.json          known violations with a tracker key and an expiry
     headers-known.json       known security header gaps, the same way
+    access.json              who may reach each route and API call of the app maps
     zap-known.json           accepted ZAP alerts with a tracker key, an expiry and a reason
     faults.json              optional: runs against known faults and the cases that must fail there
     fixtures.ts
@@ -134,12 +137,16 @@ web-qa-agentic-framework/
 `qa-config` is organised by app pack ([ADR 0008](adr/0008-per-pack-configuration.md)):
 
 - `app.default_environment`, and `app.accessibility.tags` for axe
-- `app.environments.<env>.projects`: the device projects the environment runs
+- `app.environments.<env>.projects`: the device projects the environment runs; `pairwise` and
+  `locales` (section 2, [running tests](guides/running-tests.md))
 - `app.environments.<env>.production`: marks a production environment whose name does not start with
   `prod`
 - `app.environments.<env>.packs.<pack>`: `base_url`, `allow_writes`, `production_exception`,
   `security_scope` ([ADR 0022](adr/0022-declared-security-scope.md)),
-  `recovery{command, ready_timeout_s}`, `actors{<role>: {account, ...}}`, `default_actor`, and
+  `recovery{command, ready_timeout_s}`, `actors{<role>: {account, ...}}`, `default_actor`,
+  `mail_catcher` ([ADR 0014](adr/0014-codes-and-mail-from-test-channels.md)),
+  `ci{shards, lanes, weekly}`, what a pipeline runs for the pack
+  ([ADR 0020](adr/0020-a-pack-owns-what-it-needs.md)), and
   `performance{web_vitals, lighthouse}`, the budgets of the performance lanes
   ([ADR 0012](adr/0012-performance-lanes.md))
 - `test_management` and `tracker`: the adapter each one uses, with its options; `policies`: the
@@ -199,8 +206,8 @@ web-qa-agentic-framework/
   with the WCAG tags from qa-config (default `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`).
 - **Per-pack baseline** (`a11y-known.json`): rule, target, tracker key, expiry. A new violation fails;
   a known one that disappeared is reported so it leaves the baseline.
-- Two uses: a check inside `@a11y` cases, and an **a11y sweep** lane over the routes in
-  `app-map.json`. The full axe result is attached as evidence; the quality gate counts new critical
+- Two uses: a check inside `@a11y` cases, and an **a11y sweep** lane over the routes of
+  every app map of the pack, each as the role it was walked as. The full axe result is attached as evidence; the quality gate counts new critical
   and serious violations (threshold in qa-config, default 0).
 
 ## 4. State injection and network mocking
@@ -254,7 +261,7 @@ web-qa-agentic-framework/
 ## 5. CI that does not depend on a vendor, and the browser matrix
 
 - **The contract is npm plus Docker:** `npm run gates`, `npm test -- --project=...`, the lanes
-  (`visual`, `mocked`, `a11y`, `known-gap`, `destructive`, `flake`, `zap`, `web-vitals`,
+  (`visual`, `mocked`, `a11y`, `known-gap`, `destructive`, `flake`, `zap`, `access`, `web-vitals`,
   `lighthouse`, `faults`), `npm run tm:report`. CI files only call these scripts:
   [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (primary) and the
   [`Jenkinsfile`](../Jenkinsfile) ([Jenkins](guides/jenkins.md): the same steps on one agent,

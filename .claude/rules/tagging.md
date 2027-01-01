@@ -46,6 +46,7 @@ A registry declares which dimensions apply, and each one that applies needs a ca
 | `@visual` | compares screenshots; only the visual lane, in the pinned container, selects it |
 | `@a11y-sweep` | a test of the accessibility sweep, one per route of the app maps and role (`helpers/a11y-sweep.ts`), not a designed case; only the a11y lane (`QA_A11Y_SWEEP=1`) selects it |
 | `@web-vitals` | a web vitals measurement of a pack's page against the environment's budget (`vitals.expectWithinBudget`, `helpers/web-vitals.ts`), several timed visits, not a designed case; only the web vitals lane (`QA_WEB_VITALS=1`, one worker) selects it |
+| `@access-sweep` | a test of the authorization sweep: a route or an API call of the app maps, asked for as every role and without a session, against the pack's `access.json` (`helpers/access-sweep.ts`), not a designed case; only the access lane (`QA_ACCESS_SWEEP=1`) selects it |
 | `@i18n` | needs a language and a time zone: it runs only in the locale projects the environment declares (qa-config `locales`, `<pack>-<device>-<locale>`), and every other project leaves it out |
 | `@mocked` | the answer the case depends on comes from a mock, those of a simulated session and of a CAPTCHA stand-in included; a case of a simulated actor that checks only what the site serves (routes, texts, accessibility) does not carry it; traceability refuses a requirement covered only by such cases |
 | `@known-gap` | armed with `knownGap(key, why)` because an open issue keeps it red, on every device or on the ones its `on` names |
