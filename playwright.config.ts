@@ -23,7 +23,7 @@ import { projectTagFilter } from './scripts/lib/tags.mjs';
 loadLocalEnvFile();
 
 // Every run has an id: the one CI or the caller set in QA_RUN_ID, which shards of one run share,
-// or a new one. Workers inherit it, so each result carries it as its `run` label, and the JSON
+// or a new one. Workers inherit it, each result carries it as its `run` label, and the JSON
 // report records it for the quality gate.
 const run = runId();
 
@@ -38,7 +38,7 @@ const slowMo = slowMoMs();
 // file every listed case as skipped.
 const isListing = process.argv.includes('--list');
 
-// The unit tests of the core are not a run of the suite, so they leave the suite's report alone.
+// The unit tests of the core are not a run of the suite, so they leave its report and results alone.
 const unitOnly = process.argv.includes('--project=unit');
 
 // Machine-readable reports are added through variables, never `--reporter`, which would replace the
@@ -144,7 +144,7 @@ export default defineConfig({
         ['list'],
         ['html', { open: 'never' }],
         // The results every test-management adapter reads (scripts/tm, ADR 0010).
-        ...productResultsReporters(),
+        ...(unitOnly ? [] : productResultsReporters()),
         ...extraReporters,
         // Last: once the others have written, remove the run's secrets from every artifact.
         ['./helpers/redact-reporter.ts'],

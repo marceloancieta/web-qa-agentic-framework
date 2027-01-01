@@ -46,8 +46,6 @@ export function deviceLabel(metadata: Record<string, unknown> | undefined): stri
 
 /** The labels every case of a pack gets; the core's automatic fixture calls it. */
 export async function applyCaseMeta(app: AppPack, testInfo: TestInfo): Promise<void> {
-  const run = process.env.QA_RUN_ID;
-  if (run) await allure.label('run', run);
   await allure.parentSuite(app.title);
   await allure.suite(app.version);
   const device = deviceLabel(testInfo.project.metadata);

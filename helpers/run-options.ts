@@ -35,7 +35,16 @@ export function jsonReportFile(env: NodeJS.ProcessEnv = process.env): string {
 export function productResultsReporters(
   env: NodeJS.ProcessEnv = process.env,
 ): ReporterDescription[] {
-  return env[FAULT_LANE_ENV] ? [] : [['allure-playwright', { resultsDir: 'allure-results' }]];
+  if (env[FAULT_LANE_ENV]) return [];
+  const run = env.QA_RUN_ID;
+  return [
+    [
+      'allure-playwright',
+      // Every result says which run it is of, a sweep's too, so scripts/run-results.mjs and
+      // scripts/tm tell apart the runs the folder keeps.
+      { resultsDir: 'allure-results', ...(run ? { globalLabels: { run } } : {}) },
+    ],
+  ];
 }
 
 /** What the JSON report of a fault run says it is, so the quality gate refuses it. */

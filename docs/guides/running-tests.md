@@ -152,6 +152,13 @@ touches.
 | Failure triage | `reports/triage.md`, `reports/triage.json` | `npm run triage`, with the gate's `--report`s |
 | Triage summary, optional | `reports/triage-summary.md`, `reports/triage-summary-requests.json` | `npm run triage:summary`, after the triage |
 
+Each run adds its results to `allure-results/`, and nothing empties it. `npm run report:html` builds
+the report of the latest run and says which one it is; `-- --run <id>` shows another and `-- --all`
+every one. `npm run results` lists the runs kept, and `npm run results:clean` says which older ones it
+would remove, with their attachments; `-- --keep <n>` keeps the newest `n`, and `-- --write` removes
+them. It never removes the latest run, nor one that wrote a result in the last ten minutes
+([`scripts/run-results.mjs`](../../scripts/run-results.mjs)).
+
 Every artifact is redacted after the run by the last reporter: the run's secrets, what a saved
 session keeps under a secret or an identity key, and what the pack's
 [`evidence_patterns`](adding-an-app-pack.md#hide-personal-data-from-the-evidence) match are removed
