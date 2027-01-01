@@ -72,7 +72,8 @@ in the repository.
 7. Optionally, say who may reach each route and API call of the app maps in `apps/<pack>/access.json`
    (the format is at the top of `scripts/lib/access-table.mjs`), and have the person who knows the
    application review it. With a `security_scope` in the environment and a
-   `specs/security/access.spec.ts` like the one of Juice Shop, `npm run lanes:access` checks it
+   `specs/security/access.spec.ts` tagged `@access-sweep` that builds its cases with
+   `helpers/access-sweep.ts`, `npm run lanes:access` checks it
    ([ADR 0022](../adr/0022-declared-security-scope.md)).
 
 ### Start its application
