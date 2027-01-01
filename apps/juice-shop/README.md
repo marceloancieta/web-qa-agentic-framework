@@ -49,7 +49,7 @@ banners and fix the language. Accounts are not removed; the [application notes](
 | `rules/` | the decision tables of the login, sign-up and two-factor setup forms |
 | `specs/smoke/` | the harness smoke: a customer starts signed in through the API, and the API client shares its session, on every device project |
 | `specs/login/`, `specs/signup/`, `specs/basket/`, `specs/search/`, `specs/two-factor/`, `specs/i18n/` | each feature's automated cases |
-| `specs/security/` | the security headers of the app maps' routes, against `headers-known.json` (ADR 0011) |
+| `specs/security/` | the security headers of the app maps' routes, against `headers-known.json` (ADR 0011); and who reaches each route and API call, against `access.json` (`@access-sweep`), which only `npm run lanes:access` selects (ADR 0022) |
 | `a11y-known.json`, `headers-known.json`, `zap-known.json` | the known violations, header gaps and ZAP alerts, each with a tracker key and an expiry |
 | `specs/journeys/`, `specs/checkout/` | the journeys (`@e2e`) and the checkout cases |
 | `specs/a11y/` | the accessibility sweep (`@a11y-sweep`): every route of the app maps, as each map's role, against `a11y-known.json`; only `QA_A11Y_SWEEP=1` selects it (`helpers/a11y-sweep.ts`) |

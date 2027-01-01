@@ -69,6 +69,11 @@ in the repository.
    and a `specs/perf/web-vitals.spec.ts` that visits its main pages through their page objects; the web vitals and Lighthouse lanes then cover it
    ([ADR 0012](../adr/0012-performance-lanes.md)). On a host someone else runs, keep the routes
    and runs few.
+7. Optionally, say who may reach each route and API call of the app maps in `apps/<pack>/access.json`
+   (the format is at the top of `scripts/lib/access-table.mjs`), and have the person who knows the
+   application review it. With a `security_scope` in the environment and a
+   `specs/security/access.spec.ts` like the one of Juice Shop, `npm run lanes:access` checks it
+   ([ADR 0022](../adr/0022-declared-security-scope.md)).
 
 ### Start its application
 
