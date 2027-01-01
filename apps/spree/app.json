@@ -14,6 +14,10 @@
     "start": ["/", "/dashboard/login", "/dashboard/forgot-password", "/dashboard/reset-password"],
     "session_writes": ["POST /api/v3/admin/auth/refresh"],
     "exclude": ["#main-content$", "/logout", "/sign-out", "^/store_", "^/rails/"],
+    "same_page": [
+      ["/", "/dashboard", "/dashboard/login", "/dashboard/forgot-password", "/dashboard/store_*"],
+      ["/dashboard/store_*/orders/*/edit"]
+    ],
     "actors": {
       "admin": {
         "start": ["/dashboard"]

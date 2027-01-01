@@ -124,6 +124,9 @@ cases that check them run as known gaps. The registries' Defect column says whic
 | LOCAL-76 (S2) | every product card has the same accessible name, without the product |
 | LOCAL-77 (S2) | the submit buttons of the forms are named differently from their text |
 | LOCAL-78 (S3) | the deluxe membership button and the terms link of About Us are named differently from their text |
+| LOCAL-80 (S3) | every page has the same title (`structure-known.json`, like the next two) |
+| LOCAL-81 (S3) | the Deluxe membership page has no heading |
+| LOCAL-82 (S4) | 14 pages have no `main` landmark |
 
 ## Accessibility baseline
 

@@ -35,7 +35,7 @@ Claude Code skills, rules, hooks and agents that carry the process. It is the si
 | State injection and network mocking | Actors start signed in without the login screen; mocked answers, failures, delays and offline pages | [state injection and network mocking](docs/architecture.md#4-state-injection-and-network-mocking) |
 | Lanes | Visual, accessibility sweep, mocked, known-gap, destructive and flake runs, each with what it needs before and after | [running tests](docs/guides/running-tests.md#lanes) |
 | Exploratory sessions | A chartered, time-boxed session in a guarded browser, whose findings feed the phases | [ADR 0013](docs/adr/0013-exploration-mode.md) |
-| Security | Security headers and cookies checked in every run against known gaps, and a ZAP baseline scan of a disposable copy of a local pack | [ADR 0011](docs/adr/0011-security-headers-and-zap-lane.md) |
+| Security | Security headers and cookies checked in every run against known gaps, a sweep of who reaches each route and API call, and a ZAP baseline scan of a disposable copy of a local pack | [ADR 0011](docs/adr/0011-security-headers-and-zap-lane.md), [ADR 0022](docs/adr/0022-declared-security-scope.md) |
 | Performance | Web vitals against budgets and against the last run on `main`, and Lighthouse scores | [ADR 0012](docs/adr/0012-performance-lanes.md), [ADR 0018](docs/adr/0018-web-vitals-against-the-previous-run.md) |
 | Languages | Locale projects, pseudo-localized messages and right-to-left checks | [UI quality dimensions](docs/architecture.md#6b-ui-quality-dimensions) |
 | Failure triage | Rules sort every failure of a run by its likely cause; an optional model summary is advice only | [ADR 0016](docs/adr/0016-optional-triage-summary.md) |

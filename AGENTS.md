@@ -45,7 +45,8 @@ A request that needs two of them is split, and each part stops at its own gate.
   `npm run hooks:install`). It runs lint, format, type and configuration checks, the check that no
   dependency has an unreviewed install script (`lint:install-scripts`), the hook, script and core
   unit tests, the QA linters (`lint:layers`, `lint:harness`, `lint:docs`, `lint:suite`) with their
-  self-tests, the check that a removed example is named nowhere (`lint:removed`), the case counts
+  self-tests, the title, heading and `main` landmark of every mapped route (`lint:structure`), the
+  check that a removed example is named nowhere (`lint:removed`), the case counts
   and requirement coverage (`coverage:status`, `traceability`), the tracker keys the packs cite
   (`cited-status`, when the tracker is kept in the repository), and the denylist, wording and secret
   scans over the whole history.

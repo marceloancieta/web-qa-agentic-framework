@@ -1,0 +1,257 @@
+{
+  "roles": ["customer"],
+  "calls": [
+    {
+      "call": "GET /api/Challenges/",
+      "access": "public"
+    },
+    {
+      "call": "GET /api/Deliverys",
+      "access": "public"
+    },
+    {
+      "call": "GET /api/Feedbacks/",
+      "access": "public"
+    },
+    {
+      "call": "GET /api/Quantitys/",
+      "access": "public"
+    },
+    {
+      "call": "GET /api/SecurityQuestions/",
+      "access": "public"
+    },
+    {
+      "call": "GET /assets/i18n/en.json",
+      "access": "public"
+    },
+    {
+      "call": "GET /rest/admin/application-configuration",
+      "access": "public"
+    },
+    {
+      "call": "GET /rest/admin/application-version",
+      "access": "public"
+    },
+    {
+      "call": "GET /rest/captcha/",
+      "access": "public"
+    },
+    {
+      "call": "GET /rest/languages",
+      "access": "public"
+    },
+    {
+      "call": "GET /rest/memories/",
+      "access": "public"
+    },
+    {
+      "call": "GET /rest/products/search",
+      "access": "public"
+    },
+    {
+      "call": "GET /rest/user/whoami",
+      "access": "public"
+    },
+    {
+      "call": "GET /api/Deliverys/*",
+      "access": "public",
+      "example": "/api/Deliverys/1"
+    },
+    {
+      "call": "GET /socket.io/",
+      "access": "public",
+      "example": "/socket.io/?EIO=4&transport=polling"
+    },
+    {
+      "call": "POST /socket.io/",
+      "access": "public"
+    },
+    {
+      "call": "GET /api/Addresss",
+      "access": ["customer"]
+    },
+    {
+      "call": "GET /api/Addresss/*",
+      "access": ["customer"],
+      "others": "refused",
+      "refused_with": [400]
+    },
+    {
+      "call": "GET /api/Cards",
+      "access": ["customer"]
+    },
+    {
+      "call": "GET /api/Cards/*",
+      "access": ["customer"],
+      "others": "refused",
+      "refused_with": [400]
+    },
+    {
+      "call": "GET /rest/basket/*",
+      "access": ["customer"],
+      "others": "refused",
+      "known": {
+        "key": "LOCAL-1",
+        "roles": ["others"],
+        "expires": "2027-06-30"
+      }
+    },
+    {
+      "call": "GET /rest/deluxe-membership",
+      "access": ["customer"],
+      "refused_with": [400]
+    },
+    {
+      "call": "GET /rest/order-history",
+      "access": ["customer"],
+      "refused_with": [500]
+    },
+    {
+      "call": "GET /rest/wallet/balance",
+      "access": ["customer"]
+    },
+    {
+      "call": "GET /rest/2fa/status",
+      "access": ["customer"]
+    },
+    {
+      "call": "GET /rest/track-order/*",
+      "access": ["customer"],
+      "others": "refused",
+      "known": {
+        "key": "LOCAL-8",
+        "roles": ["anonymous", "others"],
+        "expires": "2027-06-30"
+      },
+      "why": "the tracking page asks for it, with the id of an order that no map holds"
+    }
+  ],
+  "routes": [
+    {
+      "route": "/#/",
+      "access": "public"
+    },
+    {
+      "route": "/#/2fa/enter",
+      "access": "public"
+    },
+    {
+      "route": "/#/about",
+      "access": "public"
+    },
+    {
+      "route": "/#/chatbot",
+      "access": "public"
+    },
+    {
+      "route": "/#/contact",
+      "access": "public"
+    },
+    {
+      "route": "/#/deluxe-membership",
+      "access": "public"
+    },
+    {
+      "route": "/#/forgot-password",
+      "access": "public"
+    },
+    {
+      "route": "/#/login",
+      "access": "public"
+    },
+    {
+      "route": "/#/photo-wall",
+      "access": "public"
+    },
+    {
+      "route": "/#/register",
+      "access": "public"
+    },
+    {
+      "route": "/#/search",
+      "access": "public"
+    },
+    {
+      "route": "/#/address/create",
+      "access": ["customer"],
+      "known": {
+        "key": "LOCAL-3",
+        "roles": ["anonymous"],
+        "expires": "2027-06-30"
+      }
+    },
+    {
+      "route": "/#/address/select",
+      "access": ["customer"],
+      "known": {
+        "key": "LOCAL-3",
+        "roles": ["anonymous"],
+        "expires": "2027-06-30"
+      }
+    },
+    {
+      "route": "/#/basket",
+      "access": ["customer"],
+      "known": {
+        "key": "LOCAL-3",
+        "roles": ["anonymous"],
+        "expires": "2027-06-30"
+      }
+    },
+    {
+      "route": "/#/complain",
+      "access": ["customer"],
+      "known": {
+        "key": "LOCAL-3",
+        "roles": ["anonymous"],
+        "expires": "2027-06-30"
+      }
+    },
+    {
+      "route": "/#/delivery-method",
+      "access": ["customer"],
+      "known": {
+        "key": "LOCAL-3",
+        "roles": ["anonymous"],
+        "expires": "2027-06-30"
+      }
+    },
+    {
+      "route": "/#/order-history",
+      "access": ["customer"],
+      "known": {
+        "key": "LOCAL-3",
+        "roles": ["anonymous"],
+        "expires": "2027-06-30"
+      }
+    },
+    {
+      "route": "/#/order-summary",
+      "access": ["customer"],
+      "known": {
+        "key": "LOCAL-3",
+        "roles": ["anonymous"],
+        "expires": "2027-06-30"
+      }
+    },
+    {
+      "route": "/#/payment/shop",
+      "access": ["customer"],
+      "known": {
+        "key": "LOCAL-3",
+        "roles": ["anonymous"],
+        "expires": "2027-06-30"
+      }
+    },
+    {
+      "route": "/#/privacy-security/two-factor-authentication",
+      "access": ["customer"],
+      "known": {
+        "key": "LOCAL-3",
+        "roles": ["anonymous"],
+        "expires": "2027-06-30"
+      }
+    }
+  ]
+}

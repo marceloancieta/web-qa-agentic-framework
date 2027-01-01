@@ -360,6 +360,7 @@ export function scaffoldFiles(plan) {
     [`${dir}/docs/app-notes.md`, appNotes(plan)],
     [`${dir}/a11y-known.json`, '[]\n'],
     [`${dir}/headers-known.json`, '[]\n'],
+    [`${dir}/structure-known.json`, '[]\n'],
     [`${dir}/fixtures.ts`, fixtures(plan)],
     [`${dir}/pages/home-page.ts`, homePage()],
     [`${dir}/specs/smoke/home.spec.ts`, smokeSpec(plan)],

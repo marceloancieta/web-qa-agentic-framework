@@ -1,0 +1,62 @@
+[
+  {
+    "rule": "no-h1",
+    "route": "/dashboard/reset-password",
+    "key": "LOCAL-68",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "shared-title",
+    "route": "/dashboard/reset-password",
+    "key": "LOCAL-68",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-h1",
+    "route": "/dashboard/store_UkLWZg9DAJ/products/translations",
+    "key": "LOCAL-86",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "shared-title",
+    "route": "/dashboard/store_UkLWZg9DAJ/products/translations",
+    "key": "LOCAL-86",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "shared-title",
+    "route": "/dashboard/store_UkLWZg9DAJ/settings/taxes",
+    "key": "LOCAL-86",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "shared-title",
+    "route": "/dashboard/store_UkLWZg9DAJ/settings/taxes/rates",
+    "key": "LOCAL-86",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-main",
+    "route": "/",
+    "key": "LOCAL-87",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-main",
+    "route": "/dashboard/login",
+    "key": "LOCAL-87",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-main",
+    "route": "/dashboard/forgot-password",
+    "key": "LOCAL-87",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-main",
+    "route": "/dashboard/reset-password",
+    "key": "LOCAL-87",
+    "expires": "2027-04-01"
+  }
+]

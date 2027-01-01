@@ -156,6 +156,7 @@ code is a fixed 300 px canvas, which fits the narrowest device project. The acco
 | G5 | After the code signs in, `totp_tmp_token` stays in local storage beside the session. | probe, 2026-11-24 | LOCAL-64 (S3) |
 | G6 | A failure message stays on screen after a later success: after a refused setup, the successful one shows "Failed to change 2FA setup…" beside the enabled text; the same after a refused removal. | probe, 2026-11-24 | LOCAL-65 (S3) |
 | G7 | An empty Initial Token says "The token appears to be invalid." rather than asking for it, and an empty Current Password says nothing. | probe, 2026-11-24 | LOCAL-66 (S4) |
+| G8 | The setup page opens without a session instead of sending the visitor to the login; its API refuses the visitor (`401`). The owner decided it should not open (2027-01-01), as for the basket. | the authorization sweep, 2027-01-01 | LOCAL-3, widened by a comment (2027-01-01) |
 
 ## Out of scope
 

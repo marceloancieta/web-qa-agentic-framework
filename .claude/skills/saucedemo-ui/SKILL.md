@@ -64,6 +64,9 @@ every other page keeps its elements and order at every width.
 | LOCAL-30 | the cart button is named "Cart, 1 items" with one product | TC-CART-15 |
 | LOCAL-33 | the documents carry none of the security headers, Strict-Transport-Security included | the headers sweep, through every entry of `apps/saucedemo/headers-known.json` |
 | LOCAL-36 | the Loading placeholders of the lazy-load catalogue have too little contrast | the accessibility sweep (`a11y-known.json`) |
+| LOCAL-83 | every page has the same title | `npm run lint:structure` (`structure-known.json`) |
+| LOCAL-84 | no page has a level 1 heading | `npm run lint:structure` (`structure-known.json`) |
+| LOCAL-85 | the three dynamic catalogue pages have no `main` landmark | `npm run lint:structure` (`structure-known.json`) |
 
 The site is public, so the ZAP lane refuses it whatever the environment says; its headers are read
 only by the headers sweep, which opens pages like any case.

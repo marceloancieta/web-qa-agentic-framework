@@ -151,7 +151,7 @@
             "recovery": { "command": "node scripts/app-service.mjs restart --pack juice-shop" },
             "ci": {
               "shards": 4,
-              "lanes": ["a11y", "visual", "web-vitals", "destructive", "zap"],
+              "lanes": ["a11y", "visual", "access", "web-vitals", "destructive", "zap"],
               "weekly": ["flake", "lighthouse"]
             },
             "actors": {

@@ -39,7 +39,14 @@ test('only the WebKit projects leave out @not-webkit', () => {
 test('a plain run leaves out destructive, quarantined, visual and sweep tests, and keeps the rest', () => {
   const filter = projectTagFilter('desktop', {});
   assert.equal(filter.grep, undefined);
-  for (const tag of ['@destructive', '@quarantine', '@visual', '@a11y-sweep', '@web-vitals']) {
+  for (const tag of [
+    '@destructive',
+    '@quarantine',
+    '@visual',
+    '@a11y-sweep',
+    '@web-vitals',
+    '@access-sweep',
+  ]) {
     assert.equal(runs(filter, `case ${tag}`), false, tag);
   }
   for (const title of [

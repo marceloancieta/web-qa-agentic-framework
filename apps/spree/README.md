@@ -35,7 +35,7 @@ storefront is not part of the pack.
 | `specs/a11y/` | the accessibility sweep over the app maps (`@a11y-sweep`), against `a11y-known.json` |
 | `specs/security/` | the security headers of the app maps' routes, against `headers-known.json` (ADR 0011) |
 | `specs/visual/`, `visual/`, `visual.css` | the visual cases, their baselines per device project, and what every comparison hides (ADR 0009) |
-| `a11y-known.json`, `headers-known.json`, `zap-known.json` | the known violations, header gaps and ZAP alerts, each with a tracker key and an expiry |
+| `a11y-known.json`, `headers-known.json`, `structure-known.json`, `zap-known.json` | the known violations, header gaps, gaps in the structure of a route and ZAP alerts, each with a tracker key and an expiry |
 | `docs/app-map.json`, `docs/app-map.admin.json` | the app maps, anonymous and as the admin |
 | `docs/app-notes.md` | sessions, the store's ids, the sample data, page behaviour |
 

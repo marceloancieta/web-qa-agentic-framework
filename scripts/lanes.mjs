@@ -9,6 +9,8 @@
  *                                                                worker, then each pack's recovery
  *   npm run lanes:flake -- [--repeat <n>] [playwright options]   the @quarantine cases <n> times
  *                                                                each (10), without retries
+ *   npm run lanes:access -- [playwright options]                 the @access-sweep tests: who
+ *                                                                reaches each route and call
  *   npm run lanes:web-vitals -- [playwright options]             the @web-vitals measurements on
  *                                                                one worker
  *
@@ -50,6 +52,8 @@ import { describeExit, exitCodeOf } from './lib/spawn.mjs';
 import {
   A11Y_SWEEP_LANE_ENV,
   A11Y_SWEEP_TAG,
+  ACCESS_SWEEP_LANE_ENV,
+  ACCESS_SWEEP_TAG,
   DESTRUCTIVE_LANE_ENV,
   DESTRUCTIVE_TAG,
   FAULT_LANE_ENV,
@@ -87,6 +91,8 @@ export const LANES = {
   },
   // The accessibility sweep over the app maps (helpers/a11y-sweep.ts): one test per route and role.
   a11y: { tag: A11Y_SWEEP_TAG, env: { [A11Y_SWEEP_LANE_ENV]: '1' } },
+  // The authorization sweep over the app maps (helpers/access-sweep.ts), inside the security scope.
+  access: { tag: ACCESS_SWEEP_TAG, env: { [ACCESS_SWEEP_LANE_ENV]: '1' } },
   // Web vitals against each pack's budget (helpers/web-vitals.ts): one worker, so no other browser
   // competes for the CPU while a visit is timed.
   'web-vitals': {

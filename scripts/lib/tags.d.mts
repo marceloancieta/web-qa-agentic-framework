@@ -11,6 +11,7 @@ export const TAGS: string[];
 export const VISUAL_TAG: string;
 export const A11Y_SWEEP_TAG: string;
 export const WEB_VITALS_TAG: string;
+export const ACCESS_SWEEP_TAG: string;
 export const MOCKED_TAG: string;
 export const KNOWN_GAP_TAG: string;
 export const QUARANTINE_TAG: string;
@@ -25,6 +26,7 @@ export const FLAKE_LANE_ENV: string;
 export const VISUAL_LANE_ENV: string;
 export const A11Y_SWEEP_LANE_ENV: string;
 export const WEB_VITALS_LANE_ENV: string;
+export const ACCESS_SWEEP_LANE_ENV: string;
 export const FAULT_LANE_ENV: string;
 export function projectTagFilter(
   formFactor: 'desktop' | 'tablet' | 'mobile',

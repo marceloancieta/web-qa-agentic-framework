@@ -1,0 +1,116 @@
+[
+  {
+    "rule": "shared-title",
+    "route": "*",
+    "key": "LOCAL-80",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-h1",
+    "route": "/#/",
+    "key": "LOCAL-5",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-h1",
+    "route": "/#/search",
+    "key": "LOCAL-5",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-h1",
+    "route": "/#/order-history",
+    "key": "LOCAL-11",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-h1",
+    "route": "/#/deluxe-membership",
+    "key": "LOCAL-81",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-main",
+    "route": "/#/2fa/enter",
+    "key": "LOCAL-82",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-main",
+    "route": "/#/about",
+    "key": "LOCAL-82",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-main",
+    "route": "/#/address/create",
+    "key": "LOCAL-82",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-main",
+    "route": "/#/address/select",
+    "key": "LOCAL-82",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-main",
+    "route": "/#/basket",
+    "key": "LOCAL-82",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-main",
+    "route": "/#/chatbot",
+    "key": "LOCAL-82",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-main",
+    "route": "/#/contact",
+    "key": "LOCAL-82",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-main",
+    "route": "/#/delivery-method",
+    "key": "LOCAL-82",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-main",
+    "route": "/#/deluxe-membership",
+    "key": "LOCAL-82",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-main",
+    "route": "/#/order-history",
+    "key": "LOCAL-82",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-main",
+    "route": "/#/order-summary",
+    "key": "LOCAL-82",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-main",
+    "route": "/#/payment/shop",
+    "key": "LOCAL-82",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-main",
+    "route": "/#/photo-wall",
+    "key": "LOCAL-82",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-main",
+    "route": "/#/privacy-security/two-factor-authentication",
+    "key": "LOCAL-82",
+    "expires": "2027-04-01"
+  }
+]
