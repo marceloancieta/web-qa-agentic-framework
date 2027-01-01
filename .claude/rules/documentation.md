@@ -46,6 +46,7 @@ Each fact has one owner. Other files link to it or name it; they never restate i
 | Which reporters a run may start with | `helpers/require-redaction.ts` |
 | Where an application departs from what it shows | `apps/<pack>/docs/app-notes.md` |
 | The security header and cookie rules | `helpers/security-headers.ts`; the decision in ADR 0011 |
+| What the structure of a route must have, and which addresses are one page | `scripts/lint-structure.mjs`; the addresses in `apps/<pack>/app.json` `app_map.same_page` |
 | On which devices a known gap or a fault exists: the names a list takes and how they match | `scripts/lib/gap-devices.mjs`; for a case in its Defect cell and its arm, compared by `lint-suite` |
 | Which packs a lane or a publication takes in an environment | `scripts/lib/pack-selection.mjs` |
 | How the application of a pack is started, and what its folder may hold | `scripts/lib/app-service.mjs` and `scripts/lib/compose.mjs`; the decision in ADR 0020 |

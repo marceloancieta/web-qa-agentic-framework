@@ -44,7 +44,7 @@ Like every existing actor of the pack, these two need their variables in every r
 | `specs/login/`, `specs/inventory/`, `specs/cart/` | each feature's automated cases |
 | `specs/visual/`, `visual/` | the visual cases and their baselines, one per device project (ADR 0009) |
 | `specs/security/` | the security headers of the app maps' routes, against `headers-known.json` (ADR 0011) |
-| `a11y-known.json`, `headers-known.json` | the known violations and header gaps, each with a tracker key and an expiry |
+| `a11y-known.json`, `headers-known.json`, `structure-known.json` | the known violations, header gaps and gaps in the structure of a route, each with a tracker key and an expiry |
 | `specs/smoke/` | the home page smoke and the sign-in smoke of the harness (no case ids) |
 | `specs/a11y/` | the accessibility sweep over the app maps |
 | `specs/perf/` | the web vitals (`@web-vitals`) of the login page, a few anonymous visits; only `npm run lanes:web-vitals` selects them (ADR 0012) |

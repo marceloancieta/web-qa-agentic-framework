@@ -103,6 +103,11 @@ export interface AppManifest {
      * only `GET`, `HEAD` and `OPTIONS` pass there (scripts/lib/read-scope.mjs).
      */
     read_origins?: string[];
+    /**
+     * Groups of routes that are addresses of one page, `*` for any text without a slash, so that
+     * their one title is no finding (`npm run lint:structure`, which checks the format).
+     */
+    same_page?: string[][];
   };
 }
 

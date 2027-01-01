@@ -84,6 +84,8 @@ Sidebar", `settings_navigation` is where the settings change their navigation, a
 | `LOCAL-68` | reset password page: no heading, and the title does not name the page (S3) | TC-PWRESET-21 |
 | `LOCAL-69` | reset password page: a dead link shows the form and is refused only on submit (S4) | TC-PWRESET-24 |
 | `LOCAL-79` | sidebar: the user menu button is named differently from its text (S3) | the accessibility sweep (`a11y-known.json`) |
+| `LOCAL-86` | the translations page has no heading and its title names no page; the two tax pages share a title (S3) | `npm run lint:structure` (`structure-known.json`) |
+| `LOCAL-87` | login and password reset pages: no `main` landmark (S4) | `npm run lint:structure` (`structure-known.json`) |
 
 ## Accessibility baseline
 

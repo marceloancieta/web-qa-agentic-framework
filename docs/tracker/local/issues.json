@@ -1,5 +1,5 @@
 {
-  "next": 80,
+  "next": 88,
   "issues": {
     "LOCAL-1": {
       "title": "Basket: a customer can read another customer's basket by its id",
@@ -910,6 +910,94 @@
       "labels": [
         "ui",
         "severity:S3"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-80": {
+      "title": "Juice Shop: every page has the same title",
+      "body": "**What happens.** Every page has the document title \"OWASP Juice Shop\": the catalogue, the basket, the login and the 17 other routes of the app maps.\n\n**What should happen.** The title says which page it is (WCAG 2.1 SC 2.4.2 Page Titled, level A), so that a browser tab, a history entry or a screen reader tells two pages apart. For example, \"Login - OWASP Juice Shop\".\n\n**Steps**\n1. Open `<base_url>/#/login`, then `<base_url>/#/search`.\n2. Compare the titles of the two tabs.\n\n**Devices.** desktop-chromium; the title does not depend on the layout.\n\n**Evidence.** `npm run lint:structure` over the tracked app maps, and a read-only walk of the same pages on 2027-01-01 that matched them.\n\n**Severity S3**: the page itself says where the user is, through its content.\n",
+      "labels": [
+        "ui",
+        "severity:S3"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-81": {
+      "title": "Deluxe membership: the page has no heading",
+      "body": "**What happens.** `<base_url>/#/deluxe-membership` has no heading of any level, signed in or not. The name of the page and its offer are plain text.\n\n**What should happen.** The title of the page is a level 1 heading (WCAG 2.1 SC 1.3.1 Info and Relationships, level A), as on the login or the basket, so that a screen reader user can jump to it.\n\n**Steps**\n1. Open `<base_url>/#/deluxe-membership`.\n2. List the headings of the page in the accessibility tree: there are none.\n\n**Devices.** desktop-chromium.\n\n**Evidence.** `npm run lint:structure` over the tracked app maps, and a read-only walk of the same pages on 2027-01-01 that matched them.\n\n**Severity S3**: the content can still be read in order. The same lack is in LOCAL-5 (search) and LOCAL-11 (order history).\n",
+      "labels": [
+        "ui",
+        "severity:S3"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-82": {
+      "title": "Juice Shop: 14 pages have no main landmark",
+      "body": "**What happens.** 14 routes have no `main` landmark: `/#/2fa/enter`, `/#/about`, `/#/address/create`, `/#/address/select`, `/#/basket`, `/#/chatbot`, `/#/contact`, `/#/delivery-method`, `/#/deluxe-membership`, `/#/order-history`, `/#/order-summary`, `/#/payment/shop`, `/#/photo-wall` and `/#/privacy-security/two-factor-authentication`. The catalogue, the login, the registration, the password reset and the complaint page have one.\n\n**What should happen.** The main content of each page is inside a `main` landmark (WAI-ARIA landmark practice; one way to meet WCAG 2.1 SC 2.4.1 Bypass Blocks), so that a screen reader user can skip the toolbar.\n\n**Steps**\n1. Open `<base_url>/#/about`.\n2. List the landmarks in the accessibility tree: none is `main`.\n\n**Devices.** desktop-chromium.\n\n**Evidence.** `npm run lint:structure` over the tracked app maps, and a read-only walk of the same pages on 2027-01-01 that matched them.\n\n**Severity S4**: 11 of the 14 have a level 1 heading, which is another way to reach the content.\n",
+      "labels": [
+        "ui",
+        "severity:S4"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-83": {
+      "title": "Swag Labs: every page has the same title",
+      "body": "**What happens.** Every page has the document title \"Swag Labs\": the login, the product list, a product, the cart and the dynamic catalogue.\n\n**What should happen.** The title says which page it is (WCAG 2.1 SC 2.4.2 Page Titled, level A), such as \"Your Cart - Swag Labs\".\n\n**Steps**\n1. Sign in and open `<base_url>/inventory.html`, then `<base_url>/cart.html`.\n2. Compare the titles of the two pages.\n\n**Devices.** desktop-chromium; the title does not depend on the layout.\n\n**Evidence.** `npm run lint:structure` over the tracked app maps, and a read-only walk of the same pages on 2027-01-01 that matched them.\n\n**Severity S3**: the page itself says where the user is, through its content.\n",
+      "labels": [
+        "ui",
+        "severity:S3"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-84": {
+      "title": "Swag Labs: no page has a level 1 heading",
+      "body": "**What happens.** No page has a level 1 heading. The login has two level 4 headings, about the accepted users and the password; the product list, a product, the cart and the dynamic catalogue have no heading at all. The title of each page, such as \"Products\" or \"Your Cart\", is plain text.\n\n**What should happen.** The title of each page is a level 1 heading (WCAG 2.1 SC 1.3.1 Info and Relationships, level A).\n\n**Steps**\n1. Sign in and open `<base_url>/cart.html`.\n2. List the headings in the accessibility tree: there are none.\n\n**Devices.** desktop-chromium.\n\n**Evidence.** `npm run lint:structure` over the tracked app maps, and a read-only walk of the same pages on 2027-01-01 that matched them.\n\n**Severity S3**: the content can still be read in order.\n",
+      "labels": [
+        "ui",
+        "severity:S3"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-85": {
+      "title": "Dynamic catalog: the three pages have no main landmark",
+      "body": "**What happens.** `/dynamic-catalog-lazy-load.html`, `/dynamic-catalog-slider.html` and `/dynamic-catalog-spinner.html` have a banner and a footer but no `main` landmark. The other pages of the application have one.\n\n**What should happen.** The catalogue is inside a `main` landmark, as on `/inventory.html` (WAI-ARIA landmark practice; one way to meet WCAG 2.1 SC 2.4.1 Bypass Blocks).\n\n**Steps**\n1. Sign in and open `<base_url>/dynamic-catalog-slider.html`.\n2. List the landmarks in the accessibility tree: none is `main`.\n\n**Devices.** desktop-chromium.\n\n**Evidence.** `npm run lint:structure` over the tracked app maps, and a read-only walk of the same pages on 2027-01-01 that matched them.\n\n**Severity S4**: the header before the content is short.\n",
+      "labels": [
+        "ui",
+        "severity:S4"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-86": {
+      "title": "Spree dashboard: the translations page has no heading and its title names no page, and the two tax pages share a title",
+      "body": "**What happens.** `<base_url>/dashboard/store_<id>/products/translations` has no heading, and its document title is only \"Spree Admin\". The pages `.../settings/taxes` and `.../settings/taxes/rates`, one for the tax categories and the other for the rates, share the title \"Taxes · Spree Admin\".\n\n**What should happen.** The title says which page it is (WCAG 2.1 SC 2.4.2 Page Titled, level A) and its name is a level 1 heading (SC 1.3.1), as on the other pages of the dashboard.\n\n**Steps**\n1. Sign in as an admin and open the translations page of the products.\n2. Read the title of the tab and list the headings: the title names no page and there is no heading.\n3. Open the two tax pages and compare their titles.\n\n**Devices.** desktop-chromium (local environment).\n\n**Evidence.** `npm run lint:structure` over the tracked app maps, and a read-only walk of the same pages on 2027-01-01 that matched them.\n\n**Severity S3**: the content can still be read. LOCAL-68 is the same lack on the reset password page.\n",
+      "labels": [
+        "ui",
+        "severity:S3"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-87": {
+      "title": "Spree login and password reset pages: no main landmark",
+      "body": "**What happens.** The pages shown without a session, `/dashboard/login`, `/dashboard/forgot-password` and `/dashboard/reset-password`, have no `main` landmark. The pages of the dashboard have one.\n\n**What should happen.** The form is inside a `main` landmark (WAI-ARIA landmark practice).\n\n**Steps**\n1. Without a session, open `<base_url>/dashboard/login`.\n2. List the landmarks in the accessibility tree: none is `main`.\n\n**Devices.** desktop-chromium (local environment).\n\n**Evidence.** `npm run lint:structure` over the tracked app maps, and a read-only walk of the same pages on 2027-01-01 that matched them.\n\n**Severity S4**: each page holds little more than its form.\n",
+      "labels": [
+        "ui",
+        "severity:S4"
       ],
       "status": "open",
       "category": "open",

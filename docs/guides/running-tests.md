@@ -100,6 +100,12 @@ The security headers of each pack's documents are checked in every run, not in a
 `apps/<pack>/specs/security/headers.spec.ts` opens one route per document of the app maps and fails
 on a gap its `headers-known.json` does not list (`helpers/security-headers.ts` names the rules).
 
+The structure of each route is checked without a browser: `npm run lint:structure`, a step of the
+gates, reads the app maps and fails on a route without a title, a title of its own, a level 1
+heading or a `main` landmark that `structure-known.json` does not list. The axe tags of the
+accessibility lane report none of these. It is as current as the maps are; the drift lane below says
+when they are not.
+
 Baselines are design, not execution: only the automate phase rewrites them, with
 `npm run lanes:visual -- --phase automate --update`, and the diff images are shown at its gate.
 

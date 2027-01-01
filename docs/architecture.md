@@ -121,6 +121,7 @@ web-qa-agentic-framework/
     design-tokens.json       optional: the design system's tokens the design cases compare with
     a11y-known.json          known violations with a tracker key and an expiry
     headers-known.json       known security header gaps, the same way
+    structure-known.json     known gaps in the title, heading or main landmark of a route, the same way
     access.json              who may reach each route and API call of the app maps
     zap-known.json           accepted ZAP alerts with a tracker key, an expiry and a reason
     faults.json              optional: runs against known faults and the cases that must fail there

@@ -77,6 +77,7 @@ test('the skeleton checks its security headers from the first run', () => {
   assert.match(headers, /await securityHeaders\.expectNoNewGaps\(page\)/);
   assert.deepEqual(lintHarness(headers, path), []);
   assert.deepEqual(JSON.parse(files['apps/book-store/headers-known.json']), []);
+  assert.deepEqual(JSON.parse(files['apps/book-store/structure-known.json']), []);
 });
 
 test('the pack skill is the template example with the pack filled in', () => {

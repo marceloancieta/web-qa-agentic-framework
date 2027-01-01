@@ -1,0 +1,32 @@
+[
+  {
+    "rule": "shared-title",
+    "route": "*",
+    "key": "LOCAL-83",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-h1",
+    "route": "*",
+    "key": "LOCAL-84",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-main",
+    "route": "/dynamic-catalog-lazy-load.html",
+    "key": "LOCAL-85",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-main",
+    "route": "/dynamic-catalog-slider.html",
+    "key": "LOCAL-85",
+    "expires": "2027-04-01"
+  },
+  {
+    "rule": "no-main",
+    "route": "/dynamic-catalog-spinner.html",
+    "key": "LOCAL-85",
+    "expires": "2027-04-01"
+  }
+]

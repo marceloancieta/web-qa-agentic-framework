@@ -16,8 +16,8 @@
  *     code blocks and HTML comments, which hold examples and reviewer notes.
  *   specs/**\/*.spec.ts: the first argument of a `knownGap(...)` call, read through the syntax tree.
  *     Comments, strings, a `test.fail` reason of its own and a method of that name do not count.
- *   a11y-known.json, headers-known.json, zap-known.json: the `key` field of each entry. A key
- *     mentioned in another field does not count.
+ *   a11y-known.json, headers-known.json, structure-known.json, zap-known.json: the `key` field of
+ *     each entry. A key mentioned in another field does not count.
  *
  * A gap that exists on some devices only (scripts/lib/gap-devices.mjs) is reported with them, so
  * the person who revisits it knows where to look.
@@ -60,7 +60,12 @@ export const FIXTURES = join(import.meta.dirname, '__fixtures__', 'cited-status'
 /** Trackers whose issues are a file in the repository, so reading them needs no network. */
 export const OFFLINE_PROVIDERS = ['local'];
 /** The baselines of a pack whose entries cite a key in their `key` field. */
-export const CITING_BASELINES = ['a11y-known.json', 'headers-known.json', 'zap-known.json'];
+export const CITING_BASELINES = [
+  'a11y-known.json',
+  'headers-known.json',
+  'structure-known.json',
+  'zap-known.json',
+];
 
 const FENCE = /^\s*(```|~~~)/;
 const KNOWN_GAP = 'knownGap';
