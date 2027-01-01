@@ -187,6 +187,27 @@ production is always a list. Each case that ran under an exception carries it as
 `production-writes` annotation, and the quality gate's summary repeats it. Exploratory sessions and
 the Lighthouse lane never run in production, with or without one.
 
+### Declare what a security check may send
+
+An active security check sends requests the application's own pages would not send: another user's
+ids, headers a server must not trust, files that should not be served. It runs only where the pack's
+entry declares its scope, a local application included, and never in production
+([ADR 0022](../adr/0022-declared-security-scope.md)):
+
+```json
+"security_scope": {
+  "hosts": ["https://<QA HOST>"],
+  "checks": ["authorization", "untrusted-headers", "session", "exposure"],
+  "max_requests_per_minute": 60,
+  "authorization": "<REFERENCE TO THE WRITTEN PERMISSION>",
+  "expires": "<YYYY-MM-DD>"
+}
+```
+
+Get the permission in writing from whoever answers for the system, and list only the hosts and the
+kinds it covers. Without a scope, or once it expired, a check is refused before its first request.
+The scope allows no write: `allow_writes` still decides those.
+
 ### Hide personal data from the evidence
 
 Three declarations say what no trace, report or attachment of the pack may show:

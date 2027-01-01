@@ -497,6 +497,43 @@
             }
           }
         },
+        "security_scope": {
+          "description": "What the active security checks may send to the pack here, and who allowed it (ADR 0022). Without it, once it expired, or in a production environment, every active check is refused before its first request. It allows no write: allow_writes still decides those.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["hosts", "checks", "max_requests_per_minute", "authorization", "expires"],
+          "properties": {
+            "hosts": {
+              "description": "The exact origins a check may contact, without wildcards; no other host is contacted.",
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "type": "string", "pattern": "^https?://[^/*?#@]+$" }
+            },
+            "checks": {
+              "description": "The kinds of active check allowed (scripts/lib/security-scope.mjs).",
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "enum": ["authorization", "untrusted-headers", "session", "exposure"] }
+            },
+            "max_requests_per_minute": {
+              "description": "The most requests all the processes of a run send in a minute, evenly spread.",
+              "type": "integer",
+              "minimum": 1
+            },
+            "authorization": {
+              "description": "A reference to the written permission, never its text: the file may be shared.",
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "expires": {
+              "description": "The last day it holds, YYYY-MM-DD.",
+              "type": "string",
+              "format": "date"
+            }
+          }
+        },
         "ci": {
           "description": "What the pipelines run of this pack in this environment (npm run ci:plan). Left out: its specs in one shard and no lane.",
           "type": "object",

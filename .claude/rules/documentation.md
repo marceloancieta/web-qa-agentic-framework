@@ -35,6 +35,7 @@ Each fact has one owner. Other files link to it or name it; they never restate i
 | Cookies every context of a pack starts with | `apps/<pack>/app.json` `cookies` |
 | What a run may write in an environment, and what a declared write looks like | `scripts/lib/write-policy.mjs`, applied by `helpers/write-guard.ts`; the decision in ADR 0019 |
 | Which environment is production, and when a run may write there | `scripts/lib/production.mjs`; its exceptions in qa-config `production_exception` |
+| What an active security check may send, where and with whose permission | qa-config `security_scope`; read by `scripts/lib/security-scope.mjs`, applied by `scripts/lib/scoped-client.mjs`; the decision in ADR 0022 |
 | How a shared setting is put back, and what a run leaves on record | `helpers/shared-settings.ts` and `scripts/lib/setting-holds.mjs`; for a pack in `docs/guides/adding-an-app-pack.md` |
 | How long a session a person saved lasts, and what of it is kept | `apps/<pack>/app.json` `saved_session`; read by `scripts/lib/saved-session.mjs`; the decision in ADR 0021 |
 | What a simulated session holds and which requests its mocks must answer | `helpers/simulated-session.ts`, over `apps/<pack>/simulated-sessions.json` |

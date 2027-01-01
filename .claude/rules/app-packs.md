@@ -26,6 +26,9 @@ that does. ADR 0005 gives the layers, ADR 0008 the configuration.
   other write is aborted and fails its case. In production, writing also needs the entry's
   `production_exception`. Never widen a list or `allow_writes`, or write an exception, without the
   user asking for it.
+- **Active security checks** run only inside the entry's `security_scope` (ADR 0022), never in
+  production. It records a permission somebody gave in writing: never write one, widen it or renew
+  its expiry without the user giving you the reference.
 - **Accounts** are named by the pack's `actors`: `provisioned` accounts are created during the run
   through the pack's API, one per worker, or one per test with `actor(role, { fresh: true })` for a
   case that changes what its account holds; `existing` accounts name the variables that hold their
