@@ -386,7 +386,13 @@ export function writeScaffold(plan, root = REPO_ROOT) {
   }
   const written = files.map(([path]) => path);
   const tracked = join(root, TRACKED_CONFIG);
-  const config = existsSync(tracked) ? withPackEntry(readFileSync(tracked, 'utf8'), plan) : null;
+  let config;
+  try {
+    config = withPackEntry(readFileSync(tracked, 'utf8'), plan);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    return written;
+  }
   if (config === null) return written;
   writeFileSync(tracked, config);
   return [...written, TRACKED_CONFIG];
