@@ -126,8 +126,8 @@ export function refusedFile(text: string): string | null {
 
 /**
  * Whether a console line is the browser's word on a report-only Content Security Policy, which
- * blocks nothing. Chromium logs an error for a frame or a form and a plain message for the rest;
- * Firefox and WebKit log an error for every directive. Chromium and WebKit also complain about the
+ * blocks nothing. Chromium has a line of its own for a frame or a form (an error until 160,
+ * information from 161) and a plain message for the rest, which is not noted; Firefox and WebKit log an error for every directive. Chromium and WebKit also complain about the
  * policy itself (a directive it ignores, no `report-to`). The start of the line is matched, so an
  * application that logs an error of its own quoting one stays a problem, and the line of an
  * enforced policy has none of these forms. `Unrecognized Content-Security-Policy directive` does not say
@@ -273,11 +273,13 @@ export function watchPageHealth(page: Page, options: PageHealthOptions = {}): Pa
     // The browser's own "Failed to load resource" lines repeat what the request checks below
     // already judge (and would flag third-party hosts a mock blocked on purpose).
     if (message.text().startsWith('Failed to load resource')) return;
-    if (message.type() === 'error' && !matches(message.text(), options.allowConsole)) {
-      if (reportOnlyPolicy(message.text())) {
+    // Whatever its type: Chromium 161 writes as information what was an error before.
+    if (reportOnlyPolicy(message.text())) {
+      if (!matches(message.text(), options.allowConsole))
         note({ kind: 'report-only-policy', detail: message.text().trim() });
-        return;
-      }
+      return;
+    }
+    if (message.type() === 'error' && !matches(message.text(), options.allowConsole)) {
       const problem: HealthProblem = { kind: 'console-error', detail: message.text() };
       const urls = unansweredRequestUrls(message.text(), page.url());
       if (urls) blamed.set(problem, urls);
