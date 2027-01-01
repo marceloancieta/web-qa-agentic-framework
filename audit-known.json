@@ -22,17 +22,5 @@
     "package": "minimatch",
     "reason": "Fixed in minimatch 11.0.14 (2026-12-17); the override moves to 11.0.25 on 2027-01-08, with the advisories above. Development tooling (eslint, typescript-eslint, Stryker, Allure) that matches the repository's own patterns, not input from others. Reviewed 2026-12-31.",
     "expires": "2027-01-12"
-  },
-  {
-    "advisory": "GHSA-8862-65x6-997w",
-    "package": "ws",
-    "reason": "Fixed in ws 8.23.4 (2026-12-18), inside the 14-day cooldown until 2027-01-01; the override in package.json moves to it then. Only puppeteer-core inside Lighthouse uses it, as the client of the Chrome that the lane starts on the same machine; it reads no frames from others. Reviewed 2026-12-31.",
-    "expires": "2027-01-05"
-  },
-  {
-    "advisory": "GHSA-25qv-j4h4-x525",
-    "package": "ws",
-    "reason": "Fixed in ws 8.23.4 (2026-12-18), inside the 14-day cooldown until 2027-01-01; the override in package.json moves to it then. Only puppeteer-core inside Lighthouse uses it, as the client of the Chrome that the lane starts on the same machine; it reads no frames from others. Reviewed 2026-12-31.",
-    "expires": "2027-01-05"
   }
 ]
