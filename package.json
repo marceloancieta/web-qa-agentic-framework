@@ -97,24 +97,24 @@
     "gates": "node scripts/run-steps.mjs lint format:check types:check config:check lint:install-scripts test:hooks test:scripts lint:qa coverage:status traceability \"cited-status -- --offline\" test:unit scan:denylist:self-test scan:denylist scan:denylist:history lint:docs:history scan:secrets"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "^1.18.0",
+    "@anthropic-ai/sdk": "^1.22.0",
     "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "^1.64.1",
+    "@playwright/test": "^1.66.1",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/tap-runner": "^10.1.1",
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "adm-zip": "^0.6.1",
     "allure": "^3.34.1",
     "allure-js-commons": "^3.16.0",
     "allure-playwright": "^3.14.0",
-    "eslint": "^10.16.0",
+    "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "globals": "^17.15.0",
-    "lighthouse": "13.7.0",
-    "prettier": "^3.10.2",
+    "lighthouse": "13.9.0",
+    "prettier": "^3.10.3",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.75.0"
+    "typescript-eslint": "^8.76.0"
   },
   "dependencies": {
     "ajv": "^8.20.0",

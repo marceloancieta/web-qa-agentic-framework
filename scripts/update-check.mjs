@@ -30,7 +30,7 @@ import { describeExit, exitCodeOf } from './lib/spawn.mjs';
 const TOOL = 'update-check';
 const TAG = /^v(\d+)\.(\d+)\.(\d+)$/;
 
-/** The updater of the later release, which a project of v0.4.0 or before takes first. */
+/** The updater of the later release, which only a project of v0.4.0 takes first. */
 const UPDATER = [
   'scripts/framework-update.mjs',
   'scripts/remove-app.mjs',
@@ -90,16 +90,18 @@ export function checkUpdate({
     git('init', '-q', '--initial-branch=main'),
     git('add', '-A'),
     commit(`chore: start from web-qa ${last}`),
-    git('fetch', '-q', '--no-tags', upstream, `refs/tags/${next}`),
-    git('checkout', 'FETCH_HEAD', '--', ...UPDATER),
+    // From v0.5.0 on a project updates itself. Taking the updater first would also leave nothing to
+    // commit when the two releases hold the same one, and git fails an empty commit.
     ...(last === 'v0.4.0'
       ? [
+          git('fetch', '-q', '--no-tags', upstream, `refs/tags/${next}`),
+          git('checkout', 'FETCH_HEAD', '--', ...UPDATER),
           git('rm', '-r', '-q', '--', ...LEFTOVERS),
           git('rm', '-r', '-q', '--', ...packs),
           git('checkout', 'FETCH_HEAD', '--', ...packs),
+          commit(`chore: take the updater of web-qa ${next}`),
         ]
       : []),
-    commit(`chore: take the updater of web-qa ${next}`),
     npm('ci', '--ignore-scripts', '--no-audit', '--no-fund'),
     npm('run', 'framework:update', '--', '--repository', upstream, '--to', next, '--write'),
     git('add', '-A'),

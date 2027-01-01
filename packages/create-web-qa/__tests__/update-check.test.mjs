@@ -48,6 +48,15 @@ test('only a project of v0.4.0 takes the examples again and removes what it shou
   assert.ok(check().calls.includes('npm run examples:remove -- --write'));
 });
 
+test('a later project updates itself: no commit comes before the update, where it would be empty', () => {
+  const calls = [];
+  const run = (command, args) => (calls.push([command, ...args].join(' ')), ok);
+  checkUpdate({ dir: 'w', upstream: 'c', last: 'v0.5.0', next: 'v0.6.0', run, has: () => true });
+  const update = calls.findIndex((line) => line.includes('framework:update'));
+  assert.equal(calls.slice(0, update).filter((line) => line.includes(' commit ')).length, 1);
+  assert.ok(!calls.some((line) => line.includes('FETCH_HEAD')));
+});
+
 test('a conflict, a failed step or a missing record fails it', () => {
   const failed = check({ 'npm run framework:update': { ...ok, status: 1 } });
   assert.equal(failed.code, 1);

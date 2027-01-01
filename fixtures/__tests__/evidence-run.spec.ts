@@ -161,6 +161,14 @@ const isMedia = ({ bytes }: Piece): boolean =>
     bytes.toString('latin1', 0, 4).startsWith(magic),
   );
 
+/** What an attachment shows in place of a value that identifies a person. */
+const PSEUDONYM = /^anon:[0-9a-f]{12}$/;
+
+interface StoredItem {
+  name: string;
+  value: string;
+}
+
 interface JsonReport {
   suites: {
     specs: {
@@ -208,23 +216,30 @@ test('a run holds no value of the session it opened and none the pack hides', as
     expect(bytes.toString('utf8').includes(`"${first} ",["B",{},"${bold}"]`), where).toBe(false);
 
   // The evidence is there and still reads: what looks like a hidden value but is not stays.
-  const states = traces
+  // Playwright wrote the session of a context in its trace until 1.65; from 1.66 on it does not.
+  const contexts = traces
     .flatMap(({ bytes }) => bytes.toString('utf8').split('\n'))
-    .filter((line) => /"type":"context-options".*"storageState"/.test(line));
+    .filter((line) => line.includes('"type":"context-options"'));
+  expect(contexts.length).toBeGreaterThan(0);
+  for (const line of contexts) expect(line).not.toContain('storageState');
+  // The session a case attaches itself is hidden value by value.
+  const states = pieces.flatMap(({ bytes }) => {
+    const text = bytes.toString('utf8');
+    return /^\s*\{\s*"saved":/.test(text)
+      ? [JSON.parse(text) as { saved: { origins: { localStorage: StoredItem[] }[] } }]
+      : [];
+  });
   expect(states.length).toBeGreaterThan(0);
-  for (const line of states) {
-    const { options } = JSON.parse(line) as {
-      options: { storageState: { origins: { localStorage: { name: string; value: string }[] }[] } };
-    };
-    const kept = options.storageState.origins[0]?.localStorage ?? [];
-    expect(kept.map(({ name }) => name)).toEqual(['token', 'profile', 'consent']);
-    expect(kept[0]?.value).toBe('***');
-    expect(JSON.parse(kept[1]?.value ?? '')).toEqual({
-      email: '***',
+  for (const { saved } of states) {
+    const kept = new Map(saved.origins[0]?.localStorage.map(({ name, value }) => [name, value]));
+    expect([...kept.keys()].sort()).toEqual(['consent', 'profile', 'token']);
+    expect(kept.get('token')).toBe('***');
+    expect(JSON.parse(kept.get('profile') ?? '')).toEqual({
+      email: expect.stringMatching(PSEUDONYM),
       theme: 'dark',
       auth: { access_token: '***', session_note: '***' },
     });
-    expect(kept[2]?.value, 'a flag under an identity key').toBe('***');
+    expect(kept.get('consent'), 'a flag under an identity key').toMatch(PSEUDONYM);
   }
   expect(holding(pieces, '[\\"bid\\",\\"7\\"]'), 'a short value beside its key').toEqual([]);
   for (const readable of ['Your order is ready: true', 'the answer is true', 'order 1042'])
