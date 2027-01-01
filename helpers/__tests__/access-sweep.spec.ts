@@ -39,7 +39,7 @@ function shop(serve: (asked: Asked) => number | [number, string]) {
         sessionOf: async (role) => (role === 'anonymous' ? null : session(role)),
         otherOf: async (role) => session(`other-${role}`),
         ownedBy: async (role, { call }) =>
-          call.includes('*') ? call.slice(4).replace('*', role) : null,
+          call.includes('*') ? call.slice(4).replaceAll('*', role) : null,
         today: '2027-01-01',
       },
     );
