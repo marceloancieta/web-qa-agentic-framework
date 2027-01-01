@@ -5,6 +5,33 @@ All notable changes to this project are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and each section is generated from the
 commit history by `scripts/changelog.mjs`.
 
+## [0.5.0] - 2027-01-01
+
+### Breaking changes
+
+- **feat(core):** an environment stops the writes it does not allow (#100) (CORE-24, GATE-31, CORE-28) `714491d`
+- **feat(core):** a verdict that can be trusted (#102) (GATE-37, GATE-38, GATE-26, GATE-29, GATE-36, GATE-27) `522e0c7`
+- **feat(core):** lanes, gaps and linters that say what they cover (#105) (CORE-35, CORE-38, CORE-31, CORE-29, GATE-34, GATE-28) `a50be3c`
+  - BREAKING CHANGE: a lane or a tm command that names a pack the active environment does not configure, or an environment that configures none, is refused with exit 2.
+- **feat(scripts):** a project holds only its own packs, and its pipelines run them (#107) (FUT-23, CI-18) `922857b`
+  - BREAKING CHANGE: juice-shop:up, juice-shop:down, spree:up, spree:down and ci:spree are replaced by app:up, app:down and ci:pack with --pack <pack>. The Jenkinsfile has no SHARDS parameter. npm create web-qa no longer includes the example packs.
+- **fix(core):** the evidence of a run keeps no session or personal data (#101) (CORE-22, CORE-39, CORE-34) `7c2ecd4`
+
+### Features
+
+- **core:** a session a script cannot start is saved by a person or simulated (#104) (CORE-25, CORE-30) `225421c`
+- **scripts:** a generated project passes its gates (#103) (FUT-21, GATE-35, FUT-22, CORE-26, CI-16) `b12920f`
+- **scripts:** a page is seen as a role, and the map says what it blocked (#106) (CORE-23, CORE-33) `8d6040e`
+- **scripts:** a generated project is tried beyond its gates, and so is its update (#108) (CI-17) `a6df95d`
+
+### Fixes
+
+- **scripts:** a project made on Windows keeps its hooks, and its gates hold under load (#109) (GATE-42, GATE-43) `30e7eb6`
+
+### Other
+
+- **docs(backlog):** plan v0.5.0 and v0.6.0 (#99) (FUT-21) `2a62382`
+
 ## [0.4.0] - 2026-12-24
 
 ### Features
