@@ -201,7 +201,12 @@
     },
     {
       "route": "/#/complain",
-      "access": ["customer"]
+      "access": ["customer"],
+      "known": {
+        "key": "LOCAL-3",
+        "roles": ["anonymous"],
+        "expires": "2027-06-30"
+      }
     },
     {
       "route": "/#/delivery-method",
@@ -241,7 +246,12 @@
     },
     {
       "route": "/#/privacy-security/two-factor-authentication",
-      "access": ["customer"]
+      "access": ["customer"],
+      "known": {
+        "key": "LOCAL-3",
+        "roles": ["anonymous"],
+        "expires": "2027-06-30"
+      }
     }
   ]
 }
