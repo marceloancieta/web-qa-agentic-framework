@@ -127,6 +127,9 @@ cases that check them run as known gaps. The registries' Defect column says whic
 | LOCAL-80 (S3) | every page has the same title (`structure-known.json`, like the next two) |
 | LOCAL-81 (S3) | the Deluxe membership page has no heading |
 | LOCAL-82 (S4) | 14 pages have no `main` landmark |
+| LOCAL-89 (S2) | `/ftp/` lists the files of a folder to anyone (`exposure-known.json`, like the next two) |
+| LOCAL-90 (S3) | `/metrics` shows internal metrics without a session |
+| LOCAL-91 (S3) | a malformed address shows a stack trace and the version of Express |
 
 ## Accessibility baseline
 

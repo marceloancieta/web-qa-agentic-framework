@@ -413,3 +413,25 @@ test.describe('the security headers check', () => {
     );
   });
 });
+
+test.describe('the third-party check', () => {
+  test('passes a page that loads only its own, and fails one that asks another origin', async ({
+    actor,
+    fakeApp,
+    page,
+    thirdParties,
+  }) => {
+    await expect(thirdParties.expectNoneNew(page)).rejects.toThrow(/shows no route of/);
+    await page.goto(`${fakeApp.url}/headers`);
+    expect((await thirdParties.expectNoneNew(page)).new).toEqual([]);
+
+    // The script of this page is on a host the pack blocks: it is asked for, so it is listed.
+    const customer = await actor();
+    await customer.page.goto('/products');
+    await expect(thirdParties.expectNoneNew(customer.page)).rejects.toThrow(
+      /^2 new third-party finding\(s\) on \/products:\n {2}new-script http:\/\/127\.0\.0\.2:9\/tag\.js: /,
+    );
+    const blank = await customer.context.newPage();
+    await expect(thirdParties.expectNoneNew(blank)).rejects.toThrow(/is not recorded/);
+  });
+});

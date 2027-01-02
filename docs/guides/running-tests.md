@@ -100,6 +100,21 @@ The security headers of each pack's documents are checked in every run, not in a
 `apps/<pack>/specs/security/headers.spec.ts` opens one route per document of the app maps and fails
 on a gap its `headers-known.json` does not list (`helpers/security-headers.ts` names the rules).
 
+What each page loads from other origins is checked by `npm run lanes:a11y`, whose sweep has every route
+of the app maps open anyway: it fails on a script, a frame or an origin that
+`third-parties-known.json` does not list, and on a script of another origin without an `integrity`
+attribute (`helpers/third-parties.ts` says what is listed and what an entry excuses). That failure
+comes before the accessibility scan of the same route.
+
+What the server hands out by mistake is checked by hand, one pack at a time, with
+`npm run exposure -- --pack <pack>`: environment files, repository folders, backups, debug and status
+pages, source maps, and error pages that show a stack trace or a version. It is an active check, so
+it runs only inside the pack's `security_scope`
+([ADR 0022](../adr/0022-declared-security-scope.md)), and a finding that
+`exposure-known.json` does not list fails it. Its report, in `reports/security/`, keeps the address
+and the kind of content, never the content. [`scripts/lib/exposure-paths.mjs`](../../scripts/lib/exposure-paths.mjs)
+is the list.
+
 The structure of each route is checked without a browser: `npm run lint:structure`, a step of the
 gates, reads the app maps and fails on a route without a title, a title of its own, a level 1
 heading or a `main` landmark that `structure-known.json` does not list. The axe tags of the
@@ -151,6 +166,13 @@ touches.
 | Traces and screenshots of failures | `test-results/` | the HTML report, or `npx playwright show-trace <trace.zip>` |
 | Failure triage | `reports/triage.md`, `reports/triage.json` | `npm run triage`, with the gate's `--report`s |
 | Triage summary, optional | `reports/triage-summary.md`, `reports/triage-summary-requests.json` | `npm run triage:summary`, after the triage |
+
+Each run adds its results to `allure-results/`, and nothing empties it. `npm run report:html` builds
+the report of the latest run and says which one it is; `-- --run <id>` shows another and `-- --all`
+every one. `npm run results` lists the runs kept, and `npm run results:clean` says which older ones it
+would remove, with their attachments; `-- --keep <n>` keeps the newest `n`, and `-- --write` removes
+them. It never removes the latest run, nor one that wrote a result in the last ten minutes
+([`scripts/run-results.mjs`](../../scripts/run-results.mjs)).
 
 Every artifact is redacted after the run by the last reporter: the run's secrets, what a saved
 session keeps under a secret or an identity key, and what the pack's

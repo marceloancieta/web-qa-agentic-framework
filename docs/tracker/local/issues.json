@@ -1,5 +1,5 @@
 {
-  "next": 88,
+  "next": 94,
   "issues": {
     "LOCAL-1": {
       "title": "Basket: a customer can read another customer's basket by its id",
@@ -995,6 +995,72 @@
     "LOCAL-87": {
       "title": "Spree login and password reset pages: no main landmark",
       "body": "**What happens.** The pages shown without a session, `/dashboard/login`, `/dashboard/forgot-password` and `/dashboard/reset-password`, have no `main` landmark. The pages of the dashboard have one.\n\n**What should happen.** The form is inside a `main` landmark (WAI-ARIA landmark practice).\n\n**Steps**\n1. Without a session, open `<base_url>/dashboard/login`.\n2. List the landmarks in the accessibility tree: none is `main`.\n\n**Devices.** desktop-chromium (local environment).\n\n**Evidence.** `npm run lint:structure` over the tracked app maps, and a read-only walk of the same pages on 2027-01-01 that matched them.\n\n**Severity S4**: each page holds little more than its form.\n",
+      "labels": [
+        "ui",
+        "severity:S4"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-88": {
+      "title": "Every page: the script listens to unload, which Chromium 161 blocks with a console error",
+      "body": "**What happens.** Every page logs the console error \"Permissions policy violation: unload is not allowed in this document\", from `<base_url>/assets/index-<hash>.js`: the application's script listens to the `unload` event, and Chromium 161 no longer runs such a listener.\n\n**What should happen.** The application uses `pagehide` or `visibilitychange`, which every browser runs, and logs no error.\n\n**Steps**\n1. Open `<base_url>/` in Chromium 161 or later with the console visible.\n2. The error shows while the page loads.\n\n**Devices.** desktop-chromium and mobile-chrome (Chromium 161.0.8219.4, the one of Playwright 1.66.1). A page with nothing but an `unload` listener logs the same error.\n\n**Evidence.** The run of the whole suite of 2027-01-01: 78 of 114 tests failed, each with this console error alone in the page health guard. The result stays on the machine, not committed.\n\n**Severity S4**: nothing a shopper does changes; what the listener did when the page closed no longer happens.\n",
+      "labels": [
+        "ui",
+        "severity:S4"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-89": {
+      "title": "Juice Shop: /ftp/ lists the files of a folder to anyone",
+      "body": "**What happens.** `<base_url>/ftp/` answers 200 with the listing of a folder of the server, to a visitor without a session.\n\n**What should happen.** A folder's content is not listed to visitors (OWASP Top 10 2025 A02, Security Misconfiguration).\n\n**Steps**\n1. Without a session, open `<base_url>/ftp/`.\n2. The page lists the files of the folder, each with its link.\n\n**Devices.** All: it is an answer of the server.\n\n**Evidence.** `npm run exposure -- --pack juice-shop` of 2027-01-01 (local environment), finding `/ftp/`, folder listing.\n\n**Severity S2**: anyone finds files nobody meant to publish. Juice Shop leaves it open on purpose, as a training application.\n",
+      "labels": [
+        "ui",
+        "severity:S2"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-90": {
+      "title": "Juice Shop: /metrics shows internal metrics without a session",
+      "body": "**What happens.** `<base_url>/metrics` answers 200 with the internal metrics of the application, in the Prometheus text format, to a visitor without a session.\n\n**What should happen.** Metrics are for whoever operates the application, and the public address does not serve them (OWASP Top 10 2025 A02, Security Misconfiguration).\n\n**Steps**\n1. Without a session, open `<base_url>/metrics`.\n2. The answer lists the metrics with their values.\n\n**Devices.** All: it is an answer of the server.\n\n**Evidence.** `npm run exposure -- --pack juice-shop` of 2027-01-01 (local environment), finding `/metrics`, metrics.\n\n**Severity S3**: it tells how the application is used and built, and gives no access by itself. Juice Shop leaves it open on purpose, as a training application.\n",
+      "labels": [
+        "ui",
+        "severity:S3"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-91": {
+      "title": "Juice Shop: a malformed address shows a stack trace and the version of Express",
+      "body": "**What happens.** An address that is badly written, `<base_url>/%`, answers 400 with a page that shows the error's stack trace, with the paths of the server's files, and the version of Express.\n\n**What should happen.** An error page says that the request failed and nothing about the server (OWASP Top 10 2025 A10, Mishandling of Exceptional Conditions).\n\n**Steps**\n1. Ask for `<base_url>/%`.\n2. The page shows the trace and the version.\n\n**Devices.** All: it is an answer of the server.\n\n**Evidence.** `npm run exposure -- --pack juice-shop` of 2027-01-01 (local environment), findings `/%`, stack trace and product version.\n\n**Severity S3**: it helps whoever looks for a known weakness, and gives no access by itself.\n",
+      "labels": [
+        "ui",
+        "severity:S3"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-92": {
+      "title": "Every page loads fonts from Google and reports to Backtrace",
+      "body": "**What happens.** Every page of Swag Labs loads its fonts from Google (`fonts.googleapis.com`, `fonts.gstatic.com`) and sends events to an error-reporting service (`events.backtrace.io`). Each visit gives those companies the visitor's IP address and browser.\n\n**What should happen.** The application serves its own fonts, and its pages contact only the services the team has reviewed.\n\n**Steps**\n1. Open `<base_url>/` with the network panel visible.\n2. The page asks the three origins for a style sheet, fonts and two event submissions.\n\n**Devices.** desktop-chromium; the pages load the same code everywhere.\n\n**Evidence.** The third-party check of 2027-01-01: the 10 routes of the app maps ask the three origins. No script or frame comes from another origin. The suite blocks `backtrace.io`, so nothing it does is sent there.\n\n**Severity S4**: nothing a shopper does changes.\n",
+      "labels": [
+        "ui",
+        "severity:S4"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-93": {
+      "title": "Spree admin: the integrations and emails pages load images and fonts from other sites",
+      "body": "**What happens.** Two pages of the Spree admin load files from other companies' servers. The integrations page (`/dashboard/<store>/settings/integrations`) takes two logos from `spreecommerce.org` and `www.easypost.com`; the emails page (`/dashboard/<store>/settings/emails`) takes fonts from `fonts.gstatic.com`.\n\n**What should happen.** The admin serves its own images and fonts: each visit tells those servers that somebody runs a store's back office, and a logo moved there breaks the page here.\n\n**Steps**\n1. Sign in as the admin and open Settings, Integrations with the network panel visible.\n2. The page asks the two sites for a logo each.\n3. Open Settings, Emails: the page asks `fonts.gstatic.com` for fonts.\n\n**Devices.** desktop-chromium; the pages load the same code everywhere.\n\n**Evidence.** The third-party check of 2027-01-01: of the routes of the app maps, only these two ask another origin. No script or frame comes from another origin.\n\n**Severity S4**: nothing an admin does changes.\n",
       "labels": [
         "ui",
         "severity:S4"

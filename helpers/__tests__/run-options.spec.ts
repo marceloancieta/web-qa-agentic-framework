@@ -27,3 +27,12 @@ test('a fault run writes no results for test management, and its report says wha
   expect(productResultsReporters({}).map(([name]) => name)).toEqual(['allure-playwright']);
   expect(faultRunMetadata({})).toEqual({});
 });
+
+test('every result carries the id of its run, when the run has one', () => {
+  const options = (env: NodeJS.ProcessEnv) => productResultsReporters(env)[0]?.[1];
+  expect(options({ QA_RUN_ID: 'ci-7' })).toEqual({
+    resultsDir: 'allure-results',
+    globalLabels: { run: 'ci-7' },
+  });
+  expect(options({})).toEqual({ resultsDir: 'allure-results' });
+});

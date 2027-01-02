@@ -86,6 +86,7 @@ Sidebar", `settings_navigation` is where the settings change their navigation, a
 | `LOCAL-79` | sidebar: the user menu button is named differently from its text (S3) | the accessibility sweep (`a11y-known.json`) |
 | `LOCAL-86` | the translations page has no heading and its title names no page; the two tax pages share a title (S3) | `npm run lint:structure` (`structure-known.json`) |
 | `LOCAL-87` | login and password reset pages: no `main` landmark (S4) | `npm run lint:structure` (`structure-known.json`) |
+| `LOCAL-93` | the integrations and emails pages load images and fonts from other sites (S4) | the a11y lane (`third-parties-known.json`) |
 
 ## Accessibility baseline
 

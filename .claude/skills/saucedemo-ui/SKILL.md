@@ -67,6 +67,8 @@ every other page keeps its elements and order at every width.
 | LOCAL-83 | every page has the same title | `npm run lint:structure` (`structure-known.json`) |
 | LOCAL-84 | no page has a level 1 heading | `npm run lint:structure` (`structure-known.json`) |
 | LOCAL-85 | the three dynamic catalogue pages have no `main` landmark | `npm run lint:structure` (`structure-known.json`) |
+| LOCAL-88 | the script listens to `unload`, which Chromium 161 blocks with a console error on every page | none: `apps/saucedemo/fixtures.ts` allows that one message |
+| LOCAL-92 | every page loads fonts from Google and reports to Backtrace | the a11y lane (`third-parties-known.json`) |
 
 The site is public, so the ZAP lane refuses it whatever the environment says; its headers are read
 only by the headers sweep, which opens pages like any case.

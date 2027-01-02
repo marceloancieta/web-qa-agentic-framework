@@ -1,0 +1,26 @@
+[
+  {
+    "path": "/ftp/",
+    "kind": "folder listing",
+    "key": "LOCAL-89",
+    "expires": "2027-04-01"
+  },
+  {
+    "path": "/metrics",
+    "kind": "metrics",
+    "key": "LOCAL-90",
+    "expires": "2027-04-01"
+  },
+  {
+    "path": "/%",
+    "kind": "stack trace",
+    "key": "LOCAL-91",
+    "expires": "2027-04-01"
+  },
+  {
+    "path": "/%",
+    "kind": "product version",
+    "key": "LOCAL-91",
+    "expires": "2027-04-01"
+  }
+]

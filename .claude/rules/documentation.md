@@ -36,6 +36,7 @@ Each fact has one owner. Other files link to it or name it; they never restate i
 | What a run may write in an environment, and what a declared write looks like | `scripts/lib/write-policy.mjs`, applied by `helpers/write-guard.ts`; the decision in ADR 0019 |
 | Which environment is production, and when a run may write there | `scripts/lib/production.mjs`; its exceptions in qa-config `production_exception` |
 | What an active security check may send, where and with whose permission | qa-config `security_scope`; read by `scripts/lib/security-scope.mjs`, applied by `scripts/lib/scoped-client.mjs`; the decision in ADR 0022 |
+| What a server must not hand out, and how each thing is recognised | `scripts/lib/exposure-paths.mjs` (`npm run exposure`) |
 | How a shared setting is put back, and what a run leaves on record | `helpers/shared-settings.ts` and `scripts/lib/setting-holds.mjs`; for a pack in `docs/guides/adding-an-app-pack.md` |
 | How long a session a person saved lasts, and what of it is kept | `apps/<pack>/app.json` `saved_session`; read by `scripts/lib/saved-session.mjs`; the decision in ADR 0021 |
 | What a simulated session holds and which requests its mocks must answer | `helpers/simulated-session.ts`, over `apps/<pack>/simulated-sessions.json` |
@@ -46,6 +47,7 @@ Each fact has one owner. Other files link to it or name it; they never restate i
 | Which reporters a run may start with | `helpers/require-redaction.ts` |
 | Where an application departs from what it shows | `apps/<pack>/docs/app-notes.md` |
 | The security header and cookie rules | `helpers/security-headers.ts`; the decision in ADR 0011 |
+| What of another origin a page may load, and when a script may lack `integrity` | `helpers/third-parties.ts`, over `apps/<pack>/third-parties-known.json` |
 | What the structure of a route must have, and which addresses are one page | `scripts/lint-structure.mjs`; the addresses in `apps/<pack>/app.json` `app_map.same_page` |
 | On which devices a known gap or a fault exists: the names a list takes and how they match | `scripts/lib/gap-devices.mjs`; for a case in its Defect cell and its arm, compared by `lint-suite` |
 | Which packs a lane or a publication takes in an environment | `scripts/lib/pack-selection.mjs` |
