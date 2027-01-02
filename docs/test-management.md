@@ -74,6 +74,21 @@ The registry's Defect cell has the same list, `LOCAL-12 (webkit)`. The case has 
 devices and pass on the others, and only a failure on another device is reported as `failed` without
 the known gap's mark.
 
+A defect that appears only at times is armed with its signal, a last day and a limit
+([ADR 0023](adr/0023-defects-that-appear-at-times.md)), and tagged `@intermittent-gap`:
+
+```ts
+await intermittentGap(
+  'LOCAL-12',
+  'saving ends in a 500 at times',
+  { error: "getByText('Saved')", page: /failed-request: POST \S+\/api\/orders: 500/ },
+  { until: '2027-03-31', limit: 5 },
+);
+```
+
+The result is `failed` with its issue link where the defect appeared and `passed` where it stayed
+away. A failure without the signal is a plain `failed`.
+
 ## Trackers
 
 qa-config `tracker.provider`: `local` (a JSON file under `options.dir`), `github` (`options.repo`,

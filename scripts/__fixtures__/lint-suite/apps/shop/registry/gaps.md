@@ -29,4 +29,13 @@ dimensions:
 | TC-GAPS-09 | the test does not arm the gap | | use-case | low | @regression | all | automated | specs/gaps.spec.ts | BUG-1 (webkit) | <!-- expect-finding: known-gap-devices -->
 | TC-GAPS-10 | the cell does not cite the key | | use-case | low | @regression @known-gap | all | automated | specs/gaps.spec.ts | |
 | TC-GAPS-11 | two arms of one key are one list | | use-case | low | @regression @known-gap | all | automated | specs/gaps.spec.ts | BUG-1 (webkit, device:tablet) |
+| TC-GAPS-13 | armed for a defect that comes and goes | | use-case | low | @regression @intermittent-gap | all | automated | specs/intermittent.spec.ts | BUG-1 |
+| TC-GAPS-14 | the same on one engine | | use-case | low | @regression @intermittent-gap | all | automated | specs/intermittent.spec.ts | BUG-1 (webkit) |
+| TC-GAPS-15 | the tag without the arm | | use-case | low | @regression @intermittent-gap | all | automated | specs/intermittent.spec.ts | BUG-1 |
+| TC-GAPS-16 | the arm without the tag | | use-case | low | @regression | all | automated | specs/intermittent.spec.ts | BUG-1 |
+| TC-GAPS-17 | a day that does not exist | | use-case | low | @regression @intermittent-gap | all | automated | specs/intermittent.spec.ts | BUG-1 |
+| TC-GAPS-18 | no limit | | use-case | low | @regression @intermittent-gap | all | automated | specs/intermittent.spec.ts | BUG-1 |
+| TC-GAPS-19 | terms from a constant | | use-case | low | @regression @intermittent-gap | all | automated | specs/intermittent.spec.ts | BUG-1 |
+| TC-GAPS-20 | both arms in one case | | use-case | low | @regression @known-gap @intermittent-gap | all | automated | specs/intermittent.spec.ts | BUG-1 |
+| TC-GAPS-21 | another list of devices than the cell | | use-case | low | @regression @intermittent-gap | all | automated | specs/intermittent.spec.ts | BUG-1 |
 | TC-GAPS-12 | designed before its spec exists | | use-case | low | @regression @known-gap | all | approved | | BUG-1 (webkit) |

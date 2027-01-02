@@ -38,6 +38,9 @@
 //                      list is not the same in the spec's `knownGap` and in the case's Defect
 //                      cell, is not written out in the call, names no device, or names only
 //                      devices the case does not run on.
+//   intermittent-gap   a case armed with `intermittentGap` (ADR 0023) without @intermittent-gap, or the
+//                      tag without the arm; a last day or a limit that is missing, wrong or not
+//                      written in the call; or an arm for a defect `knownGap` already expects.
 //
 // Usage:
 //   node scripts/lint-suite.mjs [--root <dir>]   the repository, or another tree
@@ -63,12 +66,14 @@ import {
   parseDefects,
   sameDevices,
 } from './lib/gap-devices.mjs';
+import { INTERMITTENT_CALL, termProblems } from './lib/intermittent-gaps.mjs';
 import { finding, report, selfTest } from './lib/lint.mjs';
 import { applyingDimensions, isJourney, loadRegistries } from './lib/registry.mjs';
 import {
   DESKTOP_ONLY_TAG,
   DIMENSIONS,
   E2E_TAG,
+  INTERMITTENT_TAG,
   MOBILE_ONLY_TAG,
   NOT_WEBKIT_TAG,
 } from './lib/tags.mjs';
@@ -93,6 +98,7 @@ export const RULES = [
   'pairwise-gap',
   'fault-run',
   'known-gap-devices',
+  'intermittent-gap',
 ];
 
 const RULE_REF = /\bREQ-[A-Z][A-Z0-9]{1,9}-\d{2,3}\b/g;
@@ -238,15 +244,15 @@ function gapDeviceFindings(row, tests, catalog, add) {
   for (const { key, on } of defects.filter((defect) => defect.on))
     check(on, row.file, row.line, key);
   for (const test of tests) {
-    for (const { line, key, on } of test.gaps) {
+    for (const { line, name, key, on } of test.gaps) {
       if (on === undefined)
         add(
           'known-gap-devices',
           test.file,
           line,
-          'knownGap takes its devices from an expression, so nothing can read them; write the list in the call',
+          `${name} takes its devices from an expression, so nothing can read them; write the list in the call`,
         );
-      else if (on) check(on, test.file, line, key ?? 'knownGap');
+      else if (on) check(on, test.file, line, key ?? name);
     }
     for (const key of new Set(test.gaps.map((gap) => gap.key).filter(Boolean))) {
       const arms = test.gaps.filter((gap) => gap.key === key);
@@ -274,6 +280,28 @@ function gapDeviceFindings(row, tests, catalog, add) {
       );
 }
 
+/** What is wrong with the intermittent gaps a test arms, and with the tag that goes with them. */
+function intermittentFindings(test, add) {
+  const report = (line, message) => add('intermittent-gap', test.file, line, message);
+  const armed = test.gaps.filter((gap) => gap.name === INTERMITTENT_CALL);
+  const isTagged = test.tags.includes(INTERMITTENT_TAG);
+  const subject = test.id ?? test.title;
+  if (isTagged && armed.length === 0)
+    report(test.line, `${subject} carries ${INTERMITTENT_TAG} and arms no ${INTERMITTENT_CALL}`);
+  if (armed.length > 0 && !isTagged)
+    report(armed[0].line, `${subject} arms ${INTERMITTENT_CALL} without ${INTERMITTENT_TAG}`);
+  for (const { line, key, terms } of armed) {
+    const [problem] = termProblems(terms);
+    if (problem) report(line, `${key ?? subject}: ${problem}, in the call itself`);
+  }
+  const [first] = armed;
+  if (first && test.gaps.length > armed.length)
+    report(
+      first.line,
+      `${subject} also arms knownGap, which expects the case to fail every time; keep one of the two`,
+    );
+}
+
 export function lintSuite(root = REPO_ROOT) {
   const findings = [];
   const add = (rule, file, line, message) => findings.push(finding(rule, file, line, message));
@@ -283,6 +311,7 @@ export function lintSuite(root = REPO_ROOT) {
   const tests = specCases(root);
 
   faultFindings(root, tests, catalog, add);
+  for (const test of tests) intermittentFindings(test, add);
 
   const casesByPack = new Map();
   const reported = new Set();

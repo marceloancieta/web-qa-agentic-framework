@@ -84,11 +84,11 @@ issue closes, what cites it may no longer be true.
   | In each pack | A citation is |
   |---|---|
   | `registry/*.md`, `docs/features/*.md`, `apps/<pack>/docs/app-notes.md` | a match of qa-config `tracker.key_pattern` on its own, outside code spans, code blocks and HTML comments |
-  | `specs/**/*.spec.ts` | the first argument of a `knownGap(...)` call, from the syntax tree; a key in a comment, in a string or in a `test.fail` reason of its own does not count |
+  | `specs/**/*.spec.ts` | the first argument of a `knownGap(...)` or `intermittentGap(...)` call, from the syntax tree; a key in a comment, in a string or in a `test.fail` reason of its own does not count |
   | `a11y-known.json`, `exposure-known.json`, `headers-known.json`, `structure-known.json`, `third-parties-known.json`, `zap-known.json` | the `key` field of an entry; a key mentioned in another field does not count |
 
 - In a spec and in a baseline the position says the value is a key, so one that does not match the
-  pattern is an `unknown-key` without asking the tracker. A `knownGap` key that comes from an
+  pattern is an `unknown-key` without asking the tracker. A key of either call that comes from an
   expression cannot be read at all, which is a finding of its own (`dynamic-key`): write it in the
   call. A gap limited to some devices is reported with them.
 - The gates run it with `--offline`: it checks a tracker kept in the repository (`local`) and skips
@@ -158,7 +158,8 @@ it at any step.
 
 - **A red case with a filed defect still runs.** It is a known gap (`@known-gap` with
   `knownGap(key, why)`), it is published and reported, and the Defect column holds its key. Marking
-  it `blocked` takes real coverage off the record.
+  it `blocked` takes real coverage off the record. One whose defect appears only at times carries
+  `@intermittent-gap` and arms `intermittentGap` instead, with its key in the same column.
 - Statuses move forward. A case that has to go back (its contract changed, its spec was removed)
   returns to `draft` or `approved`, with a line under the table saying why.
 - `npm run lint:suite` reports a status that disagrees with the specs (case-without-spec,

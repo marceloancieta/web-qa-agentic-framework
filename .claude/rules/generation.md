@@ -91,6 +91,12 @@ changed in review.
    `test.fail(...(await knownGap('<KEY>', why, { on: ['webkit'] })))`. The case must then fail there
    and pass everywhere else. Never write the condition of the arm by hand: the known-gap lane would
    report the other devices as a gap that was fixed.
+   A defect that triage showed to appear only at times takes another arm, with `@intermittent-gap`
+   (ADR 0023): `await intermittentGap('<KEY>', why, { error, page }, { until, limit })`. The signal is
+   what only this defect writes: `error` for the error of the case, `page` for the page health
+   problem behind it, and both when the error alone could have another cause. The day and the limit
+   are written in the call. First try to make the defect repeatable (`npm run lanes:races`, `delay` in
+   `helpers/network.ts`): then it is a `knownGap`.
 8. **The page health guard stays on.** Switching it off takes a reason
    (`test.use({ pageHealth: { off: '<why>' } })`). A failure the case expects is allowed one by one
    instead: `allowRequests` for a URL, `allowConsole` for a console error, and `allowErrors`

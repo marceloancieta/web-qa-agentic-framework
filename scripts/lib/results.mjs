@@ -17,6 +17,24 @@ export function readResultFiles(dir) {
     .map((file) => ({ file, ...JSON.parse(readFileSync(join(dir, file), 'utf8')) }));
 }
 
+/**
+ * The results of one case in `dir`, by its identity. It reads while a run is going, so a file that is
+ * still being written is passed over instead of stopping the case.
+ */
+export function readResultsOf(dir, identity) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((name) => name.endsWith('-result.json'))
+    .flatMap((file) => {
+      try {
+        const text = readFileSync(join(dir, file), 'utf8');
+        return text.includes(identity) ? [{ file, ...JSON.parse(text) }] : [];
+      } catch {
+        return [];
+      }
+    });
+}
+
 /** Group test results into runs separated by idle gaps; returns the runs oldest first. */
 export function groupRuns(results, gapMs = RUN_GAP_MINUTES * 60_000) {
   const sorted = [...results].sort((a, b) => (a.start ?? 0) - (b.start ?? 0));

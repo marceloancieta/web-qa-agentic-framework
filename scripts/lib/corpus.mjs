@@ -4,6 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
+import { INTERMITTENT_CALL } from './intermittent-gaps.mjs';
 
 export { ts };
 
@@ -40,12 +41,15 @@ export function testsIn(sourceFile) {
   return tests;
 }
 
-/** The `on` list of a `knownGap` call: null without one, undefined when it is not literal. */
-function devicesOf(options) {
+const GAP_CALLS = ['knownGap', INTERMITTENT_CALL];
+
+/** The `on` list of a gap's call: null without one, undefined when it is not literal. */
+function devicesOf(options, others = []) {
   if (!options) return null;
   if (!ts.isObjectLiteralExpression(options)) return undefined;
   const list = options.properties.find((property) => property.name?.getText() === 'on');
-  if (!list) return options.properties.length ? undefined : null;
+  const isKnown = (property) => others.includes(property.name?.getText());
+  if (!list) return options.properties.every(isKnown) ? null : undefined;
   if (!ts.isPropertyAssignment(list) || !ts.isArrayLiteralExpression(list.initializer))
     return undefined;
   const names = list.initializer.elements.map(literalText);
@@ -53,7 +57,24 @@ function devicesOf(options) {
 }
 
 /**
- * The `knownGap(...)` calls under a node, `{ call, at, key, on }`: `at` is the node of the key (the
+ * The literal terms of an `intermittentGap` call, `{ until, limit }`: a term that is missing or comes
+ * from an expression is undefined.
+ */
+function termsOf(options) {
+  const valueOf = (name) =>
+    options && ts.isObjectLiteralExpression(options)
+      ? options.properties.find((property) => property.name?.getText() === name)?.initializer
+      : undefined;
+  const limit = valueOf('limit');
+  return {
+    until: literalText(valueOf('until')) ?? undefined,
+    limit: limit && ts.isNumericLiteral(limit) ? Number(limit.text) : undefined,
+  };
+}
+
+/**
+ * The `knownGap(...)` and `intermittentGap(...)` calls under a node, `{ call, name, at, key, on }`, and
+ * the `terms` of the second: `at` is the node of the key (the
  * call itself without one), `key` is null when an expression gives it, and `on` the devices the gap
  * is limited to (scripts/lib/gap-devices.mjs), null without a list and undefined when the list is
  * not literal.
@@ -64,10 +85,20 @@ export function knownGapCalls(node) {
     if (
       ts.isCallExpression(child) &&
       ts.isIdentifier(child.expression) &&
-      child.expression.text === 'knownGap'
+      GAP_CALLS.includes(child.expression.text)
     ) {
-      const [key, , options] = child.arguments;
-      calls.push({ call: child, at: key ?? child, key: literalText(key), on: devicesOf(options) });
+      const name = child.expression.text;
+      const isIntermittent = name === INTERMITTENT_CALL;
+      const key = child.arguments[0];
+      const options = child.arguments[isIntermittent ? 3 : 2];
+      calls.push({
+        call: child,
+        name,
+        at: key ?? child,
+        key: literalText(key),
+        on: devicesOf(options, isIntermittent ? ['until', 'limit'] : []),
+        ...(isIntermittent ? { terms: termsOf(options) } : {}),
+      });
     }
     ts.forEachChild(child, walk);
   };
@@ -87,7 +118,8 @@ export function specFilesUnder(dir, rel) {
 
 /**
  * Every test of every pack's specs (or one pack's): `{ pack, file, line, title, id, tags, gaps }`,
- * where `gaps` are its `knownGap` calls, `{ line, key, on }` (`knownGapCalls`).
+ * where `gaps` are its `knownGap` and `intermittentGap` calls, `{ line, name, key, on, terms }`
+ * (`knownGapCalls`).
  */
 export function specCases(root, pack = null) {
   const apps = join(root, 'apps');
@@ -116,7 +148,13 @@ export function specCases(root, pack = null) {
         title,
         id,
         tags,
-        gaps: knownGapCalls(call).map(({ at, key, on }) => ({ line: lineOf(at), key, on })),
+        gaps: knownGapCalls(call).map(({ at, name: helper, key, on, terms }) => ({
+          line: lineOf(at),
+          name: helper,
+          key,
+          on,
+          ...(terms ? { terms } : {}),
+        })),
       }));
     }),
   );

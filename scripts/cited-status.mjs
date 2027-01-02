@@ -7,14 +7,14 @@
  *   closed-key    the cited issue is done: the gap may be fixed, so the case, the claim or the
  *                 workaround that cites it is revisited (qa-design, or the known-gap lane first).
  *   unknown-key   the tracker has no such issue: a mistyped key, or one deleted or moved.
- *   dynamic-key   a `knownGap` call takes its key from an expression, so nothing here can read it.
+ *   dynamic-key   a `knownGap` or `intermittentGap` call takes its key from an expression, so nothing here can read it.
  *
  * What cites, for each pack under `apps/`:
  *
  *   registry/*.md, docs/features/*.md and docs/app-notes.md: a match of qa-config
  *     `tracker.key_pattern` standing alone (not part of a longer word), outside code spans, fenced
  *     code blocks and HTML comments, which hold examples and reviewer notes.
- *   specs/**\/*.spec.ts: the first argument of a `knownGap(...)` call, read through the syntax tree.
+ *   specs/**\/*.spec.ts: the first argument of a `knownGap(...)` or `intermittentGap(...)` call, read through the syntax tree.
  *     Comments, strings, a `test.fail` reason of its own and a method of that name do not count.
  *   a11y-known.json, exposure-known.json, headers-known.json, structure-known.json,
  *     third-parties-known.json, zap-known.json: the `key` field of each entry. A key mentioned in another field does not count.
@@ -48,6 +48,7 @@ import { knownGapCalls, literalText, specFilesUnder, testsIn, ts } from './lib/c
 import { deviceProjects } from './lib/devices.mjs';
 import { loadLocalEnv } from './lib/env.mjs';
 import { deviceListProblems, describeDevices, parseDefects } from './lib/gap-devices.mjs';
+import { INTERMITTENT_CALL } from './lib/intermittent-gaps.mjs';
 import { finding, report } from './lib/lint.mjs';
 import { readConfig } from './lib/qa-config.mjs';
 import { loadRegistries } from './lib/registry.mjs';
@@ -70,7 +71,6 @@ export const CITING_BASELINES = [
 ];
 
 const FENCE = /^\s*(```|~~~)/;
-const KNOWN_GAP = 'knownGap';
 
 let projects = null;
 const catalog = () => (projects ??= deviceProjects(REPO_ROOT));
@@ -141,7 +141,7 @@ export function citationsIn(text, keyPattern) {
 }
 
 /**
- * The keys the `knownGap` calls of one spec cite, `{ line, key, row }`, on the line of the key.
+ * The keys the `knownGap` and `intermittentGap` calls of one spec cite, `{ line, key, row }`, on the line of the key.
  * `row` is the case id of the test around the call, or null; `key` is null when the call takes it
  * from an expression. A gap limited to some devices gives them as `on`.
  */
@@ -154,12 +154,13 @@ export function knownGapCitations(text, file = 'cited.spec.ts') {
     ts.ScriptKind.TS,
   );
   const tests = testsIn(sourceFile);
-  return knownGapCalls(sourceFile).map(({ call: gap, at, key, on }) => {
+  return knownGapCalls(sourceFile).map(({ call: gap, name, at, key, on }) => {
     const owner = tests.find(({ call }) => call.pos <= gap.pos && gap.end <= call.end);
     return {
       line: sourceFile.getLineAndCharacterOfPosition(at.getStart(sourceFile)).line + 1,
       key,
       row: owner?.id ?? null,
+      ...(name === INTERMITTENT_CALL ? { call: name } : {}),
       ...(on ? { on } : {}),
     };
   });
@@ -231,12 +232,12 @@ export async function citedStatus(root, keyPattern, tracker, found = citations(r
     issues.set(key, await tracker.getIssue(key));
   const findings = found
     .filter((c) => c.key === null)
-    .map(({ file, line, row }) =>
+    .map(({ file, line, row, call = 'knownGap' }) =>
       finding(
         'dynamic-key',
         file,
         line,
-        `${row ? `${row}: ` : ''}${KNOWN_GAP} takes its key from an expression, so it cannot be checked; write the key in the call`,
+        `${row ? `${row}: ` : ''}${call} takes its key from an expression, so it cannot be checked; write the key in the call`,
       ),
     );
   for (const { file, line, key, row, on } of cited) {

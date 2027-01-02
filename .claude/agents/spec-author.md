@@ -93,6 +93,8 @@ The generation rule is the reference, and the reviewer checks against it:
   before the action that fails, with `@known-gap` in its tags and no `expect.soft` above the arm; a
   key with devices, `<KEY> (webkit)`, arms
   `test.fail(...(await knownGap('<KEY>', why, { on: ['webkit'] })))` with the same list;
+- a case tagged `@intermittent-gap` arms `intermittentGap` (`helpers/intermittent-gap.ts`) with the
+  signal, the last day and the limit you were given; without them, report a **Need**;
 - a case that writes skips with its reason when the environment's `allow_writes` is false; data in
   the wrong state fails, it never skips;
 - the page health guard stays on unless the case says why (`test.use({ pageHealth: { off } })`);

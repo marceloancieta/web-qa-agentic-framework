@@ -38,7 +38,8 @@ writes go to data they create, in an environment whose entry for the pack has `a
    web-first assertions on what the case created. A case the registry maps to an open issue arms
    `test.fail(true, await knownGap('<KEY>', why))` right before the action and carries
    `@known-gap`; a key with devices, `<KEY> (webkit)`, passes the same list as `{ on: ['webkit'] }`
-   (the generation rule). A `@destructive` case goes in a spec file of its own and ends with its recovery.
+   (the generation rule). An issue whose defect appears only at times arms `intermittentGap` with
+   `@intermittent-gap` instead. A `@destructive` case goes in a spec file of its own and ends with its recovery.
    A journey (`@e2e`) takes every step it claims through the UI over flows and proves its end
    through `api/` (the generation rule's journey section), so its flows are built first.
    With several spec files, split the cases by file and launch one

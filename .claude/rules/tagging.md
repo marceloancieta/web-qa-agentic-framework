@@ -50,6 +50,7 @@ A registry declares which dimensions apply, and each one that applies needs a ca
 | `@i18n` | needs a language and a time zone: it runs only in the locale projects the environment declares (qa-config `locales`, `<pack>-<device>-<locale>`), and every other project leaves it out |
 | `@mocked` | the answer the case depends on comes from a mock, those of a simulated session and of a CAPTCHA stand-in included; a case of a simulated actor that checks only what the site serves (routes, texts, accessibility) does not carry it; traceability refuses a requirement covered only by such cases |
 | `@known-gap` | armed with `knownGap(key, why)` because an open issue keeps it red, on every device or on the ones its `on` names |
+| `@intermittent-gap` | armed with `intermittentGap(key, why, signal, terms)` because an open issue makes it fail at times (ADR 0023); every run includes it |
 | `@quarantine` | confirmed flaky; every run leaves it out except the flake lane, until the linked fix lands |
 | `@destructive` | leaves the application unusable for other cases until its recovery runs; it lives in a spec file of its own (`lint-harness` destructive-isolation) and only the destructive lane selects it |
 | `@desktop-only`, `@mobile-only` | a real difference in behaviour; the other form factor's projects leave it out, and the registry's Devices cell gives the reason |
@@ -69,6 +70,8 @@ What each project and lane leaves out is computed in one place, `projectTagFilte
   check the keyboard is not `@a11y` because the page is accessible.
 - **`@known-gap` and the arm go together.** The tag without `knownGap()` in the body, or the arm
   without the tag, leaves the result and the registry telling different stories.
+- **`@intermittent-gap` and its arm go together too**, and `lint-suite` intermittent-gap checks it. It is
+  for a product that fails at times; a case that is flaky by its own doing is `@quarantine`.
 - **`@destructive` names its recovery.** The case says how the application gets back to a usable
   state, and the pack's entry in qa-config has the `recovery` command the lane runs after it.
 - **A workaround names its exit.** Code that compensates for a defect of the application says which

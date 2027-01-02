@@ -29,3 +29,4 @@ backlog item that made it.
 | [0020](0020-a-pack-owns-what-it-needs.md) | A pack owns everything it needs, so a project can hold only its own | Accepted |
 | [0021](0021-sessions-a-script-cannot-start.md) | A session a script cannot start is saved by a person or simulated, and says so | Accepted |
 | [0022](0022-declared-security-scope.md) | Active security checks run only inside a declared scope | Accepted |
+| [0023](0023-defects-that-appear-at-times.md) | A defect that appears only at times is accepted by its signal, for a while | Accepted |

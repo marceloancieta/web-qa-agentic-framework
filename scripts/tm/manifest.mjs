@@ -30,11 +30,18 @@ import { specCases } from '../lib/corpus.mjs';
 import { deviceProjects } from '../lib/devices.mjs';
 import { loadLocalEnv } from '../lib/env.mjs';
 import { createLogger } from '../lib/log.mjs';
+import { appearedIn } from '../lib/intermittent-gaps.mjs';
 import { existsOn, joinDevices, parseDefects } from '../lib/gap-devices.mjs';
 import { selectPacks } from '../lib/pack-selection.mjs';
 import { activeEnvironment } from '../lib/qa-config.mjs';
 import { loadRegistries } from '../lib/registry.mjs';
-import { A11Y_SWEEP_TAG, ACCESS_SWEEP_TAG, KNOWN_GAP_TAG, WEB_VITALS_TAG } from '../lib/tags.mjs';
+import {
+  A11Y_SWEEP_TAG,
+  ACCESS_SWEEP_TAG,
+  INTERMITTENT_TAG,
+  KNOWN_GAP_TAG,
+  WEB_VITALS_TAG,
+} from '../lib/tags.mjs';
 import { groupRuns, lastAttempts, readResultFiles } from '../lib/results.mjs';
 
 export const MANIFEST_VERSION = 1;
@@ -57,6 +64,16 @@ export function knownGapOutcome(testCase, status, project) {
   if (status === 'passed') return { status: 'failed', state: 'open' };
   if (status === 'failed') return { status: 'passed', state: 'closed' };
   return null;
+}
+
+/**
+ * How one result of a case armed for an intermittent defect is reported (ADR 0023): where the defect
+ * appeared the suite counts the failure as expected, and the product failed. Anything else, a pass
+ * or another failure, is reported as it is.
+ */
+export function intermittentOutcome(testCase, result) {
+  if (!testCase?.tags?.includes(INTERMITTENT_TAG)) return null;
+  return appearedIn(result).length > 0 ? { status: 'failed', state: 'open' } : null;
 }
 
 // The order in which statuses outrank each other when a case ran on several devices.
@@ -154,7 +171,8 @@ function productOutcome(testCase, attempts) {
     // The label is the device, followed by the locale in a locale project.
     const device = label(result, 'device')?.split(' ')[0];
     const project = catalog.find(({ name }) => name === device);
-    const gap = knownGapOutcome(testCase, result.status, project);
+    const gap =
+      intermittentOutcome(testCase, result) ?? knownGapOutcome(testCase, result.status, project);
     return { status: gap?.status ?? result.status ?? 'unknown', state: gap?.state ?? null };
   });
   const worst = outcomes.reduce((a, b) => (severity(b.status) > severity(a.status) ? b : a));
@@ -251,9 +269,10 @@ export function collectResults(resultsDir, cases, packs) {
     const starts = attempts.map(({ result }) => result.start).filter(Boolean);
     const stops = attempts.map(({ result }) => result.stop).filter(Boolean);
     const testCase = cases.get(identity);
-    const gap = testCase.gapDevices
-      ? productOutcome(testCase, attempts)
-      : knownGapOutcome(testCase, worst.result.status);
+    const gap =
+      testCase.gapDevices || testCase.tags?.includes(INTERMITTENT_TAG)
+        ? productOutcome(testCase, attempts)
+        : knownGapOutcome(testCase, worst.result.status);
     results.push({
       identity,
       status: gap?.status ?? worst.result.status ?? 'unknown',

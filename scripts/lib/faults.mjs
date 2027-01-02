@@ -32,6 +32,7 @@ import {
   ACCESS_SWEEP_TAG,
   DESTRUCTIVE_TAG,
   I18N_TAG,
+  INTERMITTENT_TAG,
   KNOWN_GAP_TAG,
   QUARANTINE_TAG,
   VISUAL_TAG,
@@ -48,6 +49,8 @@ const CASE_ID = /^TC-[A-Z][A-Z0-9]*-\d{2,3}$/;
 /** Tags whose cases a fault run cannot judge, each with the reason. */
 const UNSUITABLE = {
   [KNOWN_GAP_TAG]: 'it already fails for its open issue, so its failure would prove nothing here',
+  [INTERMITTENT_TAG]:
+    'it fails at times for its open issue, so its failure would prove nothing here',
   [QUARANTINE_TAG]: 'it is confirmed flaky',
   [DESTRUCTIVE_TAG]: 'only the destructive lane runs it',
   [VISUAL_TAG]: 'only the visual lane runs it, in the pinned container',

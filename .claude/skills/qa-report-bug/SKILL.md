@@ -68,7 +68,9 @@ cases affected. Wait for approval.
 4. **Map the cases**: each affected case cites the key in the registry Defect column, with the
    devices when the defect does not show on all of them (`<KEY> (webkit)`), and a case
    that still runs arms `knownGap('<KEY>', why)` with `@known-gap` (through `qa-automate`, since
-   that is a spec change). The status does not change; `blocked` means the case has no way to
+   that is a spec change). A defect confirmed to appear only at times arms `intermittentGap`, and its
+   issue says in how many tries it appeared and what it writes when it does, which is the arm's
+   signal. The status does not change; `blocked` means the case has no way to
    execute.
 5. Report the key, its link, the evidence it names and which cases cite it.
 

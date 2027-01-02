@@ -105,14 +105,15 @@ export function gapExists(
   key: string,
   on: readonly string[],
   metadata: Record<string, unknown> | undefined,
+  call = 'knownGap',
 ): boolean {
   const catalog = deviceProjects(REPO_ROOT);
   const [problem] = deviceListProblems(on, catalog);
-  if (problem) throw new Error(`knownGap('${key}'): ${problem}.`);
+  if (problem) throw new Error(`${call}('${key}'): ${problem}.`);
   const project = catalog.find(({ name }) => name === metadata?.device);
   if (!project) {
     throw new Error(
-      `knownGap('${key}'): the project has no device, so \`on\` cannot be compared with it.`,
+      `${call}('${key}'): the project has no device, so \`on\` cannot be compared with it.`,
     );
   }
   return existsOn(on, project);
@@ -123,15 +124,16 @@ export function issueUrl(
   tracker: QaSettings['tracker'],
   key: string,
   source = 'qa-config',
+  call = 'knownGap',
 ): string {
   if (!tracker.keyPattern || !tracker.issueUrl) {
     throw new Error(
-      `knownGap('${key}') needs tracker.key_pattern and tracker.issue_url in ${source}. ` +
+      `${call}('${key}') needs tracker.key_pattern and tracker.issue_url in ${source}. ` +
         'A gap without a filed issue is a note, not a known gap.',
     );
   }
   if (!new RegExp(`^(?:${tracker.keyPattern})$`).test(key)) {
-    throw new Error(`knownGap('${key}'): not a key matching tracker.key_pattern in ${source}.`);
+    throw new Error(`${call}('${key}'): not a key matching tracker.key_pattern in ${source}.`);
   }
   // A GitHub key is written `#123`; its URL takes the number.
   return tracker.issueUrl.replace('{key}', encodeURIComponent(key.replace(/^#/, '')));

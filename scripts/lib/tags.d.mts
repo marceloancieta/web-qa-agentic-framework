@@ -14,6 +14,7 @@ export const WEB_VITALS_TAG: string;
 export const ACCESS_SWEEP_TAG: string;
 export const MOCKED_TAG: string;
 export const KNOWN_GAP_TAG: string;
+export const INTERMITTENT_TAG: string;
 export const QUARANTINE_TAG: string;
 export const DESTRUCTIVE_TAG: string;
 export const DESKTOP_ONLY_TAG: string;

@@ -30,6 +30,7 @@ export const HANDLING_TAGS = [
   '@i18n',
   '@mocked',
   '@known-gap',
+  '@intermittent-gap',
   '@quarantine',
   '@destructive',
   '@desktop-only',
@@ -49,6 +50,8 @@ export const WEB_VITALS_TAG = '@web-vitals';
 export const ACCESS_SWEEP_TAG = '@access-sweep';
 export const MOCKED_TAG = '@mocked';
 export const KNOWN_GAP_TAG = '@known-gap';
+/** A case armed for a defect that appears only sometimes (ADR 0023). */
+export const INTERMITTENT_TAG = '@intermittent-gap';
 export const QUARANTINE_TAG = '@quarantine';
 export const DESTRUCTIVE_TAG = '@destructive';
 export const DESKTOP_ONLY_TAG = '@desktop-only';

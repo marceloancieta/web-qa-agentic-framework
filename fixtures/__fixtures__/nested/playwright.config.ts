@@ -22,6 +22,7 @@ const production: Record<string, Partial<NestedOptions>> = {
 export default defineConfig<object, NestedOptions>({
   projects: [
     { name: 'reads', testMatch: 'write-guard.spec.ts' },
+    { name: 'intermittent', testMatch: 'intermittent.spec.ts' },
     { name: 'sessions', testMatch: 'person-sessions.spec.ts', use: { allowWrites: true } },
     { name: 'settings', testMatch: 'settings*.spec.ts', use: { allowWrites: 'declared' } },
     ...Object.entries(production).map(([tag, use]) => ({
@@ -34,7 +35,13 @@ export default defineConfig<object, NestedOptions>({
   testDir: '.',
   timeout: 15_000,
   workers: 1,
-  reporter: 'json',
+  // With NESTED_RESULTS the run leaves Allure results too, as a run of the suite does.
+  reporter: [
+    ['json'],
+    ...(process.env.NESTED_RESULTS
+      ? [['allure-playwright', { resultsDir: process.env.NESTED_RESULTS }] as const]
+      : []),
+  ],
   // In a pull request the report would hold its diff, and so the source of the tests that read it.
   captureGitInfo: { commit: false, diff: false },
   outputDir: process.env.NESTED_OUTPUT,

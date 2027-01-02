@@ -105,6 +105,7 @@ import {
   type PageHealthOptions,
 } from '../helpers/page-health';
 import type { RedactionPolicy } from '../helpers/redact';
+import { ALLURE_RESULTS } from '../helpers/run-options';
 import {
   compareWithKnownGaps,
   evaluate,
@@ -124,7 +125,8 @@ import {
 } from '../helpers/third-parties';
 import { newApiContext, type ApiContextOptions } from '../helpers/api-context';
 import { MailCatcher } from '../helpers/mail-catcher';
-import { applyCaseMeta } from '../helpers/case-meta';
+import { applyCaseMeta, caseIdentity } from '../helpers/case-meta';
+import { notePageProblems, settleIntermittentGaps } from '../helpers/intermittent-gap';
 import { productionRefusal } from '../helpers/preflight';
 import { FIXTURE_TIMEOUT_MS, SettingKeeper, type SharedSetting } from '../helpers/shared-settings';
 import { failRegardless } from '../helpers/test-verdict';
@@ -176,7 +178,10 @@ export interface Actor {
 export interface CoreTestFixtures {
   /** Automatic: what the run may keep of its pages (helpers/page-evidence.ts). */
   evidence: void;
-  /** Automatic: the case identity and labels of the results (helpers/case-meta.ts). */
+  /**
+   * Automatic: the case identity and labels of the results (helpers/case-meta.ts), and the verdict of
+   * a case armed for an intermittent defect (helpers/intermittent-gap.ts).
+   */
   caseMeta: void;
   /**
    * Automatic: fails the test for the writes the guard stopped, after every other fixture closed. In
@@ -288,6 +293,8 @@ export interface CoreWorkerFixtures {
   app: AppPack;
   authDir: string;
   settingsDir: string;
+  /** Where the results of earlier runs are, which an intermittent gap counts itself in. */
+  resultsDir: string;
   writeGuard: WriteGuard;
   redaction: RedactionPolicy & { knownSecrets: string[] };
   sessions: {
@@ -339,6 +346,7 @@ async function verifyHealth(
   // the cause, without the address's query.
   if (writeGuard.stoppedAny || held?.stoppedAny) return;
   const problems = await guard.problems();
+  notePageProblems(testInfo, problems);
   if (problems.length > 0) await attachJson(testInfo, 'page-health', problems);
   const report = healthReport(problems);
   const verdict = healthVerdict(report, testInfo);
@@ -476,9 +484,11 @@ export function createTest(provider: ActorProvider) {
       { auto: true },
     ],
     caseMeta: [
-      async ({ app }, use, testInfo) => {
+      async ({ app, resultsDir }, use, testInfo) => {
         await applyCaseMeta(app, testInfo);
         await use();
+        // Every other fixture of the case has ended, so nothing fails it after this verdict.
+        await settleIntermittentGaps(testInfo, caseIdentity(app, testInfo.title), resultsDir);
       },
       { auto: true },
     ],
@@ -492,6 +502,7 @@ export function createTest(provider: ActorProvider) {
     ],
     authDir: [join(REPO_ROOT, '.auth'), { scope: 'worker', option: true }],
     settingsDir: [SETTINGS_DIR, { scope: 'worker', option: true }],
+    resultsDir: [join(REPO_ROOT, ALLURE_RESULTS), { scope: 'worker', option: true }],
     writeGuard: [
       async ({ qa, app }, use) => {
         const refusal = productionRefusal(qa);
