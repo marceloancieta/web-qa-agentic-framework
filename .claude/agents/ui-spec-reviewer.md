@@ -37,7 +37,8 @@ generation and tagging rules still apply, and a test whose id has no approved ro
    mocks and `api/` clients. A locator lives in a page object, so the review of a case includes the
    locators it asserts on. Read a helper before saying what it checks: `helpers/page-health.ts`,
    `helpers/layout.ts`, `helpers/table-sort.ts`, `helpers/files.ts`, `helpers/keyboard.ts`, `helpers/accessibility.ts`, `helpers/network.ts`,
-   `knownGap` in `helpers/case-meta.ts`.
+   `knownGap` in `helpers/case-meta.ts`, `helpers/intermittent-gap.ts` (would its signal fit a
+   failure other than the defect?).
 5. The app map (`apps/<pack>/docs/app-map.json`, and `app-map.<role>.json` signed in): the role and
    accessible name of each element on each route, to check that a locator names something the page
    has.

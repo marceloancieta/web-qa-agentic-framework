@@ -51,6 +51,7 @@ Each fact has one owner. Other files link to it or name it; they never restate i
 | What of another origin a page may load, and when a script may lack `integrity` | `helpers/third-parties.ts`, over `apps/<pack>/third-parties-known.json` |
 | What the structure of a route must have, and which addresses are one page | `scripts/lint-structure.mjs`; the addresses in `apps/<pack>/app.json` `app_map.same_page` |
 | On which devices a known gap or a fault exists: the names a list takes and how they match | `scripts/lib/gap-devices.mjs`; for a case in its Defect cell and its arm, compared by `lint-suite` |
+| When a failure is a known defect that appears at times, its terms and how its appearances are counted | `helpers/intermittent-gap.ts` and `scripts/lib/intermittent-gaps.mjs`; the decision in ADR 0023 |
 | Which packs a lane or a publication takes in an environment | `scripts/lib/pack-selection.mjs` |
 | How the application of a pack is started, and what its folder may hold | `scripts/lib/app-service.mjs` and `scripts/lib/compose.mjs`; the decision in ADR 0020 |
 | Which packs the ZAP lane may scan, and that it scans only their disposable copy | `targetProblem` and `scanServiceOf` in `scripts/zap-lane.mjs` |
@@ -111,6 +112,7 @@ A disagreement between two files about a fact this table does not list means the
 | `scripts/lib/decision-table.mjs` | `qa-design`, `.claude/rules/generation.md`, `lint-suite`, every `apps/<pack>/rules/*.yaml` |
 | `scripts/lib/faults.mjs`, or a case an `apps/<pack>/faults.json` names | `lint-suite`, `scripts/fault-lane.mjs`, `.claude/rules/app-packs.md`, every `apps/<pack>/faults.json` |
 | `scripts/lib/gap-devices.mjs` or the arguments of `knownGap` | `helpers/case-meta.ts`, `scripts/lib/corpus.mjs` (`knownGapCalls`), `scripts/lanes.mjs`, `scripts/tm/manifest.mjs`, `lint-suite`, `cited-status`, `scripts/fault-lane.mjs`, `.claude/rules/registry.md`, `.claude/rules/generation.md` |
+| `scripts/lib/intermittent-gaps.mjs` or the arguments of `intermittentGap` | `helpers/intermittent-gap.ts`, `scripts/lib/corpus.mjs` (`knownGapCalls`), `scripts/tm/manifest.mjs`, `scripts/quality-gate.mjs`, `scripts/triage.mjs`, `lint-suite`, `cited-status`, `.claude/rules/generation.md` |
 | `.claude/rules/tagging.md` or `scripts/lib/tags.mjs` | each other, `qa-automate`, `qa-run`, `playwright.config.ts`, `spec-author`, `ui-spec-reviewer` |
 | `.claude/rules/generation.md` | `qa-automate`, `spec-author`, `ui-spec-reviewer`, `scripts/scaffold-app.mjs`, the worked example |
 | `.claude/rules/reporting.md` | `helpers/case-meta.ts`, the adapters, `docs/test-management.md`, `qa-publish`, `qa-run` |

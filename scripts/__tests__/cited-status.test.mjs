@@ -76,8 +76,9 @@ test('a finding names the row that cites the key, and each key is read once', as
     'prose has no row',
   );
   const at = (file, line) => findings.find((f) => f.file === file && f.line === line).message;
-  assert.match(at('apps/shop/specs/basket.spec.ts', 11), /^TC-BASKET-02 cites BUG-2: /);
-  assert.match(at('apps/shop/specs/basket.spec.ts', 33), /^TC-BASKET-08: knownGap takes its key/);
+  assert.match(at('apps/shop/specs/basket.spec.ts', 12), /^TC-BASKET-02 cites BUG-2: /);
+  assert.match(at('apps/shop/specs/basket.spec.ts', 34), /^TC-BASKET-08: knownGap takes its key/);
+  assert.ok(messages.some((m) => /^TC-BASKET-12: intermittentGap takes its key/.test(m)));
   const limited = messages.filter((m) => /^TC-BASKET-11 cites BUG-2 \(webkit\): /.test(m));
   assert.equal(limited.length, 2, 'the registry and the spec give the same devices');
   assert.match(at('apps/shop/docs/app-notes.md', 6), /^BUG-2: /, 'a note names no row');
@@ -225,7 +226,7 @@ test('exit codes: 1 on findings, and every issue open leaves only what no tracke
     await runCitedStatus({ root: FIXTURES, config, load: fixtureTracker, out: findings }),
     1,
   );
-  assert.match(findings.lines.at(-1), /^cited-status: 25 finding\(s\)\.$/);
+  assert.match(findings.lines.at(-1), /^cited-status: 27 finding\(s\)\.$/);
   const allOpen = output();
   const open = { status: 'open', category: 'open' };
   const tracker = fakeTracker({ 'BUG-1': open, 'BUG-2': open, 'BUG-3': open, 'BUG-9': open });
@@ -235,15 +236,16 @@ test('exit codes: 1 on findings, and every issue open leaves only what no tracke
   );
   assert.equal(
     allOpen.lines[0],
-    'cited-status: 4 key(s), cited 35 time(s) in 7 file(s), read in the local tracker.',
+    'cited-status: 4 key(s), cited 37 time(s) in 7 file(s), read in the local tracker.',
   );
   assert.deepEqual(
     allOpen.lines.slice(1, -1).map((line) => line.split('  ').slice(0, 2).join(' ')),
     [
       'apps/shop/a11y-known.json:5 unknown-key',
-      'apps/shop/specs/basket.spec.ts:29 unknown-key',
-      'apps/shop/specs/basket.spec.ts:33 dynamic-key',
-      'apps/shop/specs/basket.spec.ts:37 dynamic-key',
+      'apps/shop/specs/basket.spec.ts:30 unknown-key',
+      'apps/shop/specs/basket.spec.ts:34 dynamic-key',
+      'apps/shop/specs/basket.spec.ts:38 dynamic-key',
+      'apps/shop/specs/basket.spec.ts:61 dynamic-key',
     ],
   );
 });

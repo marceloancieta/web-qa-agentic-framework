@@ -169,6 +169,12 @@ touches.
 | Failure triage | `reports/triage.md`, `reports/triage.json` | `npm run triage`, with the gate's `--report`s |
 | Triage summary, optional | `reports/triage-summary.md`, `reports/triage-summary-requests.json` | `npm run triage:summary`, after the triage |
 
+A case armed for a defect that appears at times
+([ADR 0023](../adr/0023-defects-that-appear-at-times.md)) says in the HTML report, as the annotation
+`intermittent-gap`, whether the defect appeared and in how many of the executions and runs this
+folder keeps. The quality gate has a line for the run. To see how often it appears, repeat the case:
+`npx playwright test --grep "@intermittent-gap" --repeat-each=10`.
+
 Each run adds its results to `allure-results/`, and nothing empties it. `npm run report:html` builds
 the report of the latest run and says which one it is; `-- --run <id>` shows another and `-- --all`
 every one. `npm run results` lists the runs kept, and `npm run results:clean` says which older ones it

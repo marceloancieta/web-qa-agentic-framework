@@ -16,7 +16,8 @@
  *   defect-candidate    an assertion of the case failed on a page that loaded, an element the
  *                       case expects and the page does not show included; or a check of the core
  *                       found something: the page health guard, the security headers, the web vitals
- *                       budget (rules page-health, security-headers and web-vitals).
+ *                       budget (rules page-health, security-headers and web-vitals); or a defect
+ *                       armed with intermittentGap is past its last day or its limit.
  *   undetermined        no rule applies, such as a test timeout with nothing else to go on.
  *
  * The core's own checks, the accessibility scan included, throw from fixtures/index.ts, so their
@@ -46,6 +47,7 @@ import { plannedReports } from './lib/ci-plan.mjs';
 import { REPO_ROOT } from './lib/cli.mjs';
 import { checkOf, reported } from './lib/check-reports.mjs';
 import { classifyCall, ts } from './lib/corpus.mjs';
+import { INTERMITTENT_OVER } from './lib/intermittent-gaps.mjs';
 import { loadRegistries } from './lib/registry.mjs';
 
 export const TOOL = 'triage';
@@ -194,6 +196,8 @@ export function classify(test, { root = REPO_ROOT } = {}) {
   if (test.project.startsWith('preflight')) {
     return hit('environment', 'preflight-failed', `the ${test.project} project failed`);
   }
+  const over = errors.find((e) => e.message.replace(/^Error: /, '').startsWith(INTERMITTENT_OVER));
+  if (over) return hit('defect-candidate', 'intermittent-gap-over', firstLine(over.message));
   if (CONNECTION.test(text)) return hit('environment', 'connection', first(CONNECTION));
   if (NEVER_LOADED.test(text)) return hit('environment', 'page-never-loaded', first(NEVER_LOADED));
 

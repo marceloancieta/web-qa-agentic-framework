@@ -62,7 +62,7 @@ gets its own launch.
    partitions. Record what the accessibility tree, the URL, the storage and the network show, not a
    screenshot alone. Texts may translate late: wait for a translated text, never for a fixed time.
 5. **Search for existing records**: `docs/app-notes.md`, the contract's gaps and measurements, the
-   registry Defect columns, `knownGap(` arms in specs, and the tracker with
+   registry Defect columns, `knownGap(` and `intermittentGap(` arms in specs, and the tracker with
    `npm run tracker -- search <words>` (the route, the message, the element's name), each candidate
    read with `npm run tracker -- get <KEY>`. Report the searches and their keys, or "searched, none"
    with the words used.

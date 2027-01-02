@@ -28,6 +28,9 @@ export function jsonReportFile(env: NodeJS.ProcessEnv = process.env): string {
   return env.QA_JSON_REPORT || 'reports/playwright.json';
 }
 
+/** The folder of the Allure results, relative to the repository. It keeps those of every run. */
+export const ALLURE_RESULTS = 'allure-results';
+
 /**
  * The reporters whose results test management reads (scripts/tm). A fault run (ADR 0017) fails on
  * purpose, so it is no run of the product and writes none.
@@ -42,7 +45,7 @@ export function productResultsReporters(
       'allure-playwright',
       // Every result says which run it is of, a sweep's too, so scripts/run-results.mjs and
       // scripts/tm tell apart the runs the folder keeps.
-      { resultsDir: 'allure-results', ...(run ? { globalLabels: { run } } : {}) },
+      { resultsDir: ALLURE_RESULTS, ...(run ? { globalLabels: { run } } : {}) },
     ],
   ];
 }

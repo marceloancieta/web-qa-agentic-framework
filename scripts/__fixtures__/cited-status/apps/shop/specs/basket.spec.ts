@@ -1,5 +1,6 @@
 import { test } from '@playwright/test';
 import { knownGap } from '../../../helpers/case-meta';
+import { intermittentGap } from '../../../helpers/intermittent-gap';
 
 const gapKey = 'BUG-2';
 
@@ -50,4 +51,12 @@ test('TC-BASKET-10 what looks like a citation and is not one', async ({ page }) 
   await page.knownGap('BUG-2', 'a method of another object');
   await knownGapOf('BUG-9', 'another function');
   await page.getByText(`${quoted} ${template}`).click();
+});
+
+const terms = { until: '2999-12-31', limit: 3 };
+
+test('TC-BASKET-12 an intermittent gap is a citation too', async () => {
+  await intermittentGap('BUG-1', 'the list comes late', { error: 'rows' }, terms);
+  await intermittentGap('BUG-2', 'the list comes late', { error: 'rows' }, terms); // expect-finding: closed-key
+  await intermittentGap(gapKey, 'the list comes late', { error: 'rows' }, terms); // expect-finding: dynamic-key
 });

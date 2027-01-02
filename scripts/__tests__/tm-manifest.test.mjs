@@ -256,3 +256,45 @@ test('known gaps are reported as the product stands: open is failed, closed is p
   assert.equal(knownGapOutcome(gap, 'skipped'), null);
   assert.equal(knownGapOutcome({ tags: ['@regression'] }, 'passed'), null);
 });
+
+test('an intermittent gap is a failure of the product only where the defect appeared', () => {
+  const root = mkdtempSync(join(tmpdir(), 'tm-intermittent-'));
+  const pack = join(root, 'apps', 'shop');
+  mkdirSync(join(pack, 'specs'), { recursive: true });
+  writeFileSync(join(pack, 'app.json'), JSON.stringify({ name: 'shop', version: 'v1' }));
+  writeFileSync(
+    join(pack, 'specs', 'menu.spec.ts'),
+    "test('TC-MENU-01 opens @regression @intermittent-gap', async () => {\n" +
+      "  await intermittentGap('BUG-1', 'late', { error: 'x' }, { until: '2999-12-31', limit: 3 });\n});\n",
+  );
+  const reported = (...devices) => {
+    const dir = resultsDir(
+      devices.map(([device, status, label]) =>
+        result({
+          testCaseId: 'shop-v1-TC-MENU-01',
+          fullName: 'apps/shop/specs/menu.spec.ts › a test',
+          status,
+          labels: [
+            { name: 'device', value: device },
+            { name: 'intermittent_gap', value: `BUG-1 ${label}` },
+          ],
+        }),
+      ),
+    );
+    const { status, knownGap } = buildManifest({ root, resultsDir: dir }).results[0];
+    return [status, knownGap];
+  };
+  // Allure records a failure the case expected as `passed`.
+  const stayedAway = ['mobile-safari', 'passed', 'absent'];
+  assert.deepEqual(reported(stayedAway), ['passed', null]);
+  assert.deepEqual(reported(['mobile-chrome', 'passed', 'appeared'], stayedAway), [
+    'failed',
+    'open',
+  ]);
+  assert.deepEqual(reported(['mobile-chrome', 'failed', 'appeared']), ['failed', 'open'], 'over');
+  assert.deepEqual(
+    reported(['mobile-chrome', 'passed', 'appeared'], ['mobile-safari', 'failed', 'absent']),
+    ['failed', null],
+    'another failure is not the open issue',
+  );
+});

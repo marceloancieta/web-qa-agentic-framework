@@ -85,7 +85,8 @@ description: >-
      `npm run triage:summary` is optional and sends data to a model: run it only when the user asks,
      show its `--dry-run` first, and present it as advice, never as the reason of a failure;
    - each case once, with the worst status of its devices and each device beside it: passed, failed
-     (with the assertion and the trace), failed as an armed known gap, or skipped with its reason;
+     (with the assertion and the trace), failed as an armed known gap, failed with the signal of an
+     intermittent one (in how many executions), or skipped with its reason;
    - the visual diffs and the new accessibility violations, against the quality gate
      (`npm run quality:gate`, with one `--report` per report of the run: the suite's and each
      lane's). The gate refuses a report of another run, or one older than the latest results;
@@ -100,7 +101,8 @@ description: >-
      so (`.claude/rules/reachability.md`) and leave this line out.
 7. **Follow-ups are proposals**, not actions: a design change (`qa-design`), a defect
    (`qa-report-bug`), a flaky case, a known gap that started to pass (check that its issue is
-   fixed before the arm and the tag go), or a closed or unknown cited key (`qa-design` revisits the
+   fixed before the arm and the tag go), an intermittent gap past its day or its limit (triage it
+   again), or a closed or unknown cited key (`qa-design` revisits the
    case or the claim). When failures point at a page that changed,
    `npm run app:drift -- --pack <pack>` names the routes, roles, names and form constraints that
    differ from the tracked map; it only reads and writes under `reports/`, and rewriting the map is

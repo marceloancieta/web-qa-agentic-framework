@@ -17,6 +17,9 @@
  *   mutation       the mutation score of `npm run mutation` (Stryker's JSON reports, one per run,
  *                  taken together), in percent: detected mutants (killed or timed out) over every
  *                  mutant that ran or that no test covers.
+ *   intermittent_gaps  only when the run armed a defect that appears at times (ADR 0023), and with no
+ *                  threshold of its own: in how many of its executions each one appeared, and FAIL
+ *                  when that is over the limit its arm accepts. A shard counts only its own.
  *
  * A run that wrote in production under an exception (`scripts/lib/production.mjs`) says so below the
  * checks, with who allowed it, until when and why.
@@ -46,6 +49,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { plannedReports } from './lib/ci-plan.mjs';
 import { REPO_ROOT } from './lib/cli.mjs';
+import { gapsOfRun } from './lib/intermittent-gaps.mjs';
 import { PRODUCTION_ANNOTATION } from './lib/production.mjs';
 import { gateChecks, readConfig } from './lib/qa-config.mjs';
 import { readResultFiles } from './lib/results.mjs';
@@ -348,6 +352,8 @@ export function evaluate(
   if (gate.web_vitals)
     checks.push(vitalsCheck(vitalsOf(tests, reportDir).measurements, previous, gate.web_vitals));
   if (gate.mutation) checks.push(mutationCheck(mutation, gate.mutation));
+  const gaps = intermittentCheck(tests);
+  if (gaps) checks.push(gaps);
   const overall = checks.every((check) => check.verdict === 'SKIPPED')
     ? 'SKIPPED'
     : checks.reduce(
@@ -355,6 +361,26 @@ export function evaluate(
         'PASS',
       );
   return { checks, overall, notes: productionNotes(tests) };
+}
+
+/** The intermittent defects the run armed, or null when it armed none. */
+function intermittentCheck(tests) {
+  const gaps = gapsOfRun(
+    tests.map(({ title, annotations }) => ({
+      id: /\bTC-[A-Z][A-Z0-9]*-\d+\b/.exec(title)?.[0] ?? title,
+      annotations,
+    })),
+  );
+  if (gaps.length === 0) return null;
+  const lines = gaps.map(
+    ({ id, key, appearances, executions, limit, until }) =>
+      `${id} ${key}: appeared in ${appearances} of ${executions} execution(s), limit ${limit}, until ${until}`,
+  );
+  return {
+    name: 'intermittent_gaps',
+    verdict: gaps.some(({ over }) => over) ? 'FAIL' : 'PASS',
+    detail: lines.join('; '),
+  };
 }
 
 /** The production exceptions the run used, each once: not a verdict, but a reader must see them. */

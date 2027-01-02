@@ -31,7 +31,7 @@ vendor.
 | Device | the project's `device` label |
 | Tags | the title and `{ tag }` (`.claude/rules/tagging.md`) |
 | Evidence | the trace, screenshots with sensitive fields masked, the axe result of an accessibility check, the diff images of a visual check; attached through `helpers/evidence.ts`, redacted; what Playwright writes on its own (the failure context, the trace) is redacted after the run by `helpers/redact-reporter.ts` of the run's known secrets, of what a saved session keeps under a secret or an identity key, and of what the pack's `evidence_patterns` match |
-| Issue link | `knownGap(key, why)` for a known gap |
+| Issue link | `knownGap(key, why)` for a known gap; `intermittentGap` where its defect appeared |
 | Run id | the `run` label (`QA_RUN_ID`), shared with `tm:report` |
 
 A failure whose only evidence is "element not found" is incomplete: the trace and a screenshot of
@@ -62,4 +62,6 @@ reviewed from the steps and the message, and reproduced where the data is invent
   it worked without a read-back is not trusted.
 - A known gap shows as `failed` with its issue link while the issue is open, and as `passed` with
   `knownGap: closed` once it is fixed, which means the arm and the tag must go. A gap limited to some
-  devices counts so only there: a failure on another device is reported as a plain `failed`.
+  devices counts so only there: a failure on another device is reported as a plain `failed`. An
+  intermittent gap shows as `failed` with its issue link where the defect appeared, and as `passed`
+  where it stayed away; the quality gate says in how many executions of the run it appeared.
