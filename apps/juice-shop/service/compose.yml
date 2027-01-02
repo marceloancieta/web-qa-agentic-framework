@@ -6,6 +6,10 @@ services:
     image: &juice-shop-image bkimminich/juice-shop:v20.3.0@sha256:cea5a4af4aacee498c491491af0408934ec81d004035c0a02ef3e54395e3bf27
     ports:
       - '127.0.0.1:3000:3000'
+    environment:
+      # A challenge that one case solves is announced on every open page, and the notice pushes the
+      # page 111 px down: a click of another case at that moment is lost (docs/app-notes.md).
+      NODE_CONFIG: '{"challenges":{"showSolvedNotifications":false}}'
     healthcheck: &juice-shop-health
       test:
         [
