@@ -107,7 +107,8 @@ export const LANES = {
 export const USAGE =
   'usage: node scripts/lanes.mjs <lane> [--repeat <n>] [playwright options]\n' +
   `lanes: ${Object.keys(LANES).join(', ')} (npm run lanes:<lane>); the visual lane is npm run lanes:visual, ` +
-  'the Lighthouse lane npm run lanes:lighthouse, the fault lane npm run lanes:faults';
+  'the Lighthouse lane npm run lanes:lighthouse, the fault lane npm run lanes:faults, ' +
+  'the race sweep npm run lanes:races';
 
 const ALIASES = { '-g': '--grep', '-j': '--workers', '-u': '--update-snapshots' };
 

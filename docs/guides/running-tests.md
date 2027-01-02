@@ -86,11 +86,13 @@ keeps every pack, and one without an entry fails in its preflight.
 | `npm run lanes:web-vitals` | the `@web-vitals` tests: LCP, CLS and INP of a pack's pages over several visits, on one worker | medians against the environment's budget for the pack; engines without the APIs skip with the reason; a lane of every CI run, read by the quality gate, which also [compares it with an earlier run](#web-vitals-against-an-earlier-run) ([ADR 0012](../adr/0012-performance-lanes.md)) |
 | `npm run lanes:lighthouse` | Lighthouse audits of the routes qa-config lists for each pack, per form factor (`--pack`, `--form-factor` narrow it) | median scores against the environment's minimums; HTML reports and `summary.json` in `reports/lighthouse/`, not a Playwright report; weekly in CI ([ADR 0012](../adr/0012-performance-lanes.md)) |
 | `npm run lanes:faults` | the cases each pack's `faults.json` declares, signed in as an account whose application is wrong on purpose (`--pack`, `--run`, `--project`, `--workers`, `--headed`; no other Playwright option) | passes only when exactly the declared cases fail, each by its own assertion, and the ones that must pass do; a run whose fault exists on some devices names them (`on`) and takes only those; by hand, never in CI. Reports in `reports/faults/<pack>-<run>/`, which the quality gate refuses, and nothing for test management ([ADR 0017](../adr/0017-fault-lane.md)) |
+| `npm run lanes:races -- --pack <pack> --route </route>` | one route, opened once for each file of the application's own origin that it loads, with that file held back (`--delay`, 3000 ms) | fails on what the page health guard finds only when a file comes late, and names the file; by hand, for a page that fails now and then. `--actor <role>` signs in, `--device` picks the device project, and no visit starts after `--limit` seconds (600), which names the files left. Results in `reports/races/`, nothing for test management |
 
 How each lane is built is described at the top of [`scripts/lanes.mjs`](../../scripts/lanes.mjs),
 the ZAP lane at the top of [`scripts/zap-lane.mjs`](../../scripts/zap-lane.mjs), and the fault lane
 at the top of [`scripts/fault-lane.mjs`](../../scripts/fault-lane.mjs), with the format of its
-declaration in [`scripts/lib/faults.mjs`](../../scripts/lib/faults.mjs).
+declaration in [`scripts/lib/faults.mjs`](../../scripts/lib/faults.mjs). The race sweep is in
+[`helpers/startup-races.ts`](../../helpers/startup-races.ts).
 
 The ZAP spider changes an application's state by following its links, which is why it
 never scans the instance at the pack's base URL, and why the ZAP lane may run beside the others. In CI

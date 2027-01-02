@@ -4,6 +4,7 @@
 //
 // `failClosedProblems` opens the page as it is, where the protected elements must show, and then
 // once per way the deciding call can go wrong, where none may show at any moment of a window.
+// Something on screen for a tenth of a second can be missed on a loaded machine.
 //
 // It proves the page and not the server. A page that hides its data here may still be fed by a call
 // that answers everybody, which only a request shows (`npm run lanes:access`, ADR 0022). The case
@@ -36,11 +37,16 @@ export interface FailClosedOptions {
   protects: Readonly<Record<string, Locator>>;
   /** The ways to try; every one unless given. */
   failures?: readonly Failure[];
-  /** How long the page is watched after each opening starts. Longer than the page takes to draw. */
+  /**
+   * How long the page is watched once it is open; it is watched while it opens too. Longer than the
+   * page takes to draw.
+   */
   watchMs?: number;
 }
 
 const BLANK = 'about:blank';
+/** A watch is made of turns this long, so it can end when the page has been open long enough. */
+const TURN_MS = 500;
 
 /**
  * What the page shows although the deciding call went wrong, one sentence each; `[]` when it fails
@@ -65,8 +71,20 @@ export async function failClosedProblems(
   const shown = async () => {
     // From a blank page: a hash route opened twice in a row would not load again.
     await page.goto(BLANK);
-    const watches = names.map((name) => becomesVisibleWithin(protects[name]!, watchMs));
-    await open();
+    let end = Infinity;
+    const watch = async (locator: Locator) => {
+      for (let left = TURN_MS; left > 0; left = end - Date.now())
+        if (await becomesVisibleWithin(locator, Math.min(left, TURN_MS))) return true;
+      // On a loaded machine a turn can end before it looked: what stayed on screen is seen here.
+      return locator.first().isVisible();
+    };
+    const watches = names.map((name) => watch(protects[name]!));
+    try {
+      await open();
+    } finally {
+      // Counted from here: a slow opening would use the time up before the page draws.
+      end = Date.now() + watchMs;
+    }
     const seen = await Promise.all(watches);
     return names.filter((_, index) => seen[index]);
   };

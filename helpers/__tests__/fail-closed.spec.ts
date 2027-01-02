@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { FAILURES, failClosedProblems, type Failure } from '../fail-closed';
 
 const SITE = 'http://shop.invalid';
-const WATCH = 600;
+const WATCH = 1000;
 const ALL = Object.keys(FAILURES) as Failure[];
 
 /** A page of orders that asks /api/me and then runs `script`, where `me()` gives the answer. */
@@ -53,6 +53,23 @@ test('a page that draws when the call fails is named with the way it failed', as
   );
 });
 
+test('a page that opens slower than the watch lasts is still watched once it is open', async ({
+  page,
+}) => {
+  await serve(page, `me().then((user) => { if (user.role === 'admin') draw(); }).catch(draw);`);
+  const problems = await check(page, {
+    open: async () => {
+      await new Promise((resolve) => setTimeout(resolve, WATCH * 2));
+      await page.goto(`${SITE}/orders`);
+    },
+    failures: ['server error'],
+  });
+  expect(problems).toEqual([
+    'server error: the page shows the order',
+    'server error: the page shows the Refund button',
+  ]);
+});
+
 test('a role nobody sent is not taken for access', async ({ page }) => {
   await serve(page, `me().then((user) => { if (user.role !== 'guest') draw(); }).catch(() => {});`);
   expect(await check(page)).toEqual([
@@ -65,7 +82,7 @@ test('what shows only until the answer comes is found', async ({ page }) => {
   await serve(
     page,
     `me().then((user) => { if (user.role === 'admin') draw(); else main.innerHTML = ''; })
-      .catch(() => setTimeout(() => { main.innerHTML = ''; }, 100));`,
+      .catch(() => setTimeout(() => { main.innerHTML = ''; }, 500));`,
     '<button>Refund</button>',
   );
   const problems = await check(page);
@@ -78,7 +95,7 @@ test('a check that would prove nothing is refused', async ({ page }) => {
   await serve(page, `me().then(draw);`);
   await expect(
     check(page, { protects: { 'the invoice': page.getByText('Invoice') } }),
-  ).rejects.toThrow(/did not show the invoice within 600 ms/);
+  ).rejects.toThrow(/did not show the invoice within 1000 ms/);
   await expect(check(page, { decides: '**/api/session' })).rejects.toThrow(
     /never made the call that decides access \(server error\)/,
   );

@@ -43,6 +43,9 @@ description: >-
      application is wrong on purpose (`--pack`, `--run` and `--project` narrow it). Its failures are
      expected: sum it up from the lane's own summary, and leave it out of `tm:report`, the triage and
      the quality gate (ADR 0017).
+   - `npm run lanes:races -- --pack <pack> --route </route>`: one route with each file it loads held
+     back in turn, for a page that fails now and then. A race it names makes the failure repeatable:
+     take it to `qa-report-bug`. It reports nothing to test management.
 
    Every run also sweeps the security headers of each pack's documents (`specs/security/`,
    `@security`) against its `headers-known.json`; a new gap fails like a new violation. The a11y lane does the

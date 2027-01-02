@@ -31,6 +31,7 @@
     "lanes:zap": "node scripts/zap-lane.mjs",
     "lanes:access": "node scripts/lanes.mjs access",
     "lanes:web-vitals": "node scripts/lanes.mjs web-vitals",
+    "lanes:races": "node scripts/race-lane.mjs",
     "lanes:lighthouse": "node scripts/lighthouse-lane.mjs",
     "lanes:faults": "node scripts/fault-lane.mjs",
     "test:smoke": "playwright test --grep @smoke",
