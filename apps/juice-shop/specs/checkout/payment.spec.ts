@@ -208,7 +208,7 @@ test('TC-CHECKOUT-19 after a card is saved, its whole number appears nowhere: no
   await test.step('place the order', async () => {
     const summary = new OrderSummaryPage(page);
     const answered = summary.orderAnswered();
-    await summary.placeOrder().click();
+    await summary.complete();
     expect(await answered).toBe(200);
     const completion = new OrderCompletionPage(page);
     await expect(completion.heading()).toBeVisible();

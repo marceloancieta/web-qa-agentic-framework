@@ -76,6 +76,17 @@ export class OrderSummaryPage {
   }
 
   /**
+   * Place the order of a summary reached through the steps, once its address and card are shown.
+   * Each loads apart, and on a tablet they push the button down when they arrive: a click under way
+   * then presses on the button and releases outside it, and nothing is sent (GATE-41).
+   */
+  async complete(): Promise<void> {
+    await this.shows('Phone Number').waitFor();
+    await this.shows('Card ending in').waitFor();
+    await this.placeOrder().click();
+  }
+
+  /**
    * The same button found by the text it shows, for a case about its accessible name: it keeps
    * matching when LOCAL-10 renames it.
    */

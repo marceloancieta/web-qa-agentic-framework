@@ -90,8 +90,10 @@ export class ForgotPasswordPage {
 
   /**
    * Ask for a reset of `email` and wait until the page has sent the request. A click that starts
-   * nothing (seen once in CI on Firefox: the button stayed "Send reset link" and no request left)
-   * then fails here at once and says so, instead of as a missing confirmation at the test timeout.
+   * nothing (seen in CI on Firefox: the button stayed "Send reset link" and no request left) then
+   * fails here at once, instead of as a missing confirmation at the test timeout. The error names
+   * the mouse events the page received: Playwright reports a click done even when its press never
+   * arrived, so only the page can tell a click the browser lost from one the form ignored (GATE-45).
    */
   async requestSent(email: string): Promise<void> {
     const sent = this.page
@@ -104,8 +106,17 @@ export class ForgotPasswordPage {
         () => true,
         () => false,
       );
+    const received = await this.page.evaluateHandle(() => {
+      const events: string[] = [];
+      for (const type of ['mousedown', 'mouseup', 'click'])
+        window.addEventListener(type, () => events.push(type), { capture: true });
+      return events;
+    });
     await this.request(email);
-    if (!(await sent))
-      throw new Error(`"Send reset link" sent no reset request within ${SENT_MS} ms of the click`);
+    if (await sent) return;
+    const events = (await received.jsonValue()).join(', ') || 'no mouse event';
+    throw new Error(
+      `"Send reset link" sent no reset request within ${SENT_MS} ms of the click; the page received ${events}`,
+    );
   }
 }

@@ -168,7 +168,7 @@ async function walkToSummary(page: Page, shopper: Shopper): Promise<OrderSummary
  */
 async function placeOrder(page: Page, summary: OrderSummaryPage): Promise<string> {
   const answered = summary.orderAnswered();
-  await summary.placeOrder().click();
+  await summary.complete();
   await answered;
   await expect(page).toHaveURL(/#\/order-completion\/[^/?]+$/);
   const completion = new OrderCompletionPage(page);
@@ -293,7 +293,7 @@ test.describe('the checkout writes', () => {
     const track = new TrackResultPage(page);
 
     await test.step('Track Orders opens the tracking of the order', async () => {
-      await new OrderCompletionPage(page).trackOrders().click();
+      await new OrderCompletionPage(page).openTracking();
       await expect(page).toHaveURL(
         new RegExp(`#/track-result/new\\?id=${escape(encodeURIComponent(orderId))}$`),
       );
@@ -497,7 +497,7 @@ test.describe('the checkout writes', () => {
     await expect(summary.amount('Total Price')).toHaveText(money(shopper.total));
     await slowOrder(page, HOLD);
     const answered = summary.orderAnswered();
-    await summary.placeOrder().click();
+    await summary.complete();
     await answered;
     const orderAsked = Date.now();
     await expect(page).toHaveURL(/#\/order-completion\/[^/?]+$/);

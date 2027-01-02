@@ -98,7 +98,7 @@ test("TC-JOURNEY-01 a customer signs in through the form, searches for <PRODUCT>
   });
 
   await test.step('place the order', async () => {
-    await new OrderSummaryPage(page).placeOrder().click();
+    await new OrderSummaryPage(page).complete();
     await expect(completion.heading()).toBeVisible();
     await expect(completion.product(PRODUCT)).toBeVisible();
     await expect(completion.amount('Total Price')).toHaveText(total);

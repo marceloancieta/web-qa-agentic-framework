@@ -43,7 +43,18 @@ export class DeliveryPage {
     return this.page.getByRole('radio', { name });
   }
 
+  /** The heading of the chosen address, drawn above the methods once the address has loaded. */
+  addressHeading(): Locator {
+    return this.page.getByRole('heading', { name: 'Delivery Address' });
+  }
+
+  /**
+   * Choose a method of a step reached with an address. The methods and the address load apart, and
+   * the address pushes the table down when it arrives: a click under way then presses on the radio
+   * and releases outside it, which leaves the radio focused and not chosen (GATE-41).
+   */
   async choose(name: DeliveryMethod): Promise<void> {
+    await this.addressHeading().waitFor();
     await this.method(name).getByRole('radio').click();
   }
 
