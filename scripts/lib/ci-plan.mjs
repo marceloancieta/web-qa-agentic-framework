@@ -10,7 +10,7 @@ export const CHANGE_LANES = ['a11y', 'visual', 'access', 'web-vitals', 'destruct
 /** The scan is a job of its own: it starts its copy and is judged by its exit code (ADR 0011). */
 export const SCAN_LANE = 'zap';
 /** The lanes of the weekly run. */
-export const WEEKLY_LANES = ['flake', 'lighthouse'];
+export const WEEKLY_LANES = ['flake', 'lighthouse', 'zap-active'];
 /** The lane whose reports a later run is compared with (ADR 0018). */
 export const COMPARED_LANE = 'web-vitals';
 
@@ -21,8 +21,8 @@ export const laneReport = (lane, pack) => `reports/lanes/${lane}-${pack}.json`;
 
 /**
  * The work of an environment's `packs`, by the name of the job that does it. `suite` is
- * `{ pack, shard, total }`, `lane` is `{ pack, lane }`, `zap`, `flake` and `lighthouse` are
- * `{ pack }`, and `report` lists the files the quality gate has to find. A job with nothing to do
+ * `{ pack, shard, total }`, `lane` is `{ pack, lane }`, `zap`, `flake`, `lighthouse`
+ * and `attack` (the active scan) are `{ pack }`, and `report` lists the files the quality gate has to find. A job with nothing to do
  * has an empty list.
  */
 export function ciPlan(packs) {
@@ -43,6 +43,7 @@ export function ciPlan(packs) {
     zap: running('lanes', SCAN_LANE),
     flake: running('weekly', 'flake'),
     lighthouse: running('weekly', 'lighthouse'),
+    attack: running('weekly', 'zap-active'),
     report:
       suite.length === 0
         ? []
@@ -64,9 +65,10 @@ export function ciProblems(at, pack, entry, { services = {} } = {}) {
   const problems = [];
   if (lanes.includes('destructive') && !entry.recovery)
     problems.push(`${at}.ci runs the destructive lane, which needs ${at}.recovery`);
-  if (lanes.includes(SCAN_LANE) && !services[`${pack}-scan`])
+  const scans = [SCAN_LANE, 'zap-active'].filter((lane) => [...lanes, ...weekly].includes(lane));
+  for (const lane of services[`${pack}-scan`] ? [] : scans)
     problems.push(
-      `${at}.ci runs the zap lane, which needs the service ${pack}-scan in apps/${pack}/service/compose.yml`,
+      `${at}.ci runs the ${lane} lane, which needs the service ${pack}-scan in apps/${pack}/service/compose.yml`,
     );
   if (weekly.includes('lighthouse') && !entry.performance?.lighthouse)
     problems.push(`${at}.ci runs the lighthouse lane, which needs ${at}.performance.lighthouse`);

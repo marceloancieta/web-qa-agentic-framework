@@ -17,7 +17,7 @@ backlog item that made it.
 | [0008](0008-per-pack-configuration.md) | Configuration per app pack and per environment | Accepted |
 | [0009](0009-container-lanes.md) | The visual lane runs in one pinned Playwright image | Accepted |
 | [0010](0010-test-management-and-trackers.md) | Test management and trackers behind adapters | Accepted |
-| [0011](0011-security-headers-and-zap-lane.md) | Security headers in every run, and a ZAP baseline lane for local packs only | Accepted |
+| [0011](0011-security-headers-and-zap-lane.md) | Security headers in every run, and a ZAP baseline lane for local packs only, with an active scan beside it | Accepted |
 | [0012](0012-performance-lanes.md) | Web vitals and Lighthouse run in lanes of their own, against budgets per environment | Accepted |
 | [0013](0013-exploration-mode.md) | Chartered exploratory sessions are a third mode, with limits a check enforces | Accepted |
 | [0014](0014-codes-and-mail-from-test-channels.md) | One-time codes and mail come only from channels the test controls | Accepted |

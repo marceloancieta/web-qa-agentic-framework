@@ -12,5 +12,21 @@
     "key": "LOCAL-32",
     "expires": "2027-02-03",
     "reason": "Access-Control-Allow-Origin: * on every response; it does not apply to credentialed requests."
+  },
+  {
+    "plugin": "40018",
+    "name": "SQL Injection",
+    "at": "POST /rest/user/login email",
+    "key": "LOCAL-99",
+    "expires": "2027-04-01",
+    "reason": "Juice Shop is insecure on purpose; the defect is filed."
+  },
+  {
+    "plugin": "40018",
+    "name": "SQL Injection",
+    "at": "GET /rest/products/search q",
+    "key": "LOCAL-100",
+    "expires": "2027-04-01",
+    "reason": "Juice Shop is insecure on purpose; the defect is filed."
   }
 ]

@@ -1,0 +1,14 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v3/admin/auth/login",
+    "body": { "email": "nobody@example.test", "password": "not-the-password" },
+    "status": 401
+  },
+  {
+    "method": "POST",
+    "path": "/api/v3/admin/auth/password_resets",
+    "body": { "email": "nobody@example.test" },
+    "status": 202
+  }
+]

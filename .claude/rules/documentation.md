@@ -55,7 +55,8 @@ Each fact has one owner. Other files link to it or name it; they never restate i
 | When a failure is a known defect that appears at times, its terms and how its appearances are counted | `helpers/intermittent-gap.ts` and `scripts/lib/intermittent-gaps.mjs`; the decision in ADR 0023 |
 | Which packs a lane or a publication takes in an environment | `scripts/lib/pack-selection.mjs` |
 | How the application of a pack is started, and what its folder may hold | `scripts/lib/app-service.mjs` and `scripts/lib/compose.mjs`; the decision in ADR 0020 |
-| Which packs the ZAP lane may scan, and that it scans only their disposable copy | `targetProblem` and `scanServiceOf` in `scripts/zap-lane.mjs` |
+| Which packs the ZAP lanes may scan, and that they scan only their disposable copy | `targetProblem` and `scanServiceOf` in `scripts/zap-lane.mjs` |
+| The rules of ZAP that attack | `scripts/lib/zap-rules.mjs` |
 | Where an exploratory session may run, and which packs take writing sessions on a copy | `planSession` and `exploreServiceOf` in `scripts/lib/explore-session.mjs`; the decision in ADR 0013 |
 | The session sheet format: the charter and the findings | `scripts/lib/session-sheet.mjs`; described in `docs/templates/session-sheet.md` |
 | Counts of cases by status and dimension | `npm run coverage:status` |

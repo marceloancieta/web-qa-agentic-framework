@@ -127,6 +127,7 @@ web-qa-agentic-framework/
     third-parties-known.json the scripts, frames and origins of others its pages load, the same way
     access.json              who may reach each route and API call of the app maps
     zap-known.json           accepted ZAP alerts with a tracker key, an expiry and a reason
+    zap-requests.json        the requests the active ZAP lane attacks besides what it finds
     faults.json              optional: runs against known faults and the cases that must fail there
     fixtures.ts
   helpers/  fixtures/        core
@@ -265,15 +266,15 @@ web-qa-agentic-framework/
 ## 5. CI that does not depend on a vendor, and the browser matrix
 
 - **The contract is npm plus Docker:** `npm run gates`, `npm test -- --project=...`, the lanes
-  (`visual`, `mocked`, `a11y`, `known-gap`, `destructive`, `flake`, `zap`, `access`, `web-vitals`,
-  `lighthouse`, `faults`), `npm run tm:report`. CI files only call these scripts:
+  (`visual`, `mocked`, `a11y`, `known-gap`, `destructive`, `flake`, `zap`, `zap-active`, `access`,
+  `web-vitals`, `lighthouse`, `faults`), `npm run tm:report`. CI files only call these scripts:
   [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (primary) and the
   [`Jenkinsfile`](../Jenkinsfile) ([Jenkins](guides/jenkins.md): the same steps on one agent,
   Windows or Linux), checked by `scripts/__tests__/ci-files.test.mjs`. The web vitals lane runs
   with the other lanes of each change, and in GitHub Actions the quality gate also compares it with
   the last run on `main` ([ADR 0018](adr/0018-web-vitals-against-the-previous-run.md)); the
-  flake lane and the Lighthouse lane ([ADR 0012](adr/0012-performance-lanes.md)) run weekly and on
-  demand, outside the pipeline of each change, and so do the app map drift check
+  flake lane, the Lighthouse lane ([ADR 0012](adr/0012-performance-lanes.md)) and the active ZAP lane
+  ([ADR 0011](adr/0011-security-headers-and-zap-lane.md)) run weekly and on demand, outside the pipeline of each change, and so do the app map drift check
   ([`app-map-drift.yml`](../.github/workflows/app-map-drift.yml)) and the cited keys of a tracker
   reached over the network ([`cited-status.yml`](../.github/workflows/cited-status.yml)), and, only
   weekly, the optional model summary of the latest run's failures
@@ -347,7 +348,7 @@ say how a case runs rather than which dimension it covers.
 |---|---|---|
 | **Responsiveness** | tablet and landscape projects; a "no horizontal scroll" check per breakpoint (`scrollWidth ≤ clientWidth`); visual per project | — |
 | **Perceived performance** | loading indicators: a mock adds `delay(ms)` and the case checks the spinner appears and goes away; no flash of empty content | web vitals (LCP, CLS, INP) in Chromium with per-pack budgets in qa-config; a Lighthouse lane; `prefers-reduced-motion` emulated, and what still moves under it read with `helpers/motion.ts` ([ADR 0015](adr/0015-design-tokens-and-reduced-motion.md); animation smoothness cannot be measured reliably) |
-| **Security in the UI** | password fields use `type=password` and the right `autocomplete`; generic login errors (no user enumeration); protected routes redirect without a session; after logout, Back shows no data; nothing sensitive in the URL or `localStorage`; injection payloads from the builders render as text | security headers (CSP, frame options, transport, cookies) per response, swept in every run against a baseline of known gaps; a ZAP baseline lane against local packs only, in a pinned container ([ADR 0011](adr/0011-security-headers-and-zap-lane.md)) |
+| **Security in the UI** | password fields use `type=password` and the right `autocomplete`; generic login errors (no user enumeration); protected routes redirect without a session; after logout, Back shows no data; nothing sensitive in the URL or `localStorage`; injection payloads from the builders render as text | security headers (CSP, frame options, transport, cookies) per response, swept in every run against a baseline of known gaps; a ZAP baseline lane and an active one against disposable copies of local packs only, in a pinned container ([ADR 0011](adr/0011-security-headers-and-zap-lane.md)) |
 | **Layout and design** | a **page health guard** on every test (opt-out with a reason): broken images, failed same-origin requests, static files of the application that answer 4xx (`isStaticFile` in `helpers/page-health.ts` tells them from API calls, and says what it cannot tell), console errors (with the fields of an error object they log), uncaught exceptions; a violation of a report-only Content Security Policy is only noted in the report; visual regression covers alignment | design-token checks on key components: colour, font, size and radius against the pack's `design-tokens.json`, compared as the browser renders them (`helpers/design-tokens.ts`, [ADR 0015](adr/0015-design-tokens-and-reduced-motion.md)) |
 | **Navigation and interaction** | states through `toBeDisabled` and `toBeFocused`; hover and focus states in visual; Back and Forward, deep links, reload keeps state, a session across tabs | — |
 | **Accessibility** | axe (colour contrast included) with a baseline; a keyboard helper (tab order by accessible name, visible focus, no focus traps); **ARIA snapshots** (`toMatchAriaSnapshot`) as a regression of what a screen reader announces | — |

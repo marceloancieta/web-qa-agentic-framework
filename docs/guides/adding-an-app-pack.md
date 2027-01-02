@@ -90,7 +90,7 @@ A pack for an application that already runs somewhere needs nothing here. One th
 application in a container has `apps/<pack>/service/compose.yml`, with a service named after the
 pack, a health check, and the port it publishes on `127.0.0.1`. Then `npm run app:up -- --pack <pack>`
 starts it and waits until it is healthy, `app:restart` serves as the pack's `recovery`, and
-`app:down` removes it with its data. The disposable copies of the ZAP lane and of exploratory
+`app:down` removes it with its data. The disposable copies of the ZAP lanes and of exploratory
 sessions are the services `<pack>-scan` (profile `zap`) and `<pack>-explore` (profile `explore`) of
 the same file. When starting the containers is not enough, such as an application that needs its
 first account, `apps/<pack>/service/service.mjs` prepares it (`scripts/lib/app-service.mjs` says

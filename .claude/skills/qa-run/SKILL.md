@@ -33,6 +33,9 @@ description: >-
      `zap-known.json`. It scans a disposable copy of the application that it starts and removes
      (`<pack>-scan` in `apps/<pack>/service/compose.yml`), never the one the other lanes use, so it may run
      beside them; it refuses a pack whose base URL is not on this machine.
+   - `npm run lanes:zap-active -- --pack <pack>`: attacks on such a copy, for at most `--minutes`
+     (10), against the same file. Report what each rule sent, which sent nothing and what a limit cut
+     short, not only the findings;
    - `npm run lanes:access`: the `@access-sweep` tests, every route and API call of the app maps as
      each role and without a session, against the pack's `access.json`, inside its `security_scope`
      (ADR 0022);

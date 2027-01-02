@@ -51,6 +51,7 @@ banners and fix the language. Accounts are not removed; the [application notes](
 | `specs/login/`, `specs/signup/`, `specs/basket/`, `specs/search/`, `specs/two-factor/`, `specs/i18n/` | each feature's automated cases |
 | `specs/security/` | the security headers of the app maps' routes, against `headers-known.json` (ADR 0011); and who reaches each route and API call, against `access.json` (`@access-sweep`), which only `npm run lanes:access` selects (ADR 0022); and the life of a session, against `session-known.json` (`api/session-life.ts` says how it travels) |
 | `a11y-known.json`, `exposure-known.json`, `headers-known.json`, `session-known.json`, `structure-known.json`, `third-parties-known.json`, `zap-known.json` | the known violations, addresses the server exposes, header gaps, what a stolen session is still good for, gaps in the structure of a route and ZAP alerts, and what its pages load from other origins, each with a tracker key and an expiry |
+| `zap-requests.json` | the requests the active ZAP lane attacks besides what it finds, each with the status it answers |
 | `specs/journeys/`, `specs/checkout/` | the journeys (`@e2e`) and the checkout cases |
 | `specs/a11y/` | the accessibility sweep (`@a11y-sweep`): every route of the app maps, as each map's role, against `a11y-known.json`; only `QA_A11Y_SWEEP=1` selects it (`helpers/a11y-sweep.ts`) |
 | `specs/perf/` | the web vitals (`@web-vitals`) of the product list and the login page, against the environment's budget; only `npm run lanes:web-vitals` selects them (ADR 0012) |

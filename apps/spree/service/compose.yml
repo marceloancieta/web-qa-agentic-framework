@@ -91,6 +91,12 @@ services:
       SPREE_HOST: spree-scan:3000
       RAILS_FORCE_SSL: 'false'
       RAILS_ASSUME_SSL: 'false'
+      # Every attack of the active scan comes from one IP: behind the limits it would be answered 429
+      # and never reach the code it is meant for.
+      SPREE_RATE_LIMIT_LOGIN: '100000'
+      SPREE_RATE_LIMIT_REFRESH: '100000'
+      SPREE_RATE_LIMIT_PER_KEY: '100000'
+      SPREE_RATE_LIMIT_PASSWORD_RESET: '100000'
     healthcheck: *spree-health
 
   spree-scan-db:

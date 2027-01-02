@@ -553,10 +553,10 @@
               "items": { "enum": ["a11y", "visual", "access", "web-vitals", "destructive", "zap"] }
             },
             "weekly": {
-              "description": "The lanes of the weekly run. lighthouse needs performance.lighthouse.",
+              "description": "The lanes of the weekly run. lighthouse needs performance.lighthouse, and zap-active, which attacks a disposable copy, the service `<pack>-scan`.",
               "type": "array",
               "uniqueItems": true,
-              "items": { "enum": ["flake", "lighthouse"] }
+              "items": { "enum": ["flake", "lighthouse", "zap-active"] }
             }
           }
         },

@@ -35,5 +35,16 @@ export default tseslint.config(
       'no-empty-pattern': ['error', { allowObjectPatternsAsParameters: true }],
     },
   },
+  {
+    // ZAP runs these in its own engine and calls their functions by name.
+    files: ['docker/zap-active/*.js'],
+    languageOptions: { sourceType: 'script', globals: { Java: 'readonly' } },
+    rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { varsIgnorePattern: '^(sendingRequest|responseReceived|scan|scanNode)$' },
+      ],
+    },
+  },
   prettier,
 );

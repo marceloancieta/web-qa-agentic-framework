@@ -1,0 +1,6 @@
+# The network of an active ZAP scan (ADR 0011), read after the other compose files by
+# `npm run lanes:zap-active` alone: no way out to the internet or to this machine, so neither an
+# attack nor a request the attacked application is tricked into making leaves the scan's project.
+networks:
+  default:
+    internal: true

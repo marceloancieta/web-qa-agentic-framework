@@ -16,6 +16,7 @@ machine ([running tests](running-tests.md)).
 | Cited keys | instead of the stages above, in a build the weekly timer starts or one with `FLAKE_LANE`: `npm run cited-status -- --online`, which reads a tracker reached over the network and skips, saying so, one kept in the repository. The tracker's variables come from the agent's environment; a failure marks the build failed and the lanes still run |
 | Flake lane | after the cited keys in the same build |
 | Lighthouse lane | after the flake lane in the same build ([ADR 0012](../adr/0012-performance-lanes.md)) |
+| Active scan | after the Lighthouse lane in the same build: the self-check of the active ZAP lane, then its attack on a disposable copy of each pack that asks for it ([ADR 0011](../adr/0011-security-headers-and-zap-lane.md)) |
 
 The packs, their shards and their lanes come from the `ci` environment of qa-config
 ([what the pipelines run](adding-an-app-pack.md#what-the-pipelines-run)), so the file stays as it is
@@ -62,9 +63,9 @@ Parameters appear after the first build has read the file; until then each takes
 | `AGENT_LABEL` | the label of the agent that runs the build; empty means any agent |
 | `WORKERS` | Playwright workers of every run but the destructive and web vitals lanes, which keep their one worker; empty keeps Playwright's default, half the agent's CPUs. Fewer suit an agent whose browsers are slow: cases that time out under load are the agent's limit, not the product's |
 | `BROWSER_DEPS` | also install the browsers' system packages; needs administrator rights on the agent |
-| `FLAKE_LANE` | run only the weekly work: the cited keys, the flake lane, then the Lighthouse lane |
+| `FLAKE_LANE` | run only the weekly work: the cited keys, the flake lane, the Lighthouse lane, then the active scan |
 
-The pipeline declares its weekly timer for the cited keys and the flake and Lighthouse lanes (`cron('H 6 * * 1')`), so Jenkins adds it
+The pipeline declares its weekly timer for the cited keys, the flake and Lighthouse lanes and the active scan (`cron('H 6 * * 1')`), so Jenkins adds it
 to the job after the first build.
 
 ## A Linux agent in WSL

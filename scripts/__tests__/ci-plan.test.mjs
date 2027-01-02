@@ -106,8 +106,8 @@ test('the lanes a configuration may name are the ones that exist', () => {
   const allowed = (list) => [...ci.properties[list].items.enum].sort();
   assert.deepEqual(allowed('lanes'), [...CHANGE_LANES, SCAN_LANE].sort());
   assert.deepEqual(allowed('weekly'), [...WEEKLY_LANES].sort());
-  // `visual`, `zap` and `lighthouse` have a script of their own.
-  const own = ['visual', 'lighthouse'];
+  // `visual`, `zap`, `lighthouse` and `zap-active` have a script of their own.
+  const own = ['visual', 'lighthouse', 'zap-active'];
   for (const lane of [...CHANGE_LANES, ...WEEKLY_LANES])
     assert.ok(own.includes(lane) || Object.hasOwn(LANES, lane), lane);
 });

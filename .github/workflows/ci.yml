@@ -12,6 +12,7 @@
 #   required: one verdict over all of the above, the check branch protection requires
 #   flake lane: weekly and on demand only
 #   performance: the Lighthouse lane, weekly and on demand only
+#   attack: the active ZAP scan of a disposable copy of each pack, weekly and on demand only
 #
 # No job names a pack: adding one to the environment, or a lane to its `ci`, adds its jobs. A job
 # the plan has nothing for is skipped, and `required` takes that skip for what it is.
@@ -27,7 +28,7 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    - cron: '0 6 * * 1' # Mondays 06:00 UTC: the flake and performance lanes
+    - cron: '0 6 * * 1' # Mondays 06:00 UTC: the flake, performance and attack lanes
 
 permissions:
   contents: read
@@ -55,6 +56,7 @@ jobs:
       zap: ${{ steps.plan.outputs.zap }}
       flake: ${{ steps.plan.outputs.flake }}
       lighthouse: ${{ steps.plan.outputs.lighthouse }}
+      attack: ${{ steps.plan.outputs.attack }}
       report: ${{ steps.plan.outputs.report }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -389,4 +391,32 @@ jobs:
         with:
           name: lighthouse-${{ matrix.pack }}
           path: reports/lighthouse/
+          retention-days: 30
+
+  # The active ZAP lane (ADR 0011): it attacks a disposable copy of each pack on a network of its own
+  # without a way out. Never on a change. It first proves on an application with defects that it
+  # finds them, so a scan without findings means something.
+  attack:
+    needs: plan
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.plan.outputs.attack != '[]' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.attack) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run lanes:zap-active -- --self-check
+      - run: npm run lanes:zap-active -- --pack ${{ matrix.pack }}
+      - if: ${{ always() && !env.ACT }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: attack-${{ matrix.pack }}
+          path: reports/zap/
           retention-days: 30

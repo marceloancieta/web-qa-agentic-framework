@@ -7,7 +7,7 @@
 //   <pack>           the application, with a port published on 127.0.0.1; every service without a
 //                    profile starts with it (a database, a mail catcher)
 //   <pack>-explore   profile `explore`: the copy a writing exploratory session runs on (ADR 0013)
-//   <pack>-scan      profile `zap`: the copy the ZAP lane scans (ADR 0011)
+//   <pack>-scan      profile `zap`: the copy the ZAP lanes scan (ADR 0011)
 //
 // The compose project is named after `project.name` of qa-config, so two projects on one machine
 // start different containers. COMPOSE_PROJECT_NAME, when set, wins, as it does for Docker.
