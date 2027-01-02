@@ -64,11 +64,11 @@ pipeline {
     string(name: 'AGENT_LABEL', defaultValue: '', description: 'Label of the agent that runs the build; empty means any agent.')
     string(name: 'WORKERS', defaultValue: '', description: 'Playwright workers of each run; empty means the Playwright default. Fewer suit an agent whose browsers are slow.')
     booleanParam(name: 'BROWSER_DEPS', defaultValue: false, description: 'Also install the system packages the browsers need. It needs administrator rights on the agent; once per agent is enough.')
-    booleanParam(name: 'FLAKE_LANE', defaultValue: false, description: 'Run only the weekly work: the cited keys, the flake lane, then the Lighthouse lane.')
+    booleanParam(name: 'FLAKE_LANE', defaultValue: false, description: 'Run only the weekly work: the cited keys, the flake lane, the Lighthouse lane, then the active scan.')
   }
 
   triggers {
-    cron('H 6 * * 1') // weekly: the cited keys, the flake and Lighthouse lanes (see flakeBuild)
+    cron('H 6 * * 1') // weekly: the cited keys, the flake and Lighthouse lanes, the active scan (see flakeBuild)
   }
 
   options {
@@ -241,6 +241,22 @@ pipeline {
           for (entry in planned('lighthouse')) {
             attempt("lighthouse-${entry[0]}",
               "npm run ci:pack -- --pack ${entry[0]} --lane lighthouse")
+          }
+        }
+      }
+    }
+
+    // The active ZAP lane (ADR 0011) in the same weekly build, never in the build of a change. It
+    // first proves on an application with defects that it finds them.
+    stage('Active scan') {
+      when { expression { flakeBuild() } }
+      steps {
+        script {
+          if (planned('attack')) {
+            attempt('zap-active-self-check', 'npm run lanes:zap-active -- --self-check')
+          }
+          for (entry in planned('attack')) {
+            attempt("zap-active-${entry[0]}", "npm run lanes:zap-active -- --pack ${entry[0]}")
           }
         }
       }

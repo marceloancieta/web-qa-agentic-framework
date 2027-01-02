@@ -1,5 +1,5 @@
 {
-  "next": 99,
+  "next": 101,
   "issues": {
     "LOCAL-1": {
       "title": "Basket: a customer can read another customer's basket by its id",
@@ -1119,6 +1119,28 @@
       "labels": [
         "ui",
         "severity:S3"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-99": {
+      "title": "Juice Shop: the sign-in puts the email into its SQL query",
+      "body": "**What happens.** The active ZAP lane reports rule 40018 (SQL Injection) for the `email` field of `POST /rest/user/login`. The server answers 500 to a value it should treat as plain text.\n\n**What should happen.** The server passes the value as a parameter of the query and refuses the sign-in with 401, like any unknown email (OWASP ASVS, injection prevention; CWE-89).\n\n**Steps**\n1. Run `npm run lanes:zap-active -- --pack juice-shop`. It scans a disposable copy and removes it.\n2. Read the finding `40018 ... in POST /rest/user/login email`.\n\n**Devices.** All: it is an answer of the server.\n\n**Evidence.** The scan of 2027-01-02, ZAP 2.17.0, on a disposable copy of Juice Shop 20.3.0: an answer 500. What the query gives away was not tried.\n\n**Severity S1**: the field is part of the sign-in and needs no session.\n",
+      "labels": [
+        "ui",
+        "severity:S1"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-100": {
+      "title": "Juice Shop: the product search puts its text into the SQL query",
+      "body": "**What happens.** The active ZAP lane reports rule 40018 (SQL Injection) for the `q` parameter of `GET /rest/products/search`. The server answers 500 to a value it should treat as plain text.\n\n**What should happen.** The server passes the value as a parameter of the query and answers 200 with the products that match, or with none (OWASP ASVS, injection prevention; CWE-89).\n\n**Steps**\n1. Run `npm run lanes:zap-active -- --pack juice-shop`. It scans a disposable copy and removes it.\n2. Read the finding `40018 ... in GET /rest/products/search q`.\n\n**Devices.** All: it is an answer of the server.\n\n**Evidence.** The scan of 2027-01-02, ZAP 2.17.0, on a disposable copy of Juice Shop 20.3.0: an answer 500. What the query gives away was not tried.\n\n**Severity S2**: it needs no session; the search itself only reads the catalogue.\n",
+      "labels": [
+        "ui",
+        "severity:S2"
       ],
       "status": "open",
       "category": "open",

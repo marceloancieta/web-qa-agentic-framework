@@ -58,7 +58,10 @@ Sidebar", `settings_navigation` is where the settings change their navigation, a
   container, which keeps the database. `npm run lanes:zap -- --pack spree` never scans that Spree:
   it starts `spree-scan` on a database of its own (`spree-scan-db`), empty and on no host port, and
   removes both afterwards. The dashboard is a single-page application, so the spider, which runs no
-  script, reaches its documents and assets only.
+  script, reaches its documents and assets only. `npm run lanes:zap-active -- --pack spree` attacks
+  such a copy without signing in, so of the API it reaches the sign-in and the password reset
+  (`zap-requests.json`). The copy's rate limits are raised: at the usual ones Spree answered 429 to
+  most attacks and the scan looked clean.
 
 ## Known defects
 

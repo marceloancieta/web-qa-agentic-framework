@@ -172,6 +172,7 @@ const PLANNED = {
   zap: 'zap',
   flake: 'flake',
   performance: 'lighthouse',
+  attack: 'attack',
 };
 
 test('no pipeline names a pack', () => {

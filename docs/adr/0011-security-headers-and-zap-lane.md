@@ -1,6 +1,6 @@
 # 0011 - Security headers in every run, and a ZAP baseline lane for local packs only
 
-**Status:** Accepted (2026-11-03)
+**Status:** Accepted (2026-11-03); amended (2027-01-02, GATE-25) with the active scan
 
 ## Context
 
@@ -73,3 +73,33 @@ reach.
 - A CSP set in a `<meta>` element and a cookie written by a page script are not seen by the header
   check; the ZAP scan and the security cases cover what it cannot.
 - A new pack gets a headers sweep from `scaffold-app`; a public pack is never scanned by ZAP.
+
+## Amendment: the active scan (2027-01-02, GATE-25)
+
+A passive scan finds no injection: nothing it sends could show one. `npm run lanes:zap-active` attacks,
+with the rules of the pinned image for injection and traversal and one of the repository's own for
+server-side requests.
+
+- **The same target, with no way out.** It scans only the `<pack>-scan` copy, by the refusals of the
+  baseline lane, and no `security_scope` opens another ([ADR 0022](0022-declared-security-scope.md)).
+  Its compose project runs on an internal network: an attack can make the application send a request
+  of its own, and that request must not reach the internet or the machine either.
+- **A witness for server-side requests.** The image has no rule for them, and the one that comes near,
+  remote file inclusion, looks for a public page the sealed network cannot reach. A small server on
+  that network, whose address one of the attacks carries, writes down who calls it. It also finds a
+  request whose answer the page never shows.
+- **The pack lists what a spider cannot find.** A page written in JavaScript has no links or forms to
+  follow, so `apps/<pack>/zap-requests.json` holds requests to attack, each with the status it
+  answers.
+- **A finding is one rule in one place.** An entry of `zap-known.json` for a rule that attacks names
+  the method, path and parameter: a known injection in one field must not hide a new one in another.
+  The baseline's entries still cover every instance of their alert.
+- **It says what it sent.** A scan that attacked nothing fails. The lane counts the requests of each
+  rule, names the rules that sent none, and says when a time limit stopped the scan or a rule.
+- **It proves itself.** `--self-check` attacks an application with an injection, a traversal and a
+  server-side request, and the same three pages without them; it passes only when it finds those three
+  and nothing else. The weekly work runs it before it scans a pack.
+- **Weekly and on demand, never on a change.** It takes minutes, and how far it gets depends on the
+  machine.
+
+It signs in as nobody, so what only a signed-in user reaches is not attacked.

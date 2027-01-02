@@ -32,6 +32,40 @@ services:
   # their own (<project>-zap-<pack>), runs the plan it writes to reports/zap/, and removes both afterwards.
   zap:
     profiles: ['zap']
-    image: zaproxy/zap-stable:2.17.0@sha256:781a2bdaea47324e7bab583e2263f21d257b0aee61ed51521a5be45f5f5081ef
-    volumes:
+    image: &zap-image zaproxy/zap-stable:2.17.0@sha256:781a2bdaea47324e7bab583e2263f21d257b0aee61ed51521a5be45f5f5081ef
+    volumes: &zap-volumes
       - ../reports/zap:/zap/wrk:rw
+      - ./zap-active:/lane:ro
+
+  # Only for the active scan, `npm run lanes:zap-active`, which also takes zap-active/sealed.yml: the
+  # server whose address the attacks carry, so a request that reaches it was made by the application.
+  # It runs on the Python of ZAP's image, so the lane pulls nothing else.
+  zap-witness:
+    profiles: ['zap']
+    image: *zap-image
+    command: ['python3', '/lane/witness.py', '/zap/wrk/active-witness.log']
+    volumes: *zap-volumes
+    expose:
+      - '8000'
+    healthcheck: &zap-health
+      test:
+        [
+          'CMD',
+          'python3',
+          '-c',
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')",
+        ]
+      interval: 2s
+      timeout: 4s
+      retries: 20
+
+  # The application the active scan proves itself on, `npm run lanes:zap-active -- --self-check`:
+  # three defects and the same pages without them (zap-active/seeded.py).
+  zap-seeded:
+    profiles: ['zap']
+    image: *zap-image
+    command: ['python3', '/lane/seeded.py']
+    volumes: *zap-volumes
+    expose:
+      - '8000'
+    healthcheck: *zap-health

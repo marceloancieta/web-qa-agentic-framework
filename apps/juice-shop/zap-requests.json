@@ -1,0 +1,34 @@
+[
+  { "path": "/rest/products/search?q=apple", "status": 200 },
+  { "path": "/rest/user/security-question?email=nobody@example.test", "status": 200 },
+  {
+    "method": "POST",
+    "path": "/rest/user/login",
+    "body": { "email": "nobody@example.test", "password": "not-the-password" },
+    "status": 401
+  },
+  {
+    "method": "POST",
+    "path": "/rest/user/reset-password",
+    "body": {
+      "email": "nobody@example.test",
+      "answer": "none",
+      "new": "not-the-password",
+      "repeat": "not-the-password"
+    },
+    "status": 401
+  },
+  {
+    "method": "POST",
+    "path": "/api/Users/",
+    "body": {
+      "email": "scan@example.test",
+      "password": "not-the-password",
+      "passwordRepeat": "not-the-password",
+      "securityQuestion": { "id": 1 },
+      "securityAnswer": "none"
+    },
+    "status": 201
+  },
+  { "path": "/redirect?to=https://github.com/juice-shop/juice-shop", "status": 302 }
+]

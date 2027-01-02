@@ -63,7 +63,9 @@ API, so a spec never branches on the device.
   the shop's challenges, and the shop announces a solved challenge on the pages open at that moment.
   So `npm run lanes:zap -- --pack juice-shop` never scans the shop at `<base_url>`: it starts the
   compose service `juice-shop-scan`, a disposable copy on no host port, and removes it afterwards.
-  It may run beside any other lane.
+  It may run beside any other lane. `npm run lanes:zap-active -- --pack juice-shop` attacks such a
+  copy: the parameters it finds and the requests of `zap-requests.json`, without signing in.
+  It is not in the weekly work yet (GATE-46): the shop answers 429 to part of it and the lane fails.
 
 ## Known defects
 
@@ -135,6 +137,8 @@ cases that check them run as known gaps. The registries' Defect column says whic
 | LOCAL-96 (S2) | the session token never expires |
 | LOCAL-97 (S2) | another site can change the user name of a signed-in customer |
 | LOCAL-98 (S3) | in the checkout, the address and the card arrive late and move the controls; the page objects wait for them before a click |
+| LOCAL-99 (S1) | the sign-in puts the email into its SQL query (`zap-known.json`, like the next one) |
+| LOCAL-100 (S2) | the product search puts its text into the SQL query |
 
 ## Accessibility baseline
 

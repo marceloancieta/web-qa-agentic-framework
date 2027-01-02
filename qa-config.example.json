@@ -186,7 +186,7 @@
               "expires": "2027-12-31"
             },
             "recovery": { "command": "node scripts/app-service.mjs restart --pack spree" },
-            "ci": { "lanes": ["a11y", "visual", "zap"] },
+            "ci": { "lanes": ["a11y", "visual", "zap"], "weekly": ["zap-active"] },
             "actors": {
               "admin": {
                 "account": "existing",

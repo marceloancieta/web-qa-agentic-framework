@@ -22,7 +22,8 @@
  * reports/zap/<pack>-messages.har, and a request with any method but GET, HEAD or OPTIONS fails the
  * lane. ZAP writes its reports to reports/zap/<pack>.json and .html; the lane compares the alerts
  * with the pack's known alerts (`apps/<pack>/zap-known.json`: the alert's plugin id, its name, a
- * tracker key, an expiry and the reason it is accepted):
+ * tracker key, an expiry and the reason it is accepted). The entries of the rules that attack are
+ * those of the other lane, scripts/zap-active-lane.mjs, and are left to it:
  *   new      an alert of risk Low or above that no entry covers, or whose entry expired: fails
  *   known    covered by an entry that has not expired: reported, does not fail
  *   info     an Informational alert no entry covers: reported, does not fail
@@ -44,6 +45,7 @@ import { composeBase, composeProject, composeServices } from './lib/compose.mjs'
 import { loadLocalEnv } from './lib/env.mjs';
 import { activeEnvironment, packVariable } from './lib/qa-config.mjs';
 import { describeExit, exitCodeOf, spawnFailure } from './lib/spawn.mjs';
+import { isActiveRule } from './lib/zap-rules.mjs';
 
 export const USAGE = 'usage: npm run lanes:zap -- --pack <pack> [--minutes <n>]';
 
@@ -51,7 +53,7 @@ export const USAGE = 'usage: npm run lanes:zap -- --pack <pack> [--minutes <n>]'
 export const ZAP_SERVICE = 'zap';
 export const ZAP_PROFILE = 'zap';
 export const REPORT_DIR = join('reports', 'zap');
-const CONTAINER_DIR = '/zap/wrk';
+export const CONTAINER_DIR = '/zap/wrk';
 
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -222,11 +224,18 @@ export function zapPlan(plan) {
   };
 }
 
-/** The `docker compose` arguments of one step, in the scan's own project. */
+/**
+ * The `docker compose` arguments of one step, in the scan's own project. The active lane adds to its
+ * plan `overrides` (more compose files), `helpers` (services beside the copy) and `planFile`.
+ */
 export function composeArgs(plan, step) {
-  const base = composeBase(REPO_ROOT, plan.project);
+  const base = [
+    ...composeBase(REPO_ROOT, plan.project),
+    ...(plan.overrides ?? []).flatMap((file) => ['-f', file]),
+  ];
   const profile = ['--profile', ZAP_PROFILE];
-  if (step === 'up') return [...base, ...profile, 'up', '-d', '--wait', plan.service];
+  if (step === 'up')
+    return [...base, ...profile, 'up', '-d', '--wait', plan.service, ...(plan.helpers ?? [])];
   if (step === 'down') return [...base, ...profile, 'down', '--volumes', '--remove-orphans'];
   return [
     ...base,
@@ -240,7 +249,7 @@ export function composeArgs(plan, step) {
     // No update check and no add-on download: the scan runs the rules of the pinned image only.
     '-silent',
     '-autorun',
-    `${CONTAINER_DIR}/${scanFiles(plan.pack).plan}`,
+    `${CONTAINER_DIR}/${plan.planFile ?? scanFiles(plan.pack).plan}`,
   ];
 }
 
@@ -274,6 +283,10 @@ export function loadKnownAlerts(file) {
     ...(typeof entry?.expires === 'string' && !DATE.test(entry.expires)
       ? [`entry ${index} expires is not YYYY-MM-DD`]
       : []),
+    // An attack that works in one parameter must never excuse another.
+    ...(isActiveRule(entry?.plugin) && !(typeof entry.at === 'string' && entry.at.trim())
+      ? [`entry ${index} is of a rule that attacks and has no at`]
+      : []),
   ]);
   if (problems.length > 0) throw new Error(`${file}: ${problems.join('; ')}.`);
   return entries;
@@ -301,23 +314,28 @@ export function alertsOf(report) {
   return [...byPlugin.values()];
 }
 
-/** Split the alerts into new, known and informational, and list the entries no alert matched. */
+/**
+ * Split the alerts into new, known and informational, and list the entries no alert matched. An
+ * alert that says where it is (`at`, the active lane's) is covered only by an entry of that place.
+ */
 export function compareAlerts(alerts, known, today = new Date().toISOString().slice(0, 10)) {
   const result = { new: [], known: [], info: [], gone: [] };
+  const covers = (entry, alert) => entry.plugin === alert.plugin && entry.at === alert.at;
   for (const alert of alerts) {
-    const entry = known.find((e) => e.plugin === alert.plugin);
+    const entry = known.find((e) => covers(e, alert));
     if (entry && entry.expires >= today) result.known.push({ ...alert, key: entry.key });
     else if (alert.risk >= 1) result.new.push(entry ? { ...alert, expired: entry } : alert);
     else result.info.push(alert);
   }
-  result.gone = known.filter((entry) => !alerts.some((alert) => alert.plugin === entry.plugin));
+  result.gone = known.filter((entry) => !alerts.some((alert) => covers(entry, alert)));
   return result;
 }
 
 /** The lines the lane prints after the scan. */
 export function summaryLines(comparison, knownFile) {
   const describe = (alert) =>
-    `${alert.plugin} ${alert.name} [${RISKS[alert.risk] ?? alert.risk}] x${alert.count}`;
+    `${alert.plugin} ${alert.name} [${RISKS[alert.risk] ?? alert.risk}] x${alert.count}` +
+    (alert.at ? ` in ${alert.at}` : '');
   const list = (items, line) => (items.length ? items.map(line) : ['none']);
   return [
     'new (fails the lane):',
@@ -330,7 +348,10 @@ export function summaryLines(comparison, knownFile) {
     'informational:',
     ...list(comparison.info, (a) => `  ${describe(a)}`),
     'gone (no alert matched; the entry can leave the file):',
-    ...list(comparison.gone, (e) => `  ${e.plugin} ${e.name} (${e.key})`),
+    ...list(
+      comparison.gone,
+      (e) => `  ${e.plugin} ${e.name}${e.at ? ` in ${e.at}` : ''} (${e.key})`,
+    ),
     ...(comparison.new.length
       ? [
           `Fix them, or file each one and add it to ${knownFile} with its tracker key, an expiry ` +
@@ -341,7 +362,8 @@ export function summaryLines(comparison, knownFile) {
 }
 
 /** Judge a finished scan: the methods it sent, then its alerts. Returns the exit code. */
-function judge(plan, io, dir, known, knownFile) {
+function judge(plan, io, dir, entries, knownFile) {
+  const known = entries.filter((entry) => !isActiveRule(entry.plugin));
   const files = scanFiles(plan.pack);
   const report = io.readJson(join(dir, files.json));
   const har = io.readJson(join(dir, files.messages));
@@ -373,41 +395,52 @@ function judge(plan, io, dir, known, knownFile) {
   return comparison.new.length > 0 || writes.length > 0 ? 1 : 0;
 }
 
+/** What this lane does its own way; scripts/zap-active-lane.mjs brings another one. */
+const BASELINE = {
+  label: 'zap-lane',
+  files: scanFiles,
+  jobs: zapPlan,
+  says: (plan) => `scanning ${plan.target} for ${plan.minutes} minute(s) of spidering`,
+  judge,
+};
+
 /**
  * Run a planned scan and return the lane's exit code. `io` holds what touches the machine, replaced
  * in tests: `docker(args)` returns a `spawnSync` result, `prepare(dir)` makes the report folder
  * writable for the container's user, `remove(file)`, `readJson(file)` a file or null,
  * `writeJson(file, value)`, `writeText(file, text)`, `out`, `root`.
  */
-export function runScan(plan, io) {
+export function runScan(plan, io, lane = BASELINE) {
+  const { label } = lane;
   const root = io.root ?? REPO_ROOT;
   const knownFile = join('apps', plan.pack, 'zap-known.json');
   let known;
   try {
     known = loadKnownAlerts(join(root, knownFile));
   } catch (error) {
-    io.out.error(`zap-lane: refused: ${error.message}`);
+    io.out.error(`${label}: refused: ${error.message}`);
     return 2;
   }
   const dir = join(root, REPORT_DIR);
-  const files = scanFiles(plan.pack);
+  const files = lane.files(plan.pack);
   io.prepare(dir);
   // Files an earlier scan left must never stand in for this one.
   for (const file of Object.values(files)) io.remove(join(dir, file));
-  io.writeText(join(dir, files.plan), stringify(zapPlan(plan)));
-  io.out.log(`zap-lane: ${plan.pack}: starting a disposable ${plan.service} (${plan.project})`);
+  // ZAP reads YAML 1.1, where a bare `off` is a boolean.
+  io.writeText(join(dir, files.plan), stringify(lane.jobs(plan), { version: '1.1' }));
+  io.out.log(`${label}: ${plan.pack}: starting a disposable ${plan.service} (${plan.project})`);
   let code;
   let removed;
   try {
-    code = startAndScan(plan, io, dir, known, knownFile);
+    code = startAndScan(plan, io, lane, dir, known, knownFile);
   } finally {
     // Whatever the scan did, a thrown error included: the disposable copy never outlives the lane.
     const down = io.docker(composeArgs(plan, 'down'));
     removed = exitCodeOf(down) === 0;
-    if (removed) io.out.log(`zap-lane: ${plan.project} removed.`);
+    if (removed) io.out.log(`${label}: ${plan.project} removed.`);
     else {
       io.out.error(
-        `zap-lane: removing ${plan.project} failed (${describeExit(down)}); remove it with ` +
+        `${label}: removing ${plan.project} failed (${describeExit(down)}); remove it with ` +
           `docker ${composeArgs(plan, 'down').join(' ')}.`,
       );
     }
@@ -417,27 +450,29 @@ export function runScan(plan, io) {
 }
 
 /** Start the disposable application, scan it and judge the scan. Returns the exit code. */
-function startAndScan(plan, io, dir, known, knownFile) {
+function startAndScan(plan, io, lane, dir, known, knownFile) {
+  const { label } = lane;
   const up = io.docker(composeArgs(plan, 'up'));
   if (exitCodeOf(up) !== 0) {
-    io.out.error(`zap-lane: ${plan.service} did not start healthy (${describeExit(up)}).`);
+    io.out.error(`${label}: ${plan.service} did not start healthy (${describeExit(up)}).`);
     return 1;
   }
-  io.out.log(`zap-lane: scanning ${plan.target} for ${plan.minutes} minute(s) of spidering`);
-  const scan = io.docker(composeArgs(plan, 'scan'));
+  io.out.log(`${label}: ${lane.says(plan)}`);
+  const scan = io.docker(composeArgs(plan, 'scan'), { timeout: lane.timeout?.(plan) });
   // The Automation Framework exits 0, or 2 with warnings; 1 when a job failed.
-  if (spawnFailure(scan) || ![0, 2].includes(exitCodeOf(scan))) {
-    io.out.error(`zap-lane: the scan failed (${describeExit(scan)}).`);
+  if (spawnFailure(scan) || !(lane.exits ?? [0, 2]).includes(exitCodeOf(scan))) {
+    io.out.error(`${label}: the scan failed (${describeExit(scan)}).`);
     return 1;
   }
-  return judge(plan, io, dir, known, knownFile);
+  return lane.judge(plan, io, dir, known, knownFile);
 }
 
-function machineIo() {
+export function machineIo() {
   return {
     root: REPO_ROOT,
     out: console,
-    docker: (args) => spawnSync('docker', args, { cwd: REPO_ROOT, stdio: 'inherit' }),
+    docker: (args, options = {}) =>
+      spawnSync('docker', args, { cwd: REPO_ROOT, stdio: 'inherit', ...options }),
     // The image runs as its own user, which a Linux host does not map to the repository's owner.
     prepare: (dir) => {
       mkdirSync(dir, { recursive: true });
@@ -447,6 +482,13 @@ function machineIo() {
     readJson: (file) => {
       try {
         return JSON.parse(readFileSync(file, 'utf8'));
+      } catch {
+        return null;
+      }
+    },
+    readText: (file) => {
+      try {
+        return readFileSync(file, 'utf8');
       } catch {
         return null;
       }
