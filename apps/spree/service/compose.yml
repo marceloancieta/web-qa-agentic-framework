@@ -30,6 +30,10 @@ services:
       # Jobs, mail included, run inside Puma (the image's SOLID_QUEUE_IN_PUMA), so no worker is needed.
       SMTP_HOST: mailpit
       SMTP_PORT: '1025'
+    # Where Spree keeps its images. Each start brings a new key, so the container is made anew while
+    # the database stays; without a volume the sample products would lose their pictures (404).
+    volumes:
+      - /rails/storage
     healthcheck: &spree-health
       test: ['CMD', 'curl', '-fsS', '-o', '/dev/null', 'http://localhost:3000/up']
       interval: 3s
