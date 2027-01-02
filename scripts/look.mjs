@@ -41,20 +41,8 @@ const TOOL = 'app-look';
 /** Read by fixtures/look/plan.ts. */
 export const LOOK_ENV = 'QA_LOOK_PLAN';
 
-/** The plan of a look from its arguments; throws with what is wrong. */
-export function planLook(args, { root = REPO_ROOT, now = new Date() } = {}) {
-  const { values } = parseArgs({
-    args,
-    options: {
-      pack: { type: 'string' },
-      route: { type: 'string' },
-      actor: { type: 'string' },
-      device: { type: 'string', default: 'desktop-chromium' },
-      step: { type: 'string', multiple: true, default: [] },
-      headed: { type: 'boolean', default: false },
-    },
-  });
-  const { pack, route, device, headed } = values;
+/** The `app.json` of a pack whose route may be opened; throws with why it may not. */
+export function openableRoute({ root, pack, route }) {
   if (!pack || !route) throw new Error('--pack <pack> and --route </route> are required.');
   // Git Bash turns `/orders` into a Windows path before this process sees it.
   if (/^[a-z]:[\\/]/i.test(route))
@@ -69,6 +57,24 @@ export function planLook(args, { root = REPO_ROOT, now = new Date() } = {}) {
   const excluded = (app.app_map?.exclude ?? []).find((pattern) => new RegExp(pattern).test(route));
   if (excluded)
     throw new Error(`${route} matches app_map.exclude "${excluded}" of ${pack}: it is not opened.`);
+  return app;
+}
+
+/** The plan of a look from its arguments; throws with what is wrong. */
+export function planLook(args, { root = REPO_ROOT, now = new Date() } = {}) {
+  const { values } = parseArgs({
+    args,
+    options: {
+      pack: { type: 'string' },
+      route: { type: 'string' },
+      actor: { type: 'string' },
+      device: { type: 'string', default: 'desktop-chromium' },
+      step: { type: 'string', multiple: true, default: [] },
+      headed: { type: 'boolean', default: false },
+    },
+  });
+  const { pack, route, device, headed } = values;
+  const app = openableRoute({ root, pack, route });
   if (!deviceProjects(root).some(({ name }) => name === device))
     throw new Error(`no device project "${device}".`);
   const { entry, environment } = packEntry(pack, root);
