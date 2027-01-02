@@ -9,7 +9,22 @@
 const SQL = /^\s*(?:--\s*(?:MySQL|PostgreSQL|MariaDB)|CREATE TABLE|INSERT INTO|DROP TABLE)/im;
 const SQLITE = /^SQLite format 3/;
 const LISTING = /<title>\s*(?:Index of|listing directory|Directory listing)/i;
-const isPage = (text) => /^\s*(?:<!--[\s\S]*?-->\s*)*(?:<!doctype html|<html)/i.test(text);
+
+/** Whether a text is an HTML page. The comments before it are skipped one by one, in linear time. */
+function isPage(text) {
+  let start = 0;
+  const skipSpace = () => {
+    while (/\s/.test(text[start] ?? '')) start += 1;
+  };
+  skipSpace();
+  while (text.startsWith('<!--', start)) {
+    const end = text.indexOf('-->', start + 4);
+    if (end === -1) return false;
+    start = end + 3;
+    skipSpace();
+  }
+  return /^(?:<!doctype html|<html)/i.test(text.slice(start, start + 20));
+}
 
 /** Settings written as `NAME=value`, and no page that happens to show one. */
 const isSettings = (text) => !isPage(text) && /^\s*(?:export\s+)?[A-Z][A-Z0-9_]*\s*=/m.test(text);
@@ -104,12 +119,18 @@ const TRACES = [
 const PRODUCT =
   /\b(Express|nginx|Apache(?:\/|-| Tomcat)|PHP|Tomcat|Jetty|Rails|Django|Werkzeug|Microsoft-IIS|ASP\.NET|Node\.js|OpenSSL)[ /^~v-]*\d+\.\d+/i;
 
+const NEW_LINE = /^(?:br|li|p|div|tr|pre|h\d)\b/i;
+
 /** The text a reader of the page sees, with its line breaks. */
-const readable = (html) =>
-  html
-    .replace(/<(?:br|li|p|div|tr|pre|h\d)\b[^>]*>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ');
+function readable(html) {
+  const [before, ...parts] = html.split('<');
+  const texts = parts.map((part) => {
+    const end = part.indexOf('>');
+    if (end === -1) return part;
+    return (NEW_LINE.test(part) ? '\n' : '') + part.slice(end + 1);
+  });
+  return [before, ...texts].join('').replaceAll('&nbsp;', ' ');
+}
 
 /** What an error page tells about the server: `stack trace`, `product version`, both or none. */
 export function errorPageLeaks(text, headers = new Headers()) {

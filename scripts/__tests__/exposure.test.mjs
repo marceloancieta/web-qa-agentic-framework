@@ -123,6 +123,20 @@ test('what is exposed is named by its address and kind, and never with its conte
   assert.ok(ranged.includes('/backup.zip') && !ranged.includes('/.env'));
 });
 
+test('an answer made to slow the check down is read at once', () => {
+  const { found } = EXPOSED_PATHS.find(({ kind }) => kind === 'environment file');
+  const start = performance.now();
+  assert.equal(found(`<!--${'--><!--'.repeat(20_000)}`), false);
+  assert.deepEqual(errorPageLeaks('<'.repeat(200_000)), []);
+  assert.ok(performance.now() - start < 2000);
+});
+
+test('a page after several comments is still a page', () => {
+  const { found } = EXPOSED_PATHS.find(({ kind }) => kind === 'environment file');
+  assert.equal(found('\n<!-- a -->\n<!-- b --> <!DOCTYPE html>\n<pre>\nMODE=dev\n</pre>'), false);
+  assert.equal(found('<!-- a -->\nMODE=dev\n'), true);
+});
+
 test('an address that does not answer stops the check', async () => {
   const send = async () => {
     throw new TypeError('fetch failed');
