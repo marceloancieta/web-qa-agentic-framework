@@ -102,6 +102,28 @@ test('sees a script a page adds later, one in a frame without an address, and a 
   ]);
 });
 
+test('a frame the page replaces while it is read does not break the check', async ({ page }) => {
+  await openShop(
+    page,
+    `<script src="https://cdn.test/b.js" crossorigin integrity="${INTEGRITY}"></script>
+     <iframe title="Preview" srcdoc="<p>One</p>"></iframe>`,
+  );
+  const preview = page.frames()[1]!;
+  // The frame is gone by the time its elements are asked for.
+  const locator = preview.locator.bind(preview);
+  preview.locator = (...args) => {
+    const found = locator(...args);
+    found.evaluateAll = async () => {
+      await page.locator('iframe').evaluate((element) => element.remove());
+      throw new Error('locator.evaluateAll: Frame was detached');
+    };
+    return found;
+  };
+  expect(await thirdPartiesOf(page)).toEqual([
+    { kind: 'script', source: 'https://cdn.test/b.js', integrity: true },
+  ]);
+});
+
 test('a page nobody records is not taken for one that loads nothing', async ({ page }) => {
   expect(await thirdPartiesOf(page)).toBeNull();
 });

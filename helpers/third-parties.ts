@@ -224,33 +224,38 @@ export function recordThirdParties(
   page.on('websocket', (socket) => record('origin', socket.url()));
 }
 
-/** The addresses of the scripts the page's own frames hold with an `integrity`. */
-async function scriptsWithIntegrity(page: Page, own: string): Promise<Set<string>> {
-  const frames = page.frames().filter((frame) => isOwnFrame(frame, own));
-  const found = await Promise.all(
-    frames.map((frame) =>
-      frame
-        .locator('script[src][integrity], link[href][integrity]')
-        .evaluateAll((elements) =>
-          elements
-            .filter((element) => element.getAttribute('integrity')?.trim())
-            .map((element) =>
-              element instanceof HTMLScriptElement
-                ? element.src
-                : (element as HTMLLinkElement).href,
-            ),
-        ),
-    ),
-  );
-  return new Set(found.flat());
+/**
+ * The addresses of the scripts a frame holds with an `integrity`. A frame the page replaces while it
+ * is read holds none any more.
+ */
+async function scriptsWithIntegrity(frame: Frame): Promise<string[]> {
+  try {
+    return await frame
+      .locator('script[src][integrity], link[href][integrity]')
+      .evaluateAll((elements) =>
+        elements
+          .filter((element) => element.getAttribute('integrity')?.trim())
+          .map((element) =>
+            element instanceof HTMLScriptElement ? element.src : (element as HTMLLinkElement).href,
+          ),
+      );
+  } catch (error) {
+    if (frame.isDetached()) return [];
+    throw error;
+  }
 }
 
 /** What a page asked of other origins since it opened, sorted; null when nothing records it. */
 export async function thirdPartiesOf(page: Page): Promise<ThirdParty[] | null> {
   const recorder = recorders.get(page);
   if (!recorder) return null;
-  const withIntegrity = await scriptsWithIntegrity(page, recorder.own);
-  return [...recorder.seen.values()]
+  const seen = [...recorder.seen.values()];
+  // Only a script needs the page read.
+  const frames = seen.some(({ kind }) => kind === 'script')
+    ? page.frames().filter((frame) => isOwnFrame(frame, recorder.own))
+    : [];
+  const withIntegrity = new Set((await Promise.all(frames.map(scriptsWithIntegrity))).flat());
+  return seen
     .map(({ kind, source, asked }) => ({
       kind,
       source,

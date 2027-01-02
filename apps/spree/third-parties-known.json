@@ -1,1 +1,23 @@
-[]
+[
+  {
+    "kind": "origin",
+    "source": "https://spreecommerce.org",
+    "route": "/dashboard/store_UkLWZg9DAJ/settings/integrations",
+    "key": "LOCAL-93",
+    "expires": "2027-04-01"
+  },
+  {
+    "kind": "origin",
+    "source": "https://www.easypost.com",
+    "route": "/dashboard/store_UkLWZg9DAJ/settings/integrations",
+    "key": "LOCAL-93",
+    "expires": "2027-04-01"
+  },
+  {
+    "kind": "origin",
+    "source": "https://fonts.gstatic.com",
+    "route": "/dashboard/store_UkLWZg9DAJ/settings/emails",
+    "key": "LOCAL-93",
+    "expires": "2027-04-01"
+  }
+]
