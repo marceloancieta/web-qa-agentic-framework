@@ -75,6 +75,14 @@ in the repository.
    `specs/security/access.spec.ts` tagged `@access-sweep` that builds its cases with
    `helpers/access-sweep.ts`, `npm run lanes:access` checks it
    ([ADR 0022](../adr/0022-declared-security-scope.md)).
+8. Optionally, say how a session travels in `apps/<pack>/api/session-life.ts`: each token with a
+   request that only a live one is answered and the longest it may live, the login, the logout, how a
+   password changes, a harmless change made with the cookies and, with OAuth or OIDC, its sign-in
+   ([`helpers/session-life.ts`](../../helpers/session-life.ts) defines the format). With a
+   `security_scope` that lists `session`, a `specs/security/session.spec.ts` like those of the
+   [worked examples](https://github.com/marceloancieta/web-qa-agentic-framework/tree/main/apps)
+   checks what a stolen token is still good for. Each check needs an account of its own, so the role
+   is a `provisioned` one.
 
 ### Start its application
 

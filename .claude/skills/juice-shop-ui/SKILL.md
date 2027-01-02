@@ -130,6 +130,11 @@ cases that check them run as known gaps. The registries' Defect column says whic
 | LOCAL-89 (S2) | `/ftp/` lists the files of a folder to anyone (`exposure-known.json`, like the next two) |
 | LOCAL-90 (S3) | `/metrics` shows internal metrics without a session |
 | LOCAL-91 (S3) | a malformed address shows a stack trace and the version of Express |
+| LOCAL-94 (S2) | a token still works after the logout (`session-known.json`, like the next three) |
+| LOCAL-95 (S2) | the sessions opened before a password change still work |
+| LOCAL-96 (S2) | the session token never expires |
+| LOCAL-97 (S2) | another site can change the user name of a signed-in customer |
+| LOCAL-98 (S3) | in the checkout, the address and the card arrive late and move the controls; the page objects wait for them before a click |
 
 ## Accessibility baseline
 

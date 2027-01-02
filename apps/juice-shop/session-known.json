@@ -1,0 +1,26 @@
+[
+  {
+    "check": "logout",
+    "token": "token",
+    "key": "LOCAL-94",
+    "expires": "2027-04-01"
+  },
+  {
+    "check": "password-change",
+    "token": "token",
+    "key": "LOCAL-95",
+    "expires": "2027-04-01"
+  },
+  {
+    "check": "expiry",
+    "token": "token",
+    "key": "LOCAL-96",
+    "expires": "2027-04-01"
+  },
+  {
+    "check": "cross-origin",
+    "token": "cookies",
+    "key": "LOCAL-97",
+    "expires": "2027-04-01"
+  }
+]
