@@ -21,9 +21,13 @@ writeFileSync(
   JSON.stringify({ name: 'shop', app_map: { exclude: ['/logout'] } }),
 );
 const packs = { shop: { base_url: 'http://shop.invalid', actors: { customer: {} } } };
+// CI names its own environment, which the plan reads too.
+const environment = process.env.QA_ENV || 'local';
 writeFileSync(
   join(root, 'qa-config.json'),
-  JSON.stringify({ app: { default_environment: 'local', environments: { local: { packs } } } }),
+  JSON.stringify({
+    app: { default_environment: 'local', environments: { [environment]: { packs } } },
+  }),
 );
 const plan = (...args) => planRaces(args, { root, now: new Date('2027-01-02T10:20:30Z') });
 
@@ -52,7 +56,7 @@ test('a sweep that cannot run is refused with the reason', () => {
     [['--pack', 'other', '--route', '/'], /no app pack "other"/],
     [['--pack', 'shop', '--route', 'https://else.invalid/'], /a path inside the application/],
     [['--pack', 'shop', '--route', '/logout'], /app_map\.exclude/],
-    [[...on, '--actor', 'admin'], /no actor "admin" in "local"; the roles are customer/],
+    [[...on, '--actor', 'admin'], /no actor "admin" in "[^"]+"; the roles are customer/],
     [[...on, '--device', 'watch'], /no device project "watch"/],
     [[...on, '--delay', '0'], /--delay is a whole number/],
     [[...on, '--limit', 'soon'], /--limit is a whole number/],
