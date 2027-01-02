@@ -1,5 +1,5 @@
 {
-  "next": 94,
+  "next": 99,
   "issues": {
     "LOCAL-1": {
       "title": "Basket: a customer can read another customer's basket by its id",
@@ -1064,6 +1064,61 @@
       "labels": [
         "ui",
         "severity:S4"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-94": {
+      "title": "Juice Shop: a token still works after the logout",
+      "body": "**What happens.** \"Logout\" removes the token from the browser. It also calls `GET /rest/saveLoginIp`, which ends nothing on the server. Whoever copied the token before goes on using it: `GET /api/Addresss` still answers 200.\n\n**What should happen.** A session that was logged out is refused by the server (OWASP ASVS, session termination; OWASP Top 10 2025 A07, Authentication Failures).\n\n**Steps**\n1. Sign in at `<base_url>/#/login` with an account made for the test and keep the token.\n2. Log out from the account menu.\n3. Ask for `<base_url>/api/Addresss` with the kept token as the bearer token: it answers 200.\n\n**Devices.** All: it is an answer of the server.\n\n**Evidence.** `apps/juice-shop/specs/security/session.spec.ts`, local environment, 2027-01-02: finding `logout`, token. An invented token is refused with 401 by the same request.\n\n**Severity S2**: it needs a stolen token, and the customer has no way to end it.\n",
+      "labels": [
+        "ui",
+        "severity:S2"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-95": {
+      "title": "Juice Shop: the sessions opened before a password change still work",
+      "body": "**What happens.** After a customer changes the password, the sessions opened before go on working. A customer who changes it because somebody got in does not put them out.\n\n**What should happen.** A password change ends the other sessions of the account (OWASP ASVS, session termination; OWASP Top 10 2025 A07).\n\n**Steps**\n1. Sign in twice with an account made for the test and keep both tokens.\n2. Change the password with the second one.\n3. Ask for `<base_url>/api/Addresss` with the first one: it answers 200. A login with the new password works, so the change was made.\n\n**Devices.** All: it is an answer of the server.\n\n**Evidence.** `apps/juice-shop/specs/security/session.spec.ts`, local environment, 2027-01-02: finding `password-change`, token.\n\n**Severity S2**: it needs a stolen token, and the usual remedy does not work.\n",
+      "labels": [
+        "ui",
+        "severity:S2"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-96": {
+      "title": "Juice Shop: the session token never expires",
+      "body": "**What happens.** The token a login answers declares no end: it is a JWT with `iat` and without `exp`. The server refuses none for its age.\n\n**What should happen.** A session ends. The application means it to last 6 hours: it signs with `expiresIn: '6h'`, an option that the version of `jsonwebtoken` it ships (0.4.0) does not know and passes over.\n\n**Steps**\n1. Sign in at `<base_url>/#/login` with an account made for the test.\n2. Decode the middle part of the token: it holds `data`, `bid` and `iat`.\n\n**Devices.** All: it is an answer of the server.\n\n**Evidence.** `apps/juice-shop/specs/security/session.spec.ts`, local environment, 2027-01-02: finding `expiry`, token. The option and the version were read in the image of Juice Shop 20.3.0. No token was watched for 6 hours.\n\n**Severity S2**: with the two defects of the logout and the password change, a stolen token has no end at all before the server restarts.\n",
+      "labels": [
+        "ui",
+        "severity:S2"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-97": {
+      "title": "Juice Shop: another site can change the user name of a signed-in customer",
+      "body": "**What happens.** `POST /profile` changes the user name of whoever has a session, whatever site sends it. The page keeps the token in a cookie without `SameSite`, and the server checks neither the origin nor a token of the form, so a page of another site can send the form for the customer.\n\n**What should happen.** A change asked for from another site is refused (OWASP Top 10 2025 A01, Broken Access Control; CWE-352).\n\n**Steps**\n1. Sign in with an account made for the test.\n2. Send `POST <base_url>/profile` with its `token` cookie, `Origin: https://other-site.example` and the form field `username`.\n3. It answers 302 to `/profile`, as the application's own form does, and the profile page shows the new name.\n\n**Devices.** The server's answer does not depend on the device. A browser that treats a cookie without `SameSite` as `Lax` holds the cookie back in most cases; not every browser does.\n\n**Evidence.** `apps/juice-shop/specs/security/session.spec.ts`, local environment, 2027-01-02: finding `cross-origin`, cookies. The request was sent by a client with the headers a browser sends, not from a page of another site.\n\n**Severity S2**: it changes data of the customer without their doing.\n",
+      "labels": [
+        "ui",
+        "severity:S2"
+      ],
+      "status": "open",
+      "category": "open",
+      "comments": []
+    },
+    "LOCAL-98": {
+      "title": "Checkout: the address and the card arrive late and move the controls, and a click is lost",
+      "body": "**What happens.** The checkout pages load the chosen address and card apart from the rest. When they arrive, they move the controls below or beside them, and a click under way at that moment is lost: the press falls on the control and the release outside it.\n\n- Delivery step: the methods go about 107 px down. The radio takes the focus and is not chosen, and Continue stays disabled.\n- Completion page: \"Track Orders\" goes 119 px left and 57 px down, and the link does not open.\n- Summary, on the tablet: \"Place your order and pay\" goes 207 px down, and no order is sent.\n\n**What should happen.** What arrives late does not move a control the customer may be pressing: its place is kept until it loads.\n\n**Steps**\n1. Go through the checkout at `<base_url>/#/delivery-method` with the answer of `GET /api/Addresss/<id>` held back.\n2. Press on a delivery method, let the answer through before releasing, and release.\n3. The method is not chosen.\n\n**Devices.** Delivery step and completion page: desktop Firefox and desktop Chromium. Summary: the tablet; on the two phones the browser kept the button in place. Others not tried.\n\n**Evidence.** The trace of TC-CHECKOUT-13 in CI run 52875979880, attempt 1 (desktop Firefox), and runs that held those answers, local environment, 2027-01-02 (GATE-41).\n\n**Severity S3**: a second click works.\n",
+      "labels": [
+        "ui",
+        "severity:S3"
       ],
       "status": "open",
       "category": "open",

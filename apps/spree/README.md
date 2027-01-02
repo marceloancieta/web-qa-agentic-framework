@@ -33,7 +33,7 @@ storefront is not part of the pack.
 | `registry/`, `specs/login/`, `specs/roles/`, `specs/password-reset/`, `specs/design/` | the LOGIN, ROLES, PWRESET and DESIGN cases and their specs |
 | `specs/smoke/` | the smoke of the harness, on every device project (no case ids) |
 | `specs/a11y/` | the accessibility sweep over the app maps (`@a11y-sweep`), against `a11y-known.json` |
-| `specs/security/` | the security headers of the app maps' routes, against `headers-known.json` (ADR 0011) |
+| `specs/security/` | the security headers of the app maps' routes, against `headers-known.json` (ADR 0011); and the life of a session: logout, password change, expiry, another site (`api/session-life.ts` says how it travels) |
 | `specs/visual/`, `visual/`, `visual.css` | the visual cases, their baselines per device project, and what every comparison hides (ADR 0009) |
 | `a11y-known.json`, `headers-known.json`, `structure-known.json`, `third-parties-known.json`, `zap-known.json` | the known violations, header gaps, gaps in the structure of a route and ZAP alerts, and what its pages load from other origins, each with a tracker key and an expiry |
 | `docs/app-map.json`, `docs/app-map.admin.json` | the app maps, anonymous and as the admin |

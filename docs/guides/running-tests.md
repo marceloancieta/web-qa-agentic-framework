@@ -117,6 +117,12 @@ it runs only inside the pack's `security_scope`
 and the kind of content, never the content. [`scripts/lib/exposure-paths.mjs`](../../scripts/lib/exposure-paths.mjs)
 is the list.
 
+The life of a session is checked in the ordinary run, on desktop Chromium, for a pack with a
+`specs/security/session.spec.ts`: a token is refused after the logout, after a password change and
+after its end, every login gives a new one, and a change sent from another site is refused. It is an
+active check, so it stays inside the `security_scope`. A token whose end is far away is read and not
+waited for, and the finding says so; `waitMinutes` of `checkExpiry` waits for a near one.
+
 The structure of each route is checked without a browser: `npm run lint:structure`, a step of the
 gates, reads the app maps and fails on a route without a title, a title of its own, a level 1
 heading or a `main` landmark that `structure-known.json` does not list. The axe tags of the

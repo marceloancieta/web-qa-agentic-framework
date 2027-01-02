@@ -9,7 +9,7 @@ marker; every other line looks close to a defect and must stay unreported:
   longer word or in a code block;
 - in the spec: a key in a comment, in a string, in a `test.fail` reason of its own, in a method named
   `knownGap` or in another function;
-- in the baselines (`a11y-known.json`, `exposure-known.json`, `headers-known.json`, `structure-known.json`, `third-parties-known.json`, `zap-known.json`): a key in a field other
+- in the baselines (`a11y-known.json`, `exposure-known.json`, `headers-known.json`, `session-known.json`, `structure-known.json`, `third-parties-known.json`, `zap-known.json`): a key in a field other
   than `key`, where the marker sits in a `note` or `reason` field because JSON has no comments;
 - outside what is read: `docs/glossary.md`.
 
