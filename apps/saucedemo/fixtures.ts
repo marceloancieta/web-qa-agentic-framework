@@ -23,6 +23,11 @@ export const provider: ActorProvider = {
 
 export const test = createTest(provider).extend<{ standard: Actor }>({
   standard: async ({ actor }, use) => use(await actor('standard')),
+  // LOCAL-88: the application's script listens to `unload`, which Chromium 161 blocks with this
+  // error on every page. A case that sets its own `pageHealth` replaces this one.
+  pageHealth: {
+    allowConsole: ['Permissions policy violation: unload is not allowed in this document'],
+  },
 });
 
 export { expect, type Actor };
