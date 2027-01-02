@@ -58,4 +58,14 @@ export class OrderCompletionPage {
   trackOrders(): Locator {
     return this.page.getByRole('link', { name: 'Track Orders' });
   }
+
+  /**
+   * Follow "Track Orders" once the delivery days are shown. They and the address arrive last and
+   * narrow the text that holds the link: a click under way then presses on the link and releases
+   * outside it, and nothing opens (GATE-41).
+   */
+  async openTracking(): Promise<void> {
+    await this.deliveryDays().waitFor();
+    await this.trackOrders().click();
+  }
 }

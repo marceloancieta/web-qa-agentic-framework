@@ -127,3 +127,8 @@ messages, how sessions work, what is safe to change. Each one says how it was ob
   progress of "Getting Started". With the sidebar out of the page below 768 px, the accessibility
   sweep waits for each route's headings only (`a11y_sweep.ready` in `app.json`). Observed in the
   first sweep, 2026-11-16, where every route waited on one of those marks.
+- On desktop Firefox a click on "Send reset link" is lost at times: the page receives the move and the
+  release of the mouse and no press, nothing in it changes, and Playwright reports the click done.
+  Seen in 13 of 4,500 clicks in the Linux image of Playwright 1.66.1, 2027-01-02; the cause is not
+  known (GATE-45). `ForgotPasswordPage.requestSent` fails at once and names the mouse events that
+  arrived.
