@@ -173,11 +173,13 @@ test.describe('a11y sweep', { tag: ['@regression', '@a11y-sweep'] }, () => {
   }
 
   for (const target of plan.targets) {
-    test(\`\${target.role} \${target.route}\`, async ({ actor, a11y }, testInfo) => {
+    test(\`\${target.role} \${target.route}\`, async ({ actor, a11y, thirdParties }, testInfo) => {
       const skip = pairwiseSkip(target, testInfo.project);
       test.skip(skip !== null, skip ?? '');
       const { page } = await actor(target.role);
       await openForSweep(page, target);
+      // The page is open and settled: what it loaded from other origins is checked here too.
+      await thirdParties.expectNoneNew(page);
       await a11y.expectNoNewViolations(page, { exclude: plan.exclude });
     });
   }
@@ -361,6 +363,7 @@ export function scaffoldFiles(plan) {
     [`${dir}/a11y-known.json`, '[]\n'],
     [`${dir}/headers-known.json`, '[]\n'],
     [`${dir}/structure-known.json`, '[]\n'],
+    [`${dir}/third-parties-known.json`, '[]\n'],
     [`${dir}/fixtures.ts`, fixtures(plan)],
     [`${dir}/pages/home-page.ts`, homePage()],
     [`${dir}/specs/smoke/home.spec.ts`, smokeSpec(plan)],

@@ -64,6 +64,7 @@ test('the skeleton sweeps its own app maps', () => {
   const sweep = files['apps/book-store/specs/a11y/sweep.spec.ts'];
   assert.match(sweep, /sweepPlan\('book-store'\)/);
   assert.match(sweep, /tag: \['@regression', '@a11y-sweep'\]/);
+  assert.match(sweep, /await thirdParties\.expectNoneNew\(page\)/);
   assert.match(sweep, /await a11y\.expectNoNewViolations\(page, \{ exclude: plan\.exclude \}\)/);
   assert.deepEqual(lintHarness(sweep, 'apps/book-store/specs/a11y/sweep.spec.ts'), []);
 });
@@ -78,6 +79,7 @@ test('the skeleton checks its security headers from the first run', () => {
   assert.deepEqual(lintHarness(headers, path), []);
   assert.deepEqual(JSON.parse(files['apps/book-store/headers-known.json']), []);
   assert.deepEqual(JSON.parse(files['apps/book-store/structure-known.json']), []);
+  assert.deepEqual(JSON.parse(files['apps/book-store/third-parties-known.json']), []);
 });
 
 test('the pack skill is the template example with the pack filled in', () => {

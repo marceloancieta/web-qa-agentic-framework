@@ -85,7 +85,7 @@ issue closes, what cites it may no longer be true.
   |---|---|
   | `registry/*.md`, `docs/features/*.md`, `apps/<pack>/docs/app-notes.md` | a match of qa-config `tracker.key_pattern` on its own, outside code spans, code blocks and HTML comments |
   | `specs/**/*.spec.ts` | the first argument of a `knownGap(...)` call, from the syntax tree; a key in a comment, in a string or in a `test.fail` reason of its own does not count |
-  | `a11y-known.json`, `exposure-known.json`, `headers-known.json`, `structure-known.json`, `zap-known.json` | the `key` field of an entry; a key mentioned in another field does not count |
+  | `a11y-known.json`, `exposure-known.json`, `headers-known.json`, `structure-known.json`, `third-parties-known.json`, `zap-known.json` | the `key` field of an entry; a key mentioned in another field does not count |
 
 - In a spec and in a baseline the position says the value is a key, so one that does not match the
   pattern is an `unknown-key` without asking the tracker. A `knownGap` key that comes from an

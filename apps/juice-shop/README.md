@@ -50,7 +50,7 @@ banners and fix the language. Accounts are not removed; the [application notes](
 | `specs/smoke/` | the harness smoke: a customer starts signed in through the API, and the API client shares its session, on every device project |
 | `specs/login/`, `specs/signup/`, `specs/basket/`, `specs/search/`, `specs/two-factor/`, `specs/i18n/` | each feature's automated cases |
 | `specs/security/` | the security headers of the app maps' routes, against `headers-known.json` (ADR 0011); and who reaches each route and API call, against `access.json` (`@access-sweep`), which only `npm run lanes:access` selects (ADR 0022) |
-| `a11y-known.json`, `exposure-known.json`, `headers-known.json`, `structure-known.json`, `zap-known.json` | the known violations, addresses the server exposes, header gaps, gaps in the structure of a route and ZAP alerts, each with a tracker key and an expiry |
+| `a11y-known.json`, `exposure-known.json`, `headers-known.json`, `structure-known.json`, `third-parties-known.json`, `zap-known.json` | the known violations, addresses the server exposes, header gaps, gaps in the structure of a route and ZAP alerts, and what its pages load from other origins, each with a tracker key and an expiry |
 | `specs/journeys/`, `specs/checkout/` | the journeys (`@e2e`) and the checkout cases |
 | `specs/a11y/` | the accessibility sweep (`@a11y-sweep`): every route of the app maps, as each map's role, against `a11y-known.json`; only `QA_A11Y_SWEEP=1` selects it (`helpers/a11y-sweep.ts`) |
 | `specs/perf/` | the web vitals (`@web-vitals`) of the product list and the login page, against the environment's budget; only `npm run lanes:web-vitals` selects them (ADR 0012) |

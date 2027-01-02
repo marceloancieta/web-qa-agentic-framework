@@ -45,7 +45,8 @@ description: >-
      the quality gate (ADR 0017).
 
    Every run also sweeps the security headers of each pack's documents (`specs/security/`,
-   `@security`) against its `headers-known.json`; a new gap fails like a new violation.
+   `@security`) against its `headers-known.json`; a new gap fails like a new violation. The a11y lane does the
+   same for what a route loads from other origins, against `third-parties-known.json`.
 
    Every lane takes the packs the environment configures and names the ones it leaves out; one
    asked for by name has to be configured there.

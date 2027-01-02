@@ -30,6 +30,8 @@
 //                        fixtures open is recorded from its first navigation
 //   mail        test     the mail the application sent to an address the case created, from the
 //                        pack's mail catcher (helpers/mail-catcher.ts); link tokens are redacted
+//   thirdParties test    thirdParties.expectNoneNew(page) checks what the page asked of other origins
+//                        against third-parties-known.json
 //   visual      test     visual.expectToMatch(target, name, mask, { wholePage }) with the pack's settings,
 //                        and expectNotToMatch for a view that must differ from a baseline
 //   vitals      test     vitals.expectWithinBudget(subject, { load, interact }, { role }) measures LCP,
@@ -112,6 +114,14 @@ import {
   recordResponses,
   type HeaderComparison,
 } from '../helpers/security-headers';
+import {
+  compareThirdParties,
+  loadThirdParties,
+  recordThirdParties,
+  thirdPartiesOf,
+  thirdPartyReport,
+  type ThirdPartyComparison,
+} from '../helpers/third-parties';
 import { newApiContext, type ApiContextOptions } from '../helpers/api-context';
 import { MailCatcher } from '../helpers/mail-catcher';
 import { applyCaseMeta } from '../helpers/case-meta';
@@ -207,6 +217,14 @@ export interface CoreTestFixtures {
      * new gap, and when the page loaded no document of the pack.
      */
     expectNoNewGaps(page: Page): Promise<HeaderComparison>;
+  };
+  thirdParties: {
+    /**
+     * Check the scripts, frames and origins of others this page asked for since it opened against
+     * the pack's list. Fails on one the list does not hold, on a script without `integrity`, and
+     * when no route is open.
+     */
+    expectNoneNew(page: Page): Promise<ThirdPartyComparison>;
   };
   visual: {
     /**
@@ -603,10 +621,11 @@ export function createTest(provider: ActorProvider) {
       await use(context);
       writeGuard.closing(context);
     },
-    page: async ({ page, pageHealth, qa, writeGuard }, use, testInfo) => {
+    page: async ({ page, pageHealth, qa, app, writeGuard }, use, testInfo) => {
       checkOptions(pageHealth);
       const guard = watchPageHealth(page, pageHealth);
       recordResponses(page, qa.baseUrl);
+      recordThirdParties(page, qa.baseUrl, app.app_map?.read_origins);
       await use(page);
       await verifyHealth(guard, pageHealth, testInfo, writeGuard);
     },
@@ -639,6 +658,7 @@ export function createTest(provider: ActorProvider) {
           testInfo.annotations.push({ type: SESSION_ANNOTATION, description: how });
         const guard = watchPageHealth(session.page, pageHealth);
         recordResponses(session.page, qa.baseUrl);
+        recordThirdParties(session.page, qa.baseUrl, app.app_map?.read_origins);
         opened.push({ close, guard, held });
         await bodyClients.add(close);
         return { role, ...session };
@@ -744,6 +764,29 @@ export function createTest(provider: ActorProvider) {
           // The comparison names rules, routes and cookies, never a header's or a cookie's value.
           await attachJson(testInfo, 'security headers', comparison, redaction);
           const report = headerReport(comparison, baselineFile);
+          if (report) throw new Error(report);
+          return comparison;
+        },
+      });
+    },
+
+    thirdParties: async ({ qa, app, redaction }, use, testInfo) => {
+      const listFile = join(app.dir, 'third-parties-known.json');
+      const list = loadThirdParties(listFile);
+      await use({
+        async expectNoneNew(page) {
+          const found = await thirdPartiesOf(page);
+          if (found === null) {
+            throw new Error(
+              'thirdParties: this page is not recorded; use the page of the fixtures or an actor.',
+            );
+          }
+          if (!page.url().startsWith('http')) {
+            throw new Error(`thirdParties: the page shows no route of ${qa.baseUrl} yet.`);
+          }
+          const comparison = compareThirdParties(found, list, routeOf(page.url()));
+          await attachJson(testInfo, 'third parties', comparison, redaction);
+          const report = thirdPartyReport(comparison, listFile);
           if (report) throw new Error(report);
           return comparison;
         },

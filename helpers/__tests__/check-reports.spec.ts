@@ -6,6 +6,7 @@ import { CHECKS, checkOf, reported, type CheckName } from '../../scripts/lib/che
 import { violationReport } from '../accessibility';
 import { healthReport } from '../page-health';
 import { headerReport } from '../security-headers';
+import { thirdPartyReport } from '../third-parties';
 import { vitalsReport } from '../web-vitals';
 
 const violation = { rule: 'button-name', target: 'button', route: '/#/basket', impact: 'critical' };
@@ -42,6 +43,21 @@ const REPORTS: Record<CheckName, [string | null, string[]]> = {
       'headers-known.json',
     ),
     ['frame-ancestors'],
+  ],
+  'third-parties': [
+    thirdPartyReport(
+      {
+        route: '/#/basket',
+        new: [
+          { rule: 'new-script', source: 'https://cdn.test/a.js' },
+          { rule: 'no-integrity', source: 'https://cdn.test/a.js' },
+        ],
+        known: [],
+        gone: [],
+      },
+      'third-parties-known.json',
+    ),
+    ['new-script', 'no-integrity'],
   ],
   'web-vitals': [
     vitalsReport('/basket on desktop', [{ lcpMs: 900, cls: 0, inpMs: null, interactions: 0 }], {

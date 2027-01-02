@@ -100,6 +100,12 @@ The security headers of each pack's documents are checked in every run, not in a
 `apps/<pack>/specs/security/headers.spec.ts` opens one route per document of the app maps and fails
 on a gap its `headers-known.json` does not list (`helpers/security-headers.ts` names the rules).
 
+What each page loads from other origins is checked by `npm run lanes:a11y`, whose sweep has every route
+of the app maps open anyway: it fails on a script, a frame or an origin that
+`third-parties-known.json` does not list, and on a script of another origin without an `integrity`
+attribute (`helpers/third-parties.ts` says what is listed and what an entry excuses). That failure
+comes before the accessibility scan of the same route.
+
 What the server hands out by mistake is checked by hand, one pack at a time, with
 `npm run exposure -- --pack <pack>`: environment files, repository folders, backups, debug and status
 pages, source maps, and error pages that show a stack trace or a version. It is an active check, so
